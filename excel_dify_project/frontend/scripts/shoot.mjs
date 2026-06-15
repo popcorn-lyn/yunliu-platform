@@ -28,6 +28,12 @@ try {
     })
     await new Promise((r) => setTimeout(r, 4500))
   }
+  if (process.env.SHOOT_DUMP === '1') {
+    const info = await page.evaluate(() => ({
+      warns: [...document.querySelectorAll('.warn-list li')].map((li) => li.textContent.trim()).slice(0, 4),
+    }))
+    console.log('WARN_TEXTS', JSON.stringify(info.warns))
+  }
   const tamper = process.env.SHOOT_TAMPER === '1'
   if (tamper) {
     await page.evaluate(() => {

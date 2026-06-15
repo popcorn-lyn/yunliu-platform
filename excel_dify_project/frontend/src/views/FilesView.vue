@@ -8,9 +8,18 @@ const busy = ref(false)
 const loaded = ref(false)
 const result = ref(null)
 
+const SCOPE_LABELS = {
+  current_session: '本次会话',
+  resource_scope: '授权范围',
+  historical: '历史全部',
+}
+
 const files = computed(() => result.value?.files || [])
 const count = computed(() => result.value?.count ?? 0)
-const scope = computed(() => result.value?.scope || '当前会话')
+const scope = computed(() => {
+  const s = result.value?.scope
+  return SCOPE_LABELS[s] || s || '本次会话'
+})
 
 async function refresh() {
   busy.value = true

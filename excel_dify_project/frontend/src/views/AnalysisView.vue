@@ -282,13 +282,13 @@ const downloads = computed(() => {
           <el-col :xs="24" :md="6">
             <div class="chart-box"><div class="chart-box__t">总体去向落实率</div><EChart :option="gaugeOption" height="220px" /></div>
           </el-col>
-          <el-col :xs="24" :md="10">
+          <el-col v-if="chart.college_ranking?.length" :xs="24" :md="10">
             <div class="chart-box"><div class="chart-box__t">学院落实率排名</div><EChart :option="collegeOption" height="220px" /></div>
           </el-col>
-          <el-col :xs="24" :md="8">
+          <el-col v-if="chart.degree_distribution?.length" :xs="24" :md="8">
             <div class="chart-box"><div class="chart-box__t">学历分布</div><EChart :option="degreeOption" height="220px" /></div>
           </el-col>
-          <el-col :xs="24">
+          <el-col v-if="chart.top_unimplemented?.length" :xs="24">
             <div class="chart-box"><div class="chart-box__t">未落实人数 Top N</div><EChart :option="topOption" height="200px" /></div>
           </el-col>
         </el-row>
@@ -326,7 +326,9 @@ const downloads = computed(() => {
 
         <template v-if="warnings.length">
           <el-divider content-position="left">质量提醒</el-divider>
-          <ul class="warn-list"><li v-for="(w, i) in warnings" :key="i">{{ w }}</li></ul>
+          <ul class="warn-list">
+            <li v-for="(w, i) in warnings" :key="(w && w.code) || i">{{ (w && w.message) || w }}</li>
+          </ul>
         </template>
 
         <el-empty v-if="!abnormal.length && !warnings.length" description="未发现需要提醒的质量问题。" :image-size="60" />
