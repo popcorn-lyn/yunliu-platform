@@ -219,6 +219,18 @@ const followUps = computed(() => {
 const followUpTagType = (lvl) => (lvl === 'high' ? 'danger' : lvl === 'warn' ? 'warning' : 'success')
 const followUpLabel = (lvl) => (lvl === 'high' ? '重点跟进' : lvl === 'warn' ? '需关注' : '良好')
 
+// 衍生：数据速读 —— 由统计结果确定性生成一句话执行摘要（不调用 LLM）。
+const insight = computed(() => {
+  const d = result.value
+  if (!d) return ''
+  const parts = [`本批共 ${d.total_count} 名毕业生，去向落实率 ${d.implementation_rate}，未落实 ${d.unimplemented_count} 人`]
+  const worst = followUps.value.find((f) => f.level === 'high')
+  if (worst) parts.push(`${worst.college}落实率 ${worst.rateDisplay}，需重点跟进`)
+  const high = Number(qualitySummary.value.blocking_issues || 0)
+  if (high > 0) parts.push(`数据体检发现 ${high} 项高风险，建议复核后再报送`)
+  return parts.join('；') + '。'
+})
+
 // ===== 简报审核 =====
 // 演示"数字误改→审核拦截"：reviewOverride 非空时优先展示复核结果。
 const reviewOverride = ref(null)
@@ -328,6 +340,10 @@ const downloads = computed(() => {
           </el-card>
         </el-col>
       </el-row>
+
+      <el-alert v-if="insight" type="info" :closable="false" show-icon class="insight">
+        <template #title><b class="insight__tag">数据速读</b>{{ insight }}</template>
+      </el-alert>
 
       <el-card v-if="hasCharts" shadow="never">
         <template #header><h3 class="card-title">就业可视化看板</h3></template>
@@ -508,6 +524,20 @@ const downloads = computed(() => {
 .card-title {
   margin: 0;
   font-size: 16px;
+  font-weight: 700;
+}
+.insight :deep(.el-alert__title) {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.insight__tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: var(--brand-blue);
+  color: #fff;
+  font-size: 12px;
   font-weight: 700;
 }
 .upload-row {
