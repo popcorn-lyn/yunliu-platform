@@ -103,7 +103,64 @@ GET /api/status
 
 服务不可达时由 Dify HTTP 节点捕获网络错误，不进入 FastAPI JSON 响应。
 
-## 3. POST /excel/analyze
+## 3. GET /demo/status
+
+用于阶段 4 工作台演示模式。该接口不读取学生数据，只返回演示步骤、脱敏样例地址和安全提示，方便前端或 Dify 做 5 分钟演示引导。
+
+### 请求
+
+```http
+GET /demo/status
+```
+
+### 成功响应
+
+```json
+{
+  "status": "ready",
+  "mode": "demo",
+  "sample_data_url": "/sample-data/employment.xlsx",
+  "steps": [
+    {"id": "analysis", "label": "上传脱敏样例并生成统计表"},
+    {"id": "brief", "label": "查看就业简报初稿和 LLM 润色提示"},
+    {"id": "notice", "label": "生成催报或核查通知"},
+    {"id": "qa", "label": "咨询问答返回引用来源"},
+    {"id": "files", "label": "下载本次生成文件"}
+  ],
+  "privacy": [
+    "样例数据为脱敏合成数据。",
+    "默认不导出原始明细。",
+    "咨询 Prompt 会在进入外部 LLM 前脱敏。"
+  ]
+}
+```
+
+### Dify 使用字段
+
+- `sample_data_url`：前端一键载入脱敏样例的下载地址。
+- `steps[]`：演示模式导航顺序。
+- `privacy[]`：演示讲解时可展示的隐私保护提示。
+
+## 4. GET /sample-data/employment.xlsx
+
+下载仓库内置脱敏就业样例数据，用于本地演示和测试。该文件为合成样例，不包含真实学生个人信息。
+
+### 请求
+
+```http
+GET /sample-data/employment.xlsx
+```
+
+### 成功响应
+
+返回 Excel 二进制文件：
+
+```http
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
+```
+
+## 5. POST /excel/analyze
 
 上传就业 Excel，生成统计表、就业简报初稿和 Dify/LLM 可使用的结构化字段。
 
@@ -372,7 +429,7 @@ GET /api/status
 
 后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_FILE_TOO_LARGE`。
 
-## 4. POST /consult
+## 6. POST /consult/ask
 
 面向 Dify 的稳定契约名，用于学生咨询问答。
 
@@ -532,7 +589,7 @@ GET /api/status
 - `llm_prompt`：咨询回答 LLM 节点输入。
 - `status=not_found`：必须走人工核实或资料补充分支，不允许 LLM 自行编造。
 
-## 5. POST /notice
+## 7. POST /notice/generate
 
 面向 Dify 的稳定契约名，用于通知生成。
 
@@ -598,7 +655,7 @@ GET /api/status
 }
 ```
 
-## 6. GET /files
+## 8. GET /files
 
 列出可下载的公开输出文件。
 
@@ -639,7 +696,7 @@ GET /files
 
 默认仅展示当前服务进程启动后生成的文件。只有显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。
 
-## 7. GET /download/{filename}
+## 9. GET /download/{filename}
 
 下载统计 Excel 或就业简报 DOCX。
 
@@ -691,7 +748,7 @@ GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
 
 Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。
 
-## 8. Dify Workflow 字段建议
+## 10. Dify Workflow 字段建议
 
 ### 就业数据分析智能体
 

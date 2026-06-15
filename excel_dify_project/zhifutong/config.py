@@ -49,6 +49,14 @@ class Settings:
         return self.base_dir / "outputs"
 
     @property
+    def static_dir(self) -> Path:
+        return self.base_dir / "static"
+
+    @property
+    def sample_data_dir(self) -> Path:
+        return self.base_dir / "sample_data"
+
+    @property
     def brief_dir(self) -> Path:
         return self.base_dir / "简报"
 

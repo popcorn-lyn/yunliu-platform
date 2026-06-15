@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, File, Request, UploadFile
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .briefs import build_brief_llm_prompt, build_employment_brief_package
 from .config import settings
@@ -71,10 +72,50 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization", "X-API-Token"],
 )
 
+if settings.static_dir.is_dir():
+    app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
 
-@app.get("/", response_class=HTMLResponse)
+
+@app.get("/")
 async def root():
-    return HOME_PAGE
+    index_path = settings.static_dir / "index.html"
+    if index_path.is_file():
+        return FileResponse(index_path, media_type="text/html")
+    return HTMLResponse(HOME_PAGE)
+
+
+@app.get("/sample-data/employment.xlsx")
+async def sample_employment_data():
+    sample_path = settings.sample_data_dir / "employment_sample_anonymized.xlsx"
+    if not sample_path.is_file():
+        return public_error("脱敏样例数据不存在，请检查 sample_data 目录。", status_code=404)
+
+    return FileResponse(
+        path=sample_path,
+        filename="employment_sample_anonymized.xlsx",
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+@app.get("/demo/status")
+async def demo_status():
+    return {
+        "status": "ready",
+        "mode": "demo",
+        "sample_data_url": "/sample-data/employment.xlsx",
+        "steps": [
+            {"id": "analysis", "label": "上传脱敏样例并生成统计表"},
+            {"id": "brief", "label": "查看就业简报初稿和 LLM 润色提示"},
+            {"id": "notice", "label": "生成催报或核查通知"},
+            {"id": "qa", "label": "咨询问答返回引用来源"},
+            {"id": "files", "label": "下载本次生成文件"},
+        ],
+        "privacy": [
+            "样例数据为脱敏合成数据。",
+            "默认不导出原始明细。",
+            "咨询 Prompt 会在进入外部 LLM 前脱敏。",
+        ],
+    }
 
 
 @app.get("/docs", include_in_schema=False)

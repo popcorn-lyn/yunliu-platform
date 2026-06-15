@@ -39,6 +39,8 @@ flowchart LR
 FastAPI 是当前唯一后端入口，负责：
 
 - 暴露 `/api/status`、`/excel/analyze`、`/notice/generate`、`/consult/ask`、`/files`、`/download/{filename}` 等接口。
+- 暴露 `/demo/status` 和 `/sample-data/employment.xlsx`，支撑前端演示模式和脱敏样例一键载入。
+- 挂载 `static/` 目录作为阶段 4 工作台资源；若静态首页不存在，则回退到旧版内嵌 HTML。
 - 校验上传文件名、扩展名、大小和输出文件下载范围。
 - 组装 Dify 易消费的 JSON 字段，包括统计字段、下载链接、简报文本、通知文本、咨询答案和 LLM Prompt。
 - 返回统一的公开错误响应，默认不暴露 Python traceback。
@@ -145,6 +147,8 @@ Dify 在当前架构中不直接处理原始 Excel 文件和本地输出治理�
 
 - `咨询/`：咨询知识资料，当前主要为 DOCX。
 - `简报/`：就业简报参考材料。
+- `static/`：阶段 4 静态工作台资源，用于演示模式、样例载入和结果预览。
+- `sample_data/`：脱敏合成样例 Excel、预期统计结果和咨询评测集。
 - `outputs/`：运行时生成的 Excel 和 DOCX，默认不进入 Git。
 - `.env`：本地配置文件，不应提交。
 - `.env.example`：可提交的安全默认配置样例，不包含真实 secret。

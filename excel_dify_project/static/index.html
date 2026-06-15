@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>智服通 - 学生服务中心智能工作台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header__inner">
+      <div class="brand">
+        <p class="brand__eyebrow">学生服务中心智能办公系统</p>
+        <h1>智服通工作台</h1>
+        <p>就业数据分析、简报生成、通知生成、咨询问答和文件管理集中处理。</p>
+      </div>
+      <div class="header-actions">
+        <button class="button button--secondary" id="demoStartButton" type="button">演示模式</button>
+        <a class="button button--ghost" href="/docs" target="_blank" rel="noreferrer">接口文档</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="demo-panel" id="demo-panel" aria-labelledby="demoTitle">
+      <div class="demo-panel__copy">
+        <p class="section-kicker">流程引导</p>
+        <h2 id="demoTitle">数据分析 -> 简报 -> 通知 -> 咨询 -> 文件</h2>
+        <p id="demoDescription">从脱敏样例开始，按真实办公顺序走完整个工作台。</p>
+      </div>
+      <div class="demo-steps" id="demoSteps" aria-label="演示流程步骤"></div>
+      <div class="demo-actions">
+        <button class="button button--primary" id="demoSampleButton" type="button">载入样例并分析</button>
+        <button class="button button--secondary" id="demoNextButton" type="button">下一步</button>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="核心功能">
+      <button class="tab active" type="button" data-tab="analysis">数据分析</button>
+      <button class="tab" type="button" data-tab="notice">通知生成</button>
+      <button class="tab" type="button" data-tab="qa">咨询问答</button>
+      <button class="tab" type="button" data-tab="files">文件列表</button>
+    </nav>
+
+    <div class="panel active" id="analysis" role="tabpanel">
+      <section class="work-section" id="analysis-section" data-core-section="data-analysis" aria-labelledby="analysisTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">核心功能一</p>
+            <h2 id="analysisTitle">就业数据分析与简报生成</h2>
+          </div>
+          <span class="status-pill" id="selectedFileText">未选择文件</span>
+        </div>
+
+        <div class="analysis-layout">
+          <div class="input-stack">
+            <p class="hint">上传包含学院、学历、毕业去向等字段的 Excel。系统会生成正式统计表、就业简报初稿和可交给大模型润色的提示词。</p>
+            <label for="excelFile">Excel 文件</label>
+            <input id="excelFile" type="file" accept=".xlsx,.xls" />
+            <div class="action-row">
+              <button class="button button--primary" id="uploadButton" type="button">开始生成</button>
+              <button class="button button--secondary" id="sampleDataButton" type="button">一键载入脱敏样例数据</button>
+            </div>
+            <div id="uploadStatus" class="status" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="preview-card">
+            <h3>关键指标</h3>
+            <div class="metric-grid" id="metrics">
+              <div class="empty-state">上传数据后显示毕业生总数、落实率和重点提醒。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="result-grid">
+          <article class="preview-card" id="qualityPreview">
+            <div class="preview-card__header">
+              <h3>质量提醒</h3>
+              <span class="muted">数据与简报校验</span>
+            </div>
+            <div id="qualityList" class="empty-state">等待分析结果。</div>
+          </article>
+
+          <article class="preview-card" id="chartPreview">
+            <div class="preview-card__header">
+              <h3>图表数据预览</h3>
+              <span class="muted">用于简报或看板</span>
+            </div>
+            <div id="chartDataPreview" class="empty-state">等待图表数据。</div>
+          </article>
+        </div>
+
+        <div class="link-row" id="downloadLinks"></div>
+
+        <div class="two-column">
+          <article class="preview-card" id="briefPreview">
+            <div class="preview-card__header">
+              <h3>就业简报初稿</h3>
+              <span class="muted" id="briefTemplateText">未生成</span>
+            </div>
+            <div id="briefText" class="result result--tall">上传数据后，这里会显示按模板生成的简报内容。</div>
+          </article>
+
+          <article class="preview-card">
+            <div class="preview-card__header">
+              <h3>大模型润色提示</h3>
+              <span class="muted">可复制给模型</span>
+            </div>
+            <div id="llmPrompt" class="result result--tall">等待生成。</div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <div class="panel" id="notice" role="tabpanel">
+      <section class="work-section" id="notice-section" data-core-section="notice-generation" aria-labelledby="noticeTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">核心功能二</p>
+            <h2 id="noticeTitle">通知生成</h2>
+          </div>
+          <span class="status-pill">公文初稿</span>
+        </div>
+
+        <div class="two-column">
+          <form class="input-stack" id="noticeForm">
+            <label for="noticeType">通知类型</label>
+            <select id="noticeType">
+              <option value="催报通知">催报通知</option>
+              <option value="会议通知">会议通知</option>
+              <option value="核查通知">核查通知</option>
+              <option value="情况通报">情况通报</option>
+              <option value="工作总结">工作总结</option>
+            </select>
+            <label for="noticeTopic">通知事项</label>
+            <input id="noticeTopic" type="text" value="请各学院于本周五前报送2026届毕业生就业数据" />
+            <label for="noticeAudience">发送对象</label>
+            <input id="noticeAudience" type="text" value="各学部、学院" />
+            <label for="noticeDeadline">截止时间</label>
+            <input id="noticeDeadline" type="text" value="本周五17:00前" />
+            <button class="button button--primary" id="noticeButton" type="submit">生成通知</button>
+            <div id="noticeStatus" class="status" role="status" aria-live="polite"></div>
+          </form>
+
+          <article class="preview-card">
+            <div class="preview-card__header">
+              <h3>通知初稿</h3>
+              <span class="muted" id="noticeTemplateText">等待生成</span>
+            </div>
+            <div id="noticeText" class="result result--tall">填写事项后生成。</div>
+          </article>
+        </div>
+
+        <article class="preview-card">
+          <div class="preview-card__header">
+            <h3>通知润色提示</h3>
+            <span class="muted">大模型二次加工</span>
+          </div>
+          <div id="noticePrompt" class="result">生成通知后显示。</div>
+        </article>
+      </section>
+    </div>
+
+    <div class="panel" id="qa" role="tabpanel">
+      <section class="work-section" id="qa-section" data-core-section="consult-qa" aria-labelledby="qaTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">核心功能三</p>
+            <h2 id="qaTitle">学生咨询问答</h2>
+          </div>
+          <span class="status-pill">带引用来源</span>
+        </div>
+
+        <div class="two-column">
+          <div class="input-stack">
+            <p class="hint">答案会优先从“咨询”资料中检索生成；命中内容会展示引用来源，便于人工复核。</p>
+            <label for="question">学生问题</label>
+            <textarea id="question">学生如何进行网签？</textarea>
+            <div class="sample-row" aria-label="常见咨询问题">
+              <button type="button" class="chip" data-question="学生如何进行网签？">网签流程</button>
+              <button type="button" class="chip" data-question="学生申请空白三方协议后还能网签吗？">空白三方</button>
+              <button type="button" class="chip" data-question="学生档案信息怎么修改？">档案修改</button>
+              <button type="button" class="chip" data-question="学生想要解约已签约单位，怎么解约？">解约问题</button>
+            </div>
+            <button class="button button--primary" id="askButton" type="button">查询答案</button>
+            <div id="qaStatus" class="status" role="status" aria-live="polite"></div>
+          </div>
+
+          <article class="preview-card">
+            <div class="preview-card__header">
+              <h3>参考答案</h3>
+              <span class="muted" id="qaModeText">等待检索</span>
+            </div>
+            <div id="answerText" class="result result--tall">输入问题后查询。</div>
+          </article>
+        </div>
+
+        <div class="result-grid">
+          <article class="preview-card">
+            <div class="preview-card__header">
+              <h3>引用来源</h3>
+              <span class="muted">资料片段与得分</span>
+            </div>
+            <div id="citationList" class="source-list empty-state">等待咨询检索结果。</div>
+          </article>
+
+          <article class="preview-card">
+            <div class="preview-card__header">
+              <h3>咨询润色提示</h3>
+              <span class="muted">答复口径整理</span>
+            </div>
+            <div id="consultPrompt" class="result">查询后显示。</div>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <div class="panel" id="files" role="tabpanel">
+      <section class="work-section" id="files-section" data-core-section="file-list" aria-labelledby="filesTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">核心功能四</p>
+            <h2 id="filesTitle">已生成文件</h2>
+          </div>
+          <button class="button button--secondary" id="filesButton" type="button">刷新列表</button>
+        </div>
+        <div id="filesStatus" class="status" role="status" aria-live="polite"></div>
+        <div id="fileList" class="file-list empty-state">点击刷新查看本次会话生成的统计表与简报。</div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
