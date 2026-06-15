@@ -11,9 +11,9 @@
 6. 每个 checkpoint commit 信息以 `chore(overnight):` / `feat:` / `fix:` 开头，便于辨识。
 
 ## 计划（按优先级，自上而下执行）
-- [ ] **P0** 提交已验证基线（Sprint 1+2+3：脱敏护栏 + 旧版图表/审核面板 + Vue SPA）
-- [ ] **P1** ECharts 按需引入瘦身（目标 2.2MB → ~600KB gzip）
-- [ ] **P1** marquee 功能：审核智能体"当场抓错"（无状态 `/brief/review` + 前端"模拟数字误改"）
+- [x] **P0** 提交已验证基线（Sprint 1+2+3）— commit `2d35255`
+- [x] **P1** ECharts 按需引入瘦身 — 2.26MB→1.74MB（gzip 738→569KB），puppeteer 截图自检 4 图正常
+- [~] **P1** marquee 功能：审核智能体"当场抓错"（无状态 `/brief/review` + 前端"模拟数字误改"）— 后端 agent 进行中
 - [ ] **P1** 将 `/app` 设为主入口（`/` 进新版 SPA，旧版降级 `/legacy`，保证测试不破）
 - [ ] **P2** 新版 SPA 的 `/app` 后端冒烟测试 + CI 增加前端构建步骤
 - [ ] **P2** `DEMO_SCRIPT.md` / `README` 对齐新版 SPA（/app、Element Plus、ECharts）

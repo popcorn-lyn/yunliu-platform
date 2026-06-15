@@ -1,6 +1,13 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { GaugeChart, BarChart, PieChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
+import { LabelLayout } from 'echarts/features'
+import { CanvasRenderer } from 'echarts/renderers'
+
+// 按需引入，显著减小打包体积（仅注册看板用到的图表/组件）。
+echarts.use([GaugeChart, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent, LabelLayout, CanvasRenderer])
 
 const props = defineProps({
   option: { type: Object, required: true },
