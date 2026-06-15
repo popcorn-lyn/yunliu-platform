@@ -15,11 +15,11 @@
 - [x] **P1** ECharts 按需引入瘦身 — 2.26MB→1.74MB（gzip 738→569KB），puppeteer 截图自检 4 图正常
 - [x] **P1** marquee：审核智能体"当场抓错" — 无状态 `/brief/review` + analyze 追加 `brief_expected_fragments`；前端"模拟数字误改→审核当场标红拦截"，puppeteer 截图自检确认；pytest 104
 - [x] **P1** 将 `/app` 设为主入口 — `/` 307 重定向到 `/app/`，旧版静态工作台移到 `/legacy`；更新 test_demo_endpoints；pytest 105
-- [ ] **P2** 新版 SPA 的 `/app` 后端冒烟测试 + CI 增加前端构建步骤
+- [x] **P2** 新版 SPA 的 `/app` 后端守护测试 + CI 前端构建校验 — commit `77f8efc`（pytest 106）
 - [x] **P2** `DEMO_SCRIPT.md` / `README` 对齐新版 SPA — 演示入口改为 `/`(自动进 SPA)、加入 marquee 现场高光；README 增加前端构建/入口说明
 - [x] 前端 polish：品牌 favicon（消除 404）→ commit `9159f9c`
 - [ ] **P2** 前端 UX 打磨：loading 骨架、空态、窄屏响应式、无障碍
-- [ ] **P2** 全局 QA：后台子 agent 通读全栈复查 bug，PM 逐条核实修复
+- [x] **P2** 全局 QA：后台 agent 全栈复查 → 零 P0、零运行时错误、字段全一致；PM 修复 3 个 P1（warnings 渲染成JSON / scope 英文枚举 / 0行Excel空图）+ P2#5（篡改优先选唯一片段）。P2#4（鉴权下载链接带 token）记为已知项，待鉴权方案再定。
 
 ## 进展日志
 （按时间倒序或顺序追加；每条含：完成项 / 验证结果 / commit）
@@ -32,4 +32,17 @@
 - 新版 SPA 设为默认入口：`/` 307→`/app/`，旧版移 `/legacy`，更新测试 → commit `21159de`（pytest 105）。
 - 品牌 favicon，运行时错误 1→0 → commit `9159f9c`。
 - DEMO_SCRIPT / README 对齐新版 SPA（演示走 `/`、写入 marquee 高光、前端构建说明）。待提交。
+- DEMO_SCRIPT / README 对齐新版 SPA → commit `12d5005`。
+- 新增 `/app` SPA 守护测试 + CI 前端构建校验 → commit `77f8efc`（pytest 106）。
 - 已派后台 QA agent 全栈复查（只读），待结论后逐条核实修复。
+
+### 本晚提交汇总（lianghao 分支，均为本地提交、未 push）
+1. `2d35255` 基线：可视化看板 + 简报审核智能体 + Vue 工作台 + LLM 出口脱敏护栏
+2. `b47abc3` ECharts 按需引入瘦身（2.26MB→1.74MB）+ puppeteer 截图自检工具
+3. `ce96e24` marquee：审核智能体"当场抓错"（/brief/review + 前端模拟误改）
+4. `21159de` 新版 SPA 设为默认入口（/ → /app/，旧版 /legacy）
+5. `9159f9c` 品牌 favicon（运行时错误归零）
+6. `12d5005` DEMO_SCRIPT / README 对齐新版 SPA + marquee 高光
+7. `77f8efc` /app 守护测试 + CI 前端构建校验
+
+测试基线：101 → **106 全绿**。待 QA agent 结论后继续修复与打磨。

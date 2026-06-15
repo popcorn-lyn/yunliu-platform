@@ -199,7 +199,10 @@ async function simulateTamper() {
   if (!d) return
   const frags = d.brief_expected_fragments || []
   const brief = d.brief_text || ''
-  const target = frags.find((f) => f.fragment && brief.includes(f.fragment))
+  // 优先选在简报中"唯一出现"的可追溯片段，避免一处替换影响多处、展示更直观。
+  const candidates = frags.filter((f) => f.fragment && brief.includes(f.fragment))
+  const occurrences = (s) => brief.split(s).length - 1
+  const target = candidates.find((f) => occurrences(f.fragment) === 1) || candidates[0]
   if (!target) {
     ElMessage.warning('未找到可演示的可追溯数字。')
     return
