@@ -74,6 +74,34 @@ const metrics = computed(() => {
   ]
 })
 
+// 指标数字进场动效：从 0 滚动到目标值（支持整数与百分比，其它原样显示）。
+const animatedMetrics = ref([])
+function animateMetrics(list) {
+  const targets = list.map((m) => {
+    const s = String(m.value ?? '')
+    const pct = s.match(/^([\d.]+)%$/)
+    if (pct) return { type: 'pct', n: parseFloat(pct[1]) }
+    if (/^\d+$/.test(s)) return { type: 'int', n: parseInt(s, 10) }
+    return { type: 'raw', s }
+  })
+  const duration = 700
+  const t0 = performance.now()
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / duration)
+    const e = 1 - Math.pow(1 - p, 3)
+    animatedMetrics.value = targets.map((t) => {
+      if (t.type === 'raw') return t.s
+      if (t.type === 'pct') return `${(t.n * e).toFixed(2)}%`
+      return String(Math.round(t.n * e))
+    })
+    if (p < 1) requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+watch(metrics, (list) => {
+  if (list.length) animateMetrics(list)
+})
+
 // ===== ECharts 看板 =====
 const chart = computed(() => result.value?.chart_data || {})
 const hasCharts = computed(() => {
@@ -331,10 +359,10 @@ const downloads = computed(() => {
 
     <template v-if="result">
       <el-row :gutter="16">
-        <el-col v-for="m in metrics" :key="m.label" :xs="12" :sm="8" :md="4">
+        <el-col v-for="(m, i) in metrics" :key="m.label" :xs="12" :sm="8" :md="4">
           <el-card shadow="never" class="metric-card">
             <div class="metric-card__value" :class="m.tone ? 'is-' + m.tone : ''">
-              {{ m.value }}<small v-if="m.suffix">{{ m.suffix }}</small>
+              {{ animatedMetrics[i] ?? m.value }}<small v-if="m.suffix">{{ m.suffix }}</small>
             </div>
             <div class="metric-card__label">{{ m.label }}</div>
           </el-card>
