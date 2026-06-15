@@ -75,7 +75,7 @@
 | --- | --- |
 | Method | `POST` |
 | URL | `${api_base_url}/excel/analyze` |
-| Headers | `Authorization: Bearer ${api_token}`；本地免鉴权时可留空 |
+| Headers | `Authorization: Bearer ${api_token}`；`X-Zhifutong-Role: employment_admin`；本地免鉴权时可留空 |
 | Body | `multipart/form-data` |
 | File 字段 | `excel_file=${excel_file}` |
 | Timeout | 120 秒 |

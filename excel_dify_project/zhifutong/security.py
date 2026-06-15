@@ -69,6 +69,8 @@ VALID_ROLES = {
     "auditor",
 }
 AUDIT_READER_ROLES = {"admin", "auditor"}
+EMPLOYMENT_MANAGER_ROLES = {"admin", "employment_admin"}
+SCOPED_FILE_ROLES = {"college_operator"}
 SENSITIVE_AUDIT_KEYS = {
     "authorization",
     "cookie",
@@ -86,6 +88,12 @@ AUDIT_FILENAME_KEYS = {
     "file_name",
     "upload_file_name",
     "original_filename",
+}
+AUDIT_SCOPE_KEYS = {
+    "resource_scope",
+    "request_resource_scope",
+    "college_scope",
+    "request_college_scope",
 }
 AUDIT_MAX_LIMIT = 200
 
@@ -151,6 +159,7 @@ def audit_actor(request: Optional[Request], event: str) -> str:
         "/redoc",
         "/openapi.json",
         "/audit/events",
+        "/audit/summary",
     } or path.startswith("/download/")
     if token_supplied and protected_path:
         return "authenticated"
@@ -219,6 +228,28 @@ async def require_audit_reader(request: Request) -> str:
     return role
 
 
+async def require_employment_manager(request: Request) -> str:
+    await require_api_token(request)
+    role = getattr(request.state, "role", None) or resolve_request_role(request)
+    request.state.role = role
+
+    if role not in EMPLOYMENT_MANAGER_ROLES:
+        audit_event(
+            "rbac.denied",
+            request=request,
+            status_code=status.HTTP_403_FORBIDDEN,
+            required_roles=sorted(EMPLOYMENT_MANAGER_ROLES),
+            role=role,
+            resource="excel.analyze",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="当前角色无权生成全量就业分析。",
+        )
+
+    return role
+
+
 def audit_file_ref(filename: Any) -> dict[str, Any]:
     safe_name = Path(str(filename or "")).name
     suffix = Path(safe_name).suffix.lower()
@@ -230,6 +261,58 @@ def audit_file_ref(filename: Any) -> dict[str, Any]:
     }
 
 
+def audit_scope_ref(scope: Any) -> dict[str, Any]:
+    safe_scope = str(scope or "").strip()
+    digest = sha256(safe_scope.encode("utf-8")).hexdigest()[:16] if safe_scope else ""
+    return {
+        "scope_hash": digest,
+        "scope_length": len(safe_scope),
+        "present": bool(safe_scope),
+    }
+
+
+def normalize_resource_scope(value: Any) -> str:
+    normalized = str(value or "").strip().lower()
+    normalized = re.sub(r"\s+", " ", normalized)
+    return normalized[:160]
+
+
+def resolve_request_resource_scope(request: Request) -> str:
+    return normalize_resource_scope(
+        request.headers.get("x-zhifutong-resource-scope")
+        or request.query_params.get("resource_scope")
+        or ""
+    )
+
+
+def resolve_request_college_scope(request: Request) -> tuple[str, ...]:
+    value = (
+        request.headers.get("x-zhifutong-college-scope")
+        or request.query_params.get("college_scope")
+        or ""
+    )
+    colleges = []
+    for item in str(value).split(","):
+        college = item.strip()
+        if college and college not in colleges:
+            colleges.append(college)
+    return tuple(colleges[:20])
+
+
+def can_manage_all_files(role: str) -> bool:
+    return normalize_role(role) in EMPLOYMENT_MANAGER_ROLES
+
+
+def can_access_file_metadata(role: str, request_scope: str, metadata: Optional[dict[str, Any]]) -> bool:
+    normalized_role = normalize_role(role)
+    if can_manage_all_files(normalized_role):
+        return True
+    if normalized_role not in SCOPED_FILE_ROLES or not metadata:
+        return False
+    metadata_scope = normalize_resource_scope(metadata.get("resource_scope"))
+    return bool(request_scope and metadata_scope and request_scope == metadata_scope)
+
+
 def sanitize_audit_metadata(value: Any) -> Any:
     if isinstance(value, dict):
         result = {}
@@ -239,6 +322,8 @@ def sanitize_audit_metadata(value: Any) -> Any:
                 result[safe_key] = "[redacted]"
             elif safe_key.lower() in AUDIT_FILENAME_KEYS or safe_key.lower().endswith("_filename"):
                 result[safe_key] = audit_file_ref(item)
+            elif safe_key.lower() in AUDIT_SCOPE_KEYS:
+                result[safe_key] = audit_scope_ref(item)
             else:
                 result[safe_key] = sanitize_audit_metadata(item)
         return result

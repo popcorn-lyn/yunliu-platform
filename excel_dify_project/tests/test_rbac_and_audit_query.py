@@ -168,6 +168,18 @@ def count_by_key(items: list[dict], key: str) -> int:
     return 0
 
 
+def register_demo_output(settings: RbacSettings, filename: str, resource_scope: str):
+    output_file = settings.output_dir / filename
+    output_file.write_bytes(b"demo output")
+    app_module.GENERATED_FILES[filename] = {
+        "file_kind": "statistics_workbook",
+        "created_by_role": "employment_admin",
+        "resource_scope": resource_scope,
+        "college_scope": ("计算机学院",),
+    }
+    return output_file
+
+
 def test_auditor_can_query_audit_summary_without_sensitive_values(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
     monkeypatch.setattr(security, "settings", settings)
@@ -239,6 +251,93 @@ def test_employment_admin_cannot_query_audit_summary(tmp_path, monkeypatch):
     records = read_jsonl(settings.audit_log_file)
     assert records[-1]["event"] == "rbac.denied"
     assert records[-1]["metadata"]["resource"] == "audit.summary"
+
+
+def test_college_operator_cannot_generate_full_employment_analysis(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.post(
+        "/excel/analyze",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "college_operator",
+            "X-Request-ID": "college-analyze-denied-001",
+        },
+    )
+
+    assert response.status_code == 403
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "rbac.denied"
+    assert records[-1]["metadata"]["resource"] == "excel.analyze"
+
+
+def test_college_operator_file_access_requires_matching_resource_scope(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    filename = "毕业去向正式统计_20260615_120000_scope.xlsx"
+    register_demo_output(settings, filename, "college:computer:2026")
+
+    client = TestClient(app)
+    base_headers = {
+        "Authorization": "Bearer expected-token",
+        "X-Zhifutong-Role": "college_operator",
+    }
+    denied = client.get(
+        f"/download/{filename}",
+        headers={
+            **base_headers,
+            "X-Zhifutong-Resource-Scope": "college:law:2026",
+            "X-Request-ID": "college-download-denied-001",
+        },
+    )
+    hidden_list = client.get(
+        "/files",
+        headers={
+            **base_headers,
+            "X-Zhifutong-Resource-Scope": "college:law:2026",
+        },
+    )
+    visible_list = client.get(
+        "/files",
+        headers={
+            **base_headers,
+            "X-Zhifutong-Resource-Scope": "college:computer:2026",
+        },
+    )
+    allowed = client.get(
+        f"/download/{filename}",
+        headers={
+            **base_headers,
+            "X-Zhifutong-Resource-Scope": "college:computer:2026",
+        },
+    )
+
+    assert denied.status_code == 403
+    assert denied.json()["message"] == "当前角色无权访问该输出文件。"
+    assert hidden_list.status_code == 200
+    assert hidden_list.json()["scope"] == "resource_scope"
+    assert hidden_list.json()["count"] == 0
+    assert visible_list.status_code == 200
+    assert visible_list.json()["scope"] == "resource_scope"
+    assert visible_list.json()["count"] == 1
+    assert visible_list.json()["files"][0]["filename"] == filename
+    assert allowed.status_code == 200
+
+    records = read_jsonl(settings.audit_log_file)
+    denied_record = next(
+        record for record in records
+        if record.get("request_id") == "college-download-denied-001"
+    )
+    serialized = json.dumps(denied_record, ensure_ascii=False)
+    assert denied_record["event"] == "rbac.denied"
+    assert denied_record["metadata"]["resource"] == "download.file"
+    assert "college:law:2026" not in serialized
+    assert denied_record["metadata"]["request_resource_scope"]["present"] is True
 
 
 def test_cleanup_expired_audit_events_keeps_recent_valid_lines(tmp_path, monkeypatch):

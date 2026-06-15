@@ -41,6 +41,20 @@ X-Zhifutong-Role: auditor
 
 支持角色：`admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor`。未传角色时使用 `ZHIFUTONG_DEFAULT_ROLE`，默认 `employment_admin`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，且角色应由可信后端或网关注入，不能直接信任公网用户自填 header。
 
+### 资源范围方式
+
+阶段 6 已加入文件级资源范围雏形。可信网关或本地演示可传入：
+
+```http
+X-Zhifutong-Resource-Scope: college:computer:2026
+X-Zhifutong-College-Scope: 计算机学院
+```
+
+- `admin` 和 `employment_admin` 可查看和下载当前服务进程内的全部授权输出文件。
+- `college_operator` 只能查看和下载与 `X-Zhifutong-Resource-Scope` 匹配的当前会话文件。
+- 资源范围原文不会写入审计日志；审计只保留范围哈希、长度和是否存在。
+- 公开部署时角色和资源范围都应由可信身份层注入，不能直接信任公网用户自填 header。
+
 ### 通用成功响应
 
 ```json
@@ -285,6 +299,8 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 上传就业 Excel，生成统计表、就业简报初稿和 Dify/LLM 可使用的结构化字段。
 
 兼容路径：`POST /excel/daily-dispatch`。
+
+权限要求：配置 token 后仅 `admin` 和 `employment_admin` 可调用。`college_operator` 不允许生成全量就业分析；学院经办人后续应使用受资源范围约束的统计查看或下载能力。
 
 ### 请求
 
@@ -791,6 +807,8 @@ GET /files
 {
   "status": "success",
   "count": 2,
+  "scope": "current_session",
+  "historical_outputs_exposed": false,
   "files": [
     {
       "filename": "毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
@@ -811,10 +829,11 @@ GET /files
 - `files[].filename`：用于下载节点传参。
 - `files[].download_url`：用于直接返回给用户。
 - `count`：判断本次会话是否已有可下载文件。
+- `scope`：`current_session` 表示就业管理员查看当前会话文件，`resource_scope` 表示学院经办人按资源范围查看，`historical` 表示就业管理员显式开启历史输出。
 
 ### 安全默认
 
-默认仅展示当前服务进程启动后生成的文件。只有显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。
+默认仅展示当前服务进程启动后生成且当前角色有权访问的文件。只有 `admin` 或 `employment_admin` 显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。`college_operator` 必须带匹配的 `X-Zhifutong-Resource-Scope` 才能看到授权文件。
 
 ## 11. GET /download/{filename}
 
@@ -855,6 +874,15 @@ GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
 }
 ```
 
+角色或资源范围不匹配：
+
+```json
+{
+  "status": "error",
+  "message": "当前角色无权访问该输出文件。"
+}
+```
+
 非法路径或类型：
 
 ```json
@@ -866,7 +894,7 @@ GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
 
 ### Dify 使用字段
 
-Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。
+Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。`college_operator` 下载时必须带与文件元数据匹配的 `X-Zhifutong-Resource-Scope`。
 
 ## 12. Dify Workflow 字段建议
 

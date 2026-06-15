@@ -5,7 +5,7 @@ import uuid
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import quote
 
 import pandas as pd
@@ -31,6 +31,8 @@ from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
 from .security import (
     PublicError,
+    can_access_file_metadata,
+    can_manage_all_files,
     cleanup_expired_audit_events,
     audit_event,
     audit_file_ref,
@@ -42,8 +44,12 @@ from .security import (
     public_error,
     read_audit_events,
     require_audit_reader,
+    require_employment_manager,
     require_api_token,
     resolve_output_file,
+    resolve_request_college_scope,
+    resolve_request_resource_scope,
+    resolve_request_role,
     sanitize_dataframe_for_excel,
     summarize_audit_events,
     safe_error_response,
@@ -53,7 +59,7 @@ from .security import (
 from .templates import HOME_PAGE
 
 
-GENERATED_FILES: set[str] = set()
+GENERATED_FILES: dict[str, dict[str, Any]] = {}
 
 
 @asynccontextmanager
@@ -84,7 +90,15 @@ app.add_middleware(
     allow_origins=list(settings.allowed_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization", "X-API-Token", "X-Request-ID", "X-Zhifutong-Role"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-API-Token",
+        "X-Request-ID",
+        "X-Zhifutong-Role",
+        "X-Zhifutong-Resource-Scope",
+        "X-Zhifutong-College-Scope",
+    ],
 )
 
 if settings.static_dir.is_dir():
@@ -171,6 +185,44 @@ def _with_query_token(url: str, request: Request) -> str:
         return url
     separator = "&" if "?" in url else "?"
     return f"{url}{separator}api_token={quote(token)}"
+
+
+def current_request_role(request: Request) -> str:
+    return getattr(request.state, "role", None) or resolve_request_role(request)
+
+
+def register_generated_file(request: Request, filename: str, file_kind: str) -> None:
+    role = current_request_role(request)
+    resource_scope = resolve_request_resource_scope(request)
+    college_scope = resolve_request_college_scope(request)
+    GENERATED_FILES[filename] = {
+        "file_kind": file_kind,
+        "created_by_role": role,
+        "resource_scope": resource_scope,
+        "college_scope": college_scope,
+    }
+
+
+def visible_generated_file_names(request: Request) -> set[str]:
+    role = current_request_role(request)
+    request_scope = resolve_request_resource_scope(request)
+    return {
+        filename
+        for filename, metadata in GENERATED_FILES.items()
+        if can_access_file_metadata(role, request_scope, metadata)
+    }
+
+
+def can_use_historical_outputs(request: Request) -> bool:
+    return bool(settings.allow_historical_outputs and can_manage_all_files(current_request_role(request)))
+
+
+def file_listing_scope_label(request: Request, allow_historical: bool) -> str:
+    if allow_historical:
+        return "historical"
+    if can_manage_all_files(current_request_role(request)):
+        return "current_session"
+    return "resource_scope"
 
 
 def write_excel_sheet(writer: pd.ExcelWriter, df: pd.DataFrame, sheet_name: str) -> None:
@@ -335,7 +387,7 @@ async def analyze_excel(
     request: Request,
     excel_file: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
-    _: None = Depends(require_api_token),
+    _: str = Depends(require_employment_manager),
 ):
     audit_metadata = {}
     try:
@@ -407,7 +459,8 @@ async def analyze_excel(
             stat,
             quality_checks=brief_package["quality_checks"],
         )
-        GENERATED_FILES.update({output_filename, brief_filename})
+        register_generated_file(request, output_filename, "statistics_workbook")
+        register_generated_file(request, brief_filename, "employment_brief")
         audit_event(
             "excel.analyze.success",
             request=request,
@@ -418,6 +471,8 @@ async def analyze_excel(
             output_file=audit_file_ref(output_filename),
             brief_file=audit_file_ref(brief_filename),
             raw_detail_exported=settings.export_raw_detail,
+            resource_scope=resolve_request_resource_scope(request),
+            college_scope=",".join(resolve_request_college_scope(request)),
         )
 
         base_url = str(request.base_url).rstrip("/")
@@ -547,11 +602,31 @@ async def download_file(
     request: Request,
     _: None = Depends(require_api_token),
 ):
+    role = current_request_role(request)
+    request_scope = resolve_request_resource_scope(request)
+    safe_filename = Path(filename).name
+    file_metadata = GENERATED_FILES.get(safe_filename)
+    allowed_names = visible_generated_file_names(request)
+    allow_historical = can_use_historical_outputs(request)
+
+    if not can_access_file_metadata(role, request_scope, file_metadata) and safe_filename in GENERATED_FILES:
+        audit_event(
+            "rbac.denied",
+            request=request,
+            status_code=403,
+            required_roles=sorted({"admin", "employment_admin", "matching_resource_scope"}),
+            role=role,
+            resource="download.file",
+            file=audit_file_ref(safe_filename),
+            request_resource_scope=request_scope,
+        )
+        return public_error("当前角色无权访问该输出文件。", status_code=403)
+
     try:
         file_path = resolve_output_file(
             filename,
-            allowed_names=GENERATED_FILES,
-            allow_historical=settings.allow_historical_outputs,
+            allowed_names=allowed_names,
+            allow_historical=allow_historical,
         )
     except FileNotFoundError:
         audit_event(
@@ -589,9 +664,12 @@ async def download_file(
 async def list_files(request: Request, _: None = Depends(require_api_token)):
     base_url = str(request.base_url).rstrip("/")
     files = []
+    allowed_names = visible_generated_file_names(request)
+    allow_historical = can_use_historical_outputs(request)
+    scope_label = file_listing_scope_label(request, allow_historical)
 
     for path in settings.output_dir.iterdir():
-        is_current_file = settings.allow_historical_outputs or path.name in GENERATED_FILES
+        is_current_file = allow_historical or path.name in allowed_names
         if is_current_file and is_public_output(path):
             files.append(
                 {
@@ -608,12 +686,13 @@ async def list_files(request: Request, _: None = Depends(require_api_token)):
         request=request,
         status_code=200,
         count=len(files),
-        scope="historical" if settings.allow_historical_outputs else "current_session",
+        scope=scope_label,
+        request_resource_scope=resolve_request_resource_scope(request),
     )
     return {
         "status": "success",
         "count": len(files),
-        "scope": "historical" if settings.allow_historical_outputs else "current_session",
-        "historical_outputs_exposed": settings.allow_historical_outputs,
+        "scope": scope_label,
+        "historical_outputs_exposed": allow_historical,
         "files": files,
     }
