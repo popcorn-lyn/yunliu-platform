@@ -28,7 +28,20 @@ try {
     })
     await new Promise((r) => setTimeout(r, 4500))
   }
-  await page.screenshot({ path: OUT, fullPage: true })
+  const tamper = process.env.SHOOT_TAMPER === '1'
+  if (tamper) {
+    await page.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('模拟数字误改'))
+      if (b) b.click()
+    })
+    await new Promise((r) => setTimeout(r, 2500))
+    await page.evaluate(() => {
+      const t = [...document.querySelectorAll('.card-title')].find((x) => x.textContent.includes('简报审核'))
+      if (t) t.scrollIntoView({ block: 'start' })
+    })
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  await page.screenshot({ path: OUT, fullPage: !tamper })
   console.log('SHOT_OK', OUT, '| 运行时错误:', errors.length)
   if (errors.length) console.log(errors.slice(0, 6).join('\n'))
 } finally {

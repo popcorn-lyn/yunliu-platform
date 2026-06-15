@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { UploadFilled, Download } from '@element-plus/icons-vue'
-import { analyzeExcel, fetchSampleFile, errMessage } from '../api'
+import { UploadFilled, Download, MagicStick, RefreshLeft } from '@element-plus/icons-vue'
+import { analyzeExcel, fetchSampleFile, reviewBrief, errMessage } from '../api'
 import EChart from '../components/EChart.vue'
 
 const busy = ref(false)
@@ -31,6 +31,8 @@ async function run(file) {
     const data = await analyzeExcel(file)
     if (data.status !== 'success') throw new Error(data.message || '生成失败。')
     result.value = data
+    reviewOverride.value = null
+    tamperInfo.value = null
     ElMessage.success(data.message || '分析完成。')
   } catch (e) {
     ElMessage.error(errMessage(e))
@@ -181,8 +183,47 @@ const abnormal = computed(() => result.value?.abnormal_data || [])
 const warnings = computed(() => result.value?.warnings || [])
 
 // ===== 简报审核 =====
-const review = computed(() => result.value?.brief_review_summary || null)
-const checks = computed(() => result.value?.brief_quality_checks || [])
+// 演示"数字误改→审核拦截"：reviewOverride 非空时优先展示复核结果。
+const reviewOverride = ref(null)
+const tamperInfo = ref(null)
+const reviewing = ref(false)
+const review = computed(
+  () => reviewOverride.value?.brief_review_summary || result.value?.brief_review_summary || null,
+)
+const checks = computed(
+  () => reviewOverride.value?.brief_quality_checks || result.value?.brief_quality_checks || [],
+)
+
+async function simulateTamper() {
+  const d = result.value
+  if (!d) return
+  const frags = d.brief_expected_fragments || []
+  const brief = d.brief_text || ''
+  const target = frags.find((f) => f.fragment && brief.includes(f.fragment))
+  if (!target) {
+    ElMessage.warning('未找到可演示的可追溯数字。')
+    return
+  }
+  const tamperedFrag = target.fragment.replace(/\d+/, (m) => String(Number(m) + 1))
+  const tamperedBrief = brief.replace(target.fragment, tamperedFrag)
+  reviewing.value = true
+  try {
+    const res = await reviewBrief(tamperedBrief, frags)
+    reviewOverride.value = res
+    tamperInfo.value = { from: target.fragment, to: tamperedFrag }
+    ElMessage.warning(`已模拟将「${target.fragment}」误改为「${tamperedFrag}」，看审核智能体如何拦截。`)
+  } catch (e) {
+    ElMessage.error(errMessage(e))
+  } finally {
+    reviewing.value = false
+  }
+}
+
+function restoreBrief() {
+  reviewOverride.value = null
+  tamperInfo.value = null
+  ElMessage.success('已恢复原始简报，审核恢复通过。')
+}
 function checkTagType(row) {
   if (row.status === 'pass') return 'success'
   return row.severity === 'medium' ? 'warning' : 'danger'
@@ -295,11 +336,27 @@ const downloads = computed(() => {
         <template #header>
           <div class="card-head">
             <h3 class="card-title">简报审核 · 审核校验智能体</h3>
-            <el-tag :type="review && review.needs_revision ? 'warning' : 'success'" effect="dark">
-              {{ review ? (review.needs_revision ? `需修订 ${review.failed} 项` : '审核通过') : '—' }}
-            </el-tag>
+            <div class="review-actions">
+              <el-tag :type="review && review.needs_revision ? 'warning' : 'success'" effect="dark">
+                {{ review ? (review.needs_revision ? `需修订 ${review.failed} 项` : '审核通过') : '—' }}
+              </el-tag>
+              <el-button v-if="!tamperInfo" size="small" :icon="MagicStick" :loading="reviewing" @click="simulateTamper">
+                模拟数字误改
+              </el-button>
+              <el-button v-else size="small" type="primary" plain :icon="RefreshLeft" @click="restoreBrief">
+                恢复原稿
+              </el-button>
+            </div>
           </div>
         </template>
+        <el-alert
+          v-if="tamperInfo"
+          type="info"
+          :closable="false"
+          show-icon
+          class="tamper-tip"
+          :title="`演示：已将简报中「${tamperInfo.from}」误改为「${tamperInfo.to}」 — 审核校验智能体即时拦截 ↓`"
+        />
         <el-alert
           v-if="review"
           :type="review.needs_revision ? 'warning' : 'success'"
@@ -456,6 +513,15 @@ const downloads = computed(() => {
   margin: 4px 0;
 }
 .review-verdict {
+  margin-bottom: 12px;
+}
+.review-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tamper-tip {
   margin-bottom: 12px;
 }
 .review-stats {

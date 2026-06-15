@@ -1,7 +1,10 @@
 import pandas as pd
+from fastapi.testclient import TestClient
 
+from zhifutong.app import app
 from zhifutong.briefs import (
     BRIEF_ATTACHMENT_TITLE,
+    BRIEF_REVIEW_AGENT_NAME,
     build_brief_expected_fragments,
     build_brief_review_summary,
     build_employment_brief_package,
@@ -170,3 +173,78 @@ def test_quality_check_finds_missing_attachment():
     attachment_check = next(item for item in checks if item["check"] == "附件完整性")
     assert attachment_check["status"] == "fail"
     assert BRIEF_ATTACHMENT_TITLE in attachment_check["message"]
+
+
+def build_brief_review_inputs():
+    stat, final_summary_report = build_synthetic_brief_inputs()
+    package = build_employment_brief_package(
+        stat,
+        final_summary_report,
+        issue_no="2609",
+        report_date="2026年06月15日",
+    )
+    fragments = build_brief_expected_fragments(stat, final_summary_report)
+    return package["brief_text"], fragments
+
+
+def test_brief_review_api_passes_when_fragments_match_brief():
+    client = TestClient(app)
+    brief_text, fragments = build_brief_review_inputs()
+
+    response = client.post(
+        "/brief/review",
+        json={"brief_text": brief_text, "expected_fragments": fragments},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "success"
+    assert payload["review_agent"] == BRIEF_REVIEW_AGENT_NAME
+    assert failed_checks(payload["brief_quality_checks"]) == []
+    assert payload["brief_review_summary"]["needs_revision"] is False
+    assert payload["brief_review_summary"]["checked"] == len(payload["brief_quality_checks"])
+
+
+def test_brief_review_api_flags_tampered_number_as_high_severity_fail():
+    client = TestClient(app)
+    brief_text, fragments = build_brief_review_inputs()
+
+    tampered_fragments = []
+    for item in fragments:
+        if item["target"] == "毕业生总数":
+            item = {**item, "fragment": "共999人"}
+        tampered_fragments.append(item)
+
+    response = client.post(
+        "/brief/review",
+        json={"brief_text": brief_text, "expected_fragments": tampered_fragments},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    total_check = next(
+        item for item in payload["brief_quality_checks"]
+        if item["check"] == "数字一致性" and item["target"] == "毕业生总数"
+    )
+    assert total_check["status"] == "fail"
+    assert total_check["severity"] == "high"
+    assert payload["brief_review_summary"]["needs_revision"] is True
+
+
+def test_brief_review_api_rejects_invalid_payload():
+    client = TestClient(app)
+
+    empty_text = client.post(
+        "/brief/review",
+        json={"brief_text": "   ", "expected_fragments": []},
+    )
+    assert empty_text.status_code == 400
+    assert empty_text.json()["status"] == "error"
+    assert "error_detail" not in empty_text.json()
+
+    bad_fragments = client.post(
+        "/brief/review",
+        json={"brief_text": "一些简报正文", "expected_fragments": "not-a-list"},
+    )
+    assert bad_fragments.status_code == 400
+    assert bad_fragments.json()["status"] == "error"

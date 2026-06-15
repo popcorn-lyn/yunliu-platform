@@ -15,7 +15,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from .briefs import build_brief_llm_prompt, build_employment_brief_package
+from .briefs import (
+    BRIEF_REVIEW_AGENT_NAME,
+    build_brief_expected_fragments,
+    build_brief_llm_prompt,
+    build_brief_review_summary,
+    build_employment_brief_package,
+    check_brief_quality_against_fragments,
+)
 from .config import settings
 from .consult import answer_consult_question
 from .data_quality import analyze_data_quality
@@ -485,6 +492,7 @@ async def analyze_excel(
 
         brief_package = build_employment_brief_package(stat, final_summary_report)
         brief_text = brief_package["brief_text"]
+        brief_expected_fragments = build_brief_expected_fragments(stat, final_summary_report)
         brief_filename = f"就业工作简报初稿_{now_str}_{file_id}.docx"
         brief_path = settings.output_dir / brief_filename
         make_simple_docx(brief_text, brief_path)
@@ -553,6 +561,7 @@ async def analyze_excel(
             "brief_sections": brief_package["sections"],
             "brief_quality_checks": brief_package["quality_checks"],
             "brief_review_summary": brief_package["review_summary"],
+            "brief_expected_fragments": brief_expected_fragments,
             "brief_data_sources": brief_package["data_sources"],
             "brief_download_url": brief_download_url,
             "brief_filename": brief_filename,
@@ -584,6 +593,52 @@ async def analyze_excel(
             message=str(exc) if isinstance(exc, PublicError) else "服务处理失败，请检查上传内容或稍后重试。",
         )
         return safe_error_response(exc, traceback.format_exc())
+
+
+@app.post("/brief/review")
+async def review_brief(request: Request):
+    """无状态复核任意简报文本。
+
+    仅依据请求体中的 brief_text 与 expected_fragments 复核，不读取任何统计状态，
+    用于前端演示"模拟数字被误改 → 审核智能体当场抓出不一致"。
+    """
+
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+
+    brief_text = data.get("brief_text")
+    expected_fragments = data.get("expected_fragments", [])
+
+    if not isinstance(brief_text, str) or not brief_text.strip():
+        audit_event("brief.review.invalid", request=request, status_code=400)
+        return public_error("请提供需要复核的简报文本 brief_text。", status_code=400)
+
+    if not isinstance(expected_fragments, list):
+        audit_event("brief.review.invalid", request=request, status_code=400)
+        return public_error("expected_fragments 必须是期望片段列表。", status_code=400)
+
+    normalized_fragments = [item for item in expected_fragments if isinstance(item, dict)]
+
+    quality_checks = check_brief_quality_against_fragments(brief_text, normalized_fragments)
+    review_summary = build_brief_review_summary(quality_checks)
+    audit_event(
+        "brief.review",
+        request=request,
+        status_code=200,
+        fragment_count=len(normalized_fragments),
+        checked=review_summary["checked"],
+        failed=review_summary["failed"],
+        needs_revision=review_summary["needs_revision"],
+    )
+
+    return {
+        "status": "success",
+        "review_agent": BRIEF_REVIEW_AGENT_NAME,
+        "brief_quality_checks": quality_checks,
+        "brief_review_summary": review_summary,
+    }
 
 
 @app.post("/notice/generate")

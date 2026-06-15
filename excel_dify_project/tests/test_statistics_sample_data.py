@@ -113,6 +113,11 @@ def test_excel_analyze_returns_stage1_quality_fields_and_workbook_sheets():
     assert payload["brief_review_summary"]["checked"] == len(payload["brief_quality_checks"])
     assert payload["brief_review_summary"]["needs_revision"] is False
 
+    expected_fragments = payload["brief_expected_fragments"]
+    assert isinstance(expected_fragments, list)
+    assert expected_fragments
+    assert all({"target", "fragment"}.issubset(item) for item in expected_fragments)
+
     output_path = settings.output_dir / payload["output_filename"]
     brief_path = settings.output_dir / payload["brief_filename"]
     try:

@@ -13,7 +13,7 @@
 ## 计划（按优先级，自上而下执行）
 - [x] **P0** 提交已验证基线（Sprint 1+2+3）— commit `2d35255`
 - [x] **P1** ECharts 按需引入瘦身 — 2.26MB→1.74MB（gzip 738→569KB），puppeteer 截图自检 4 图正常
-- [~] **P1** marquee 功能：审核智能体"当场抓错"（无状态 `/brief/review` + 前端"模拟数字误改"）— 后端 agent 进行中
+- [x] **P1** marquee：审核智能体"当场抓错" — 无状态 `/brief/review` + analyze 追加 `brief_expected_fragments`；前端"模拟数字误改→审核当场标红拦截"，puppeteer 截图自检确认；pytest 104
 - [ ] **P1** 将 `/app` 设为主入口（`/` 进新版 SPA，旧版降级 `/legacy`，保证测试不破）
 - [ ] **P2** 新版 SPA 的 `/app` 后端冒烟测试 + CI 增加前端构建步骤
 - [ ] **P2** `DEMO_SCRIPT.md` / `README` 对齐新版 SPA（/app、Element Plus、ECharts）
@@ -24,3 +24,7 @@
 （按时间倒序或顺序追加；每条含：完成项 / 验证结果 / commit）
 
 - 2026-06-15 夜 · 建立工作日志与安全护栏。
+- 提交已验证基线（Sprint 1+2+3）→ commit `2d35255`。
+- 建立 puppeteer 截图自检工具（复用本机 Chrome 驱动 /app，捕获运行时错误）。
+- ECharts 按需引入瘦身 2.26MB→1.74MB（gzip 738→569KB），截图自检 4 图正常 → commit `b47abc3`。
+- marquee「审核智能体当场抓错」：后端 agent 实现无状态 `/brief/review` + analyze 追加 `brief_expected_fragments`（pytest 104）；前端"模拟数字误改"按钮触发复核，审核当场标红抓出高风险不一致；截图自检确认演示高光成立。待提交。

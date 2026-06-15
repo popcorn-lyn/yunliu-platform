@@ -253,18 +253,22 @@ def build_brief_review_summary(quality_checks: List[Dict[str, Any]]) -> Dict[str
     }
 
 
-def check_brief_quality(
+def check_brief_quality_against_fragments(
     brief_text: str,
-    stat: Dict[str, Any],
-    final_summary_report: Optional[pd.DataFrame] = None,
+    expected_fragments: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    expected_fragments = build_brief_expected_fragments(stat, final_summary_report)
+    """对任意简报文本做无状态复核（数字一致性 / 虚构同比 / 附件完整性）。
+
+    仅依据传入的 brief_text 与 expected_fragments 进行校验，不读取任何统计状态，
+    返回与 check_brief_quality 同构的 quality_checks 列表。
+    """
+
     checks: List[Dict[str, Any]] = []
 
-    for item in expected_fragments:
-        name = item["target"]
-        fragment = item["fragment"]
-        passed = fragment in brief_text
+    for item in expected_fragments or []:
+        name = item.get("target", "")
+        fragment = item.get("fragment", "")
+        passed = bool(fragment) and fragment in brief_text
         checks.append(
             build_brief_quality_check(
                 "数字一致性",
@@ -299,6 +303,15 @@ def check_brief_quality(
         )
     )
     return checks
+
+
+def check_brief_quality(
+    brief_text: str,
+    stat: Dict[str, Any],
+    final_summary_report: Optional[pd.DataFrame] = None,
+) -> List[Dict[str, Any]]:
+    expected_fragments = build_brief_expected_fragments(stat, final_summary_report)
+    return check_brief_quality_against_fragments(brief_text, expected_fragments)
 
 
 def build_employment_brief_package(

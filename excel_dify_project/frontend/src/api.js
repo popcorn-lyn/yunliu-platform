@@ -23,6 +23,15 @@ export async function analyzeExcel(file) {
   return data
 }
 
+// 无状态简报复核：演示"数字被误改→审核校验智能体当场抓出不一致"。
+export async function reviewBrief(briefText, expectedFragments) {
+  const { data } = await http.post('/brief/review', {
+    brief_text: briefText,
+    expected_fragments: expectedFragments,
+  })
+  return data
+}
+
 export async function generateNotice(payload) {
   const { data } = await http.post('/notice/generate', payload)
   return data
