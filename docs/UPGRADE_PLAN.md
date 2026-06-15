@@ -165,6 +165,13 @@
 
 目标：把咨询问答从关键词召回升级为可评估、可引用、低幻觉的知识库问答。
 
+本轮已集成阶段 3 的咨询 RAG 基线：
+
+- 新增 `excel_dify_project/sample_data/consult_eval_set.json`，使用合成问题覆盖网签、三方、档案、解约、盖章、推荐表 6 类咨询场景。
+- 新增 `excel_dify_project/tests/test_consult_privacy_eval.py`，固化评测集隐私约束、`sources_detail` / `citations`、`retrieval_status`、未命中转人工和敏感信息脱敏的阶段 3 契约测试。
+- 在 `docs/API_CONTRACT.md`、`docs/ARCHITECTURE.md` 和 `docs/SECURITY_BASELINE.md` 中补充阶段 3 字段、RAG 数据流和 LLM 出口安全要求。
+- 咨询接口已返回 `retrieval_status`、`sources_detail`、`citations`、`redaction` 和 `handoff_required`，并在 `llm_prompt` 前执行脱敏。
+
 任务：
 
 - 支持 docx、pdf、txt/markdown 多格式资料解析。
@@ -175,12 +182,15 @@
 - 增加“资料未命中时转人工”的稳定策略。
 - 回答必须包含来源文件、章节或命中片段；不能只给概括性答案。
 - 对 Dify/LLM 出口增加脱敏扫描，禁止把姓名、学号、身份证、手机号等可识别字段传给外部模型。
+- 咨询接口追加 `retrieval_status`、`sources_detail` 或 `citations`、`redaction`、`handoff_required` 字段，并保持旧 `sources` 字段兼容。
 
 验收标准：
 
 - 每个回答至少返回来源文件和引用片段。
 - 评测集 Top 1 命中率和答案可用率达到预设阈值。
 - 对资料中不存在的问题明确提示人工核实，不编造流程。
+- 含手机号、身份证号、学号、邮箱等敏感信息的问题默认阻断或脱敏，原始敏感值不进入外部 LLM。
+- 引用片段本身经过敏感信息扫描，不向前端、Dify 或日志暴露原始个人信息。
 
 ### 阶段 4：前端与演示体验升级
 

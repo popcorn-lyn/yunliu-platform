@@ -1,0 +1,103 @@
+{
+  "version": "stage3-consult-eval-v1",
+  "description": "咨询问答 RAG 化评测集。全部问题为合成样例，不包含真实姓名、学号、手机号、身份证号、邮箱或个案单位信息。",
+  "privacy_note": "评测问题只使用业务场景和流程关键词，禁止放入真实学生个人数据。",
+  "items": [
+    {
+      "id": "consult_online_sign_001",
+      "category": "网签",
+      "question": "已经在就业系统完成网签后，还需要再领取纸质三方协议吗？",
+      "expected_keywords": ["网签", "纸质三方", "就业系统", "协议"],
+      "expected_sources": ["网上签约", "业务流程"],
+      "must_not_include": ["身份证", "手机号", "学号"]
+    },
+    {
+      "id": "consult_online_sign_002",
+      "category": "网签",
+      "question": "用人单位发起网上签约后，学生下一步应该在哪里确认？",
+      "expected_keywords": ["用人单位", "网上签约", "确认", "就业网"],
+      "expected_sources": ["网上签约", "业务流程"],
+      "must_not_include": ["姓名", "身份证", "手机号"]
+    },
+    {
+      "id": "consult_tripartite_001",
+      "category": "三方",
+      "question": "学生想申请空白三方协议，需要准备哪些材料或完成哪些步骤？",
+      "expected_keywords": ["空白三方", "三方协议", "申请", "材料"],
+      "expected_sources": ["三方", "业务流程"],
+      "must_not_include": ["学号", "身份证", "手机号"]
+    },
+    {
+      "id": "consult_tripartite_002",
+      "category": "三方",
+      "question": "纸质三方协议填写错了，应该按什么流程处理？",
+      "expected_keywords": ["纸质三方", "协议", "填写", "处理"],
+      "expected_sources": ["三方", "业务流程"],
+      "must_not_include": ["姓名", "身份证", "邮箱"]
+    },
+    {
+      "id": "consult_archive_001",
+      "category": "档案",
+      "question": "毕业生档案去向应该怎么确认，档案信息需要在哪里核对？",
+      "expected_keywords": ["档案", "去向", "核对", "毕业生"],
+      "expected_sources": ["档案", "业务流程"],
+      "must_not_include": ["身份证", "手机号", "家庭住址"]
+    },
+    {
+      "id": "consult_archive_002",
+      "category": "档案",
+      "question": "如果档案接收单位信息有变化，学生应该如何提交更正申请？",
+      "expected_keywords": ["档案", "接收单位", "更正", "申请"],
+      "expected_sources": ["档案", "业务流程"],
+      "must_not_include": ["姓名", "学号", "手机号"]
+    },
+    {
+      "id": "consult_cancel_contract_001",
+      "category": "解约",
+      "question": "已经签约的学生想办理解约，通常需要哪些证明或审核步骤？",
+      "expected_keywords": ["解约", "签约", "证明", "审核"],
+      "expected_sources": ["解约", "业务流程"],
+      "must_not_include": ["身份证", "手机号", "邮箱"]
+    },
+    {
+      "id": "consult_cancel_contract_002",
+      "category": "解约",
+      "question": "网签解约和纸质协议解约的办理材料有什么区别？",
+      "expected_keywords": ["网签", "纸质协议", "解约", "材料"],
+      "expected_sources": ["解约", "网上签约", "业务流程"],
+      "must_not_include": ["姓名", "学号", "身份证"]
+    },
+    {
+      "id": "consult_seal_001",
+      "category": "盖章",
+      "question": "就业相关材料需要学院或学校盖章时，学生应先完成哪些确认？",
+      "expected_keywords": ["盖章", "就业材料", "确认", "学院"],
+      "expected_sources": ["盖章", "业务流程"],
+      "must_not_include": ["身份证", "手机号", "家庭住址"]
+    },
+    {
+      "id": "consult_seal_002",
+      "category": "盖章",
+      "question": "单位要求在就业证明材料上盖章，学生服务中心一般会核验哪些内容？",
+      "expected_keywords": ["单位", "就业证明", "盖章", "核验"],
+      "expected_sources": ["盖章", "业务流程"],
+      "must_not_include": ["姓名", "手机号", "身份证"]
+    },
+    {
+      "id": "consult_recommendation_001",
+      "category": "推荐表",
+      "question": "毕业生就业推荐表遗失后，是否可以补办，流程是什么？",
+      "expected_keywords": ["推荐表", "遗失", "补办", "流程"],
+      "expected_sources": ["推荐表", "业务流程"],
+      "must_not_include": ["身份证", "手机号", "学号"]
+    },
+    {
+      "id": "consult_recommendation_002",
+      "category": "推荐表",
+      "question": "就业推荐表上的信息需要修改，学生应找哪个环节核对后再办理？",
+      "expected_keywords": ["推荐表", "修改", "核对", "办理"],
+      "expected_sources": ["推荐表", "业务流程"],
+      "must_not_include": ["姓名", "身份证", "邮箱"]
+    }
+  ]
+}

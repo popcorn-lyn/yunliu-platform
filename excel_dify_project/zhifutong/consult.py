@@ -1,12 +1,20 @@
 """Knowledge-base retrieval for student consultation questions."""
 
 import re
+from hashlib import sha1
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List
 
 from .config import settings
-from .documents import extract_docx_text, split_text_chunks
+from .documents import extract_document_text
+from .security import redact_or_block_llm_text, redact_sensitive_text
+
+
+SUPPORTED_CONSULT_SUFFIXES = {".docx", ".pdf", ".txt", ".md", ".markdown"}
+MIN_RELEVANCE_SCORE = 12
+MAX_REFERENCE_CHARS = 700
+MAX_SECTION_CHARS = 900
 
 
 def _consult_signature() -> tuple:
@@ -15,8 +23,8 @@ def _consult_signature() -> tuple:
 
     return tuple(
         (path.name, path.stat().st_mtime_ns, path.stat().st_size)
-        for path in sorted(settings.consult_dir.glob("*.docx"))
-        if path.is_file()
+        for path in sorted(settings.consult_dir.iterdir())
+        if path.is_file() and path.suffix.lower() in SUPPORTED_CONSULT_SUFFIXES
     )
 
 
@@ -26,15 +34,11 @@ def _load_consult_knowledge_cached(signature: tuple) -> tuple:
 
     for filename, _, _ in signature:
         file_path = settings.consult_dir / filename
-        if not file_path.is_file() or file_path.suffix.lower() != ".docx":
+        if not file_path.is_file() or file_path.suffix.lower() not in SUPPORTED_CONSULT_SUFFIXES:
             continue
 
-        text = extract_docx_text(file_path)
-        for chunk in split_text_chunks(text):
-            knowledge.append({
-                "source": Path(filename).name,
-                "content": chunk
-            })
+        text = extract_consult_text(file_path)
+        knowledge.extend(split_consult_sections(text, Path(filename).name))
 
     return tuple(tuple(item.items()) for item in knowledge)
 
@@ -43,18 +47,106 @@ def load_consult_knowledge() -> List[Dict[str, str]]:
     return [dict(item) for item in _load_consult_knowledge_cached(_consult_signature())]
 
 
-def score_chunk(question: str, content: str) -> int:
+def extract_consult_text(file_path: Path) -> str:
+    return extract_document_text(file_path)
+
+
+def split_consult_sections(text: str, source: str) -> List[Dict[str, str]]:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    sections = []
+    current_title = "未命名章节"
+    current_lines = []
+
+    for line in lines:
+        if _is_section_heading(line) or _is_question_heading(line):
+            _append_section(sections, source, current_title, current_lines)
+            current_title = _clean_section_title(line)
+            current_lines = [line] if _is_question_heading(line) else []
+            continue
+
+        current_lines.append(line)
+
+    _append_section(sections, source, current_title, current_lines)
+    return sections
+
+
+def _append_section(
+    sections: List[Dict[str, str]],
+    source: str,
+    title: str,
+    lines: List[str],
+) -> None:
+    content = "\n".join(lines).strip()
+    if not content:
+        return
+
+    for index, chunk in enumerate(_split_large_section(content)):
+        section_title = title if index == 0 else f"{title}（续{index + 1}）"
+        sections.append({
+            "source": source,
+            "section": section_title,
+            "content": chunk,
+        })
+
+
+def _split_large_section(content: str) -> List[str]:
+    paragraphs = [line.strip() for line in content.splitlines() if line.strip()]
+    chunks = []
+    current = []
+    current_len = 0
+
+    for paragraph in paragraphs:
+        starts_new_step = bool(re.match(r"^(第[一二三四五六七八九十]+步|步骤\s*\d+|[0-9]+[.、])", paragraph))
+        if current and (
+            current_len + len(paragraph) > MAX_SECTION_CHARS
+            or (starts_new_step and current_len > MAX_SECTION_CHARS * 0.65)
+        ):
+            chunks.append("\n".join(current))
+            current = []
+            current_len = 0
+
+        current.append(paragraph)
+        current_len += len(paragraph)
+
+    if current:
+        chunks.append("\n".join(current))
+
+    return chunks
+
+
+def _is_section_heading(line: str) -> bool:
+    if len(line) > 42:
+        return False
+
+    return bool(
+        re.match(r"^(#{1,6}\s+.+|[一二三四五六七八九十]+[、.].+|[0-9]+[、.]\s*[^。；;]+|第[一二三四五六七八九十0-9]+章.+|.+[:：])$", line)
+    )
+
+
+def _is_question_heading(line: str) -> bool:
+    return bool(re.match(r"^(问|问题|Q|q)\s*[:：、.]", line))
+
+
+def _clean_section_title(line: str) -> str:
+    title = re.sub(r"^#{1,6}\s*", "", line).strip()
+    return title.rstrip("：:") or "未命名章节"
+
+
+def score_chunk(question: str, content: str, section: str = "") -> int:
     question = question.strip()
     if not question:
         return 0
 
     score = 0
-    content_lower = content.lower()
+    searchable = f"{section}\n{content}".strip()
+    content_lower = searchable.lower()
     question_lower = question.lower()
 
-    for term in re.findall(r"[\u4e00-\u9fff]{2,}|[A-Za-z0-9]+", question_lower):
+    for term in _query_terms(question_lower):
         if term in content_lower:
             score += len(term) * 3
+            if section and term in section.lower():
+                score += len(term) * 2
 
     business_terms = [
         "网签", "纸质", "三方", "协议", "offer", "解约", "空白三方",
@@ -63,33 +155,66 @@ def score_chunk(question: str, content: str) -> int:
     ]
 
     for term in business_terms:
-        if term in question and term in content:
+        if term in question and term in searchable:
             score += 12
 
     return score
 
 
+def _query_terms(question: str) -> List[str]:
+    terms = re.findall(r"[A-Za-z0-9]+", question)
+    chinese_parts = re.findall(r"[\u4e00-\u9fff]{2,}", question)
+
+    for part in chinese_parts:
+        terms.append(part)
+        for size in (2, 3, 4):
+            terms.extend(part[index:index + size] for index in range(0, len(part) - size + 1))
+
+    return list(dict.fromkeys(term for term in terms if len(term) >= 2))
+
+
 def answer_consult_question(question: str) -> Dict[str, Any]:
+    llm_guard = redact_or_block_llm_text(question)
+    safe_question = llm_guard["text"]
+    redaction = llm_guard["redaction"]
     knowledge = load_consult_knowledge()
     scored = []
 
     for item in knowledge:
-        score = score_chunk(question, item["content"])
-        if score > 0:
-            scored.append((score, item))
+        normalized_item = {
+            "source": item.get("source", "未知来源"),
+            "section": item.get("section", "未命名章节"),
+            "content": item.get("content", ""),
+        }
+        score = score_chunk(safe_question, normalized_item["content"], normalized_item["section"])
+        if score >= MIN_RELEVANCE_SCORE:
+            scored.append((score, normalized_item))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    top_items = [item for _, item in scored[:3]]
+    top_scored = scored[:3]
+    top_items = [item for _, item in top_scored]
+    sources_detail = [
+        build_source_detail(item, score)
+        for score, item in top_scored
+    ]
 
     if not top_items:
         return {
             "status": "not_found",
+            "retrieval_status": "not_found",
             "answer": "暂未在现有咨询资料中检索到足够匹配的内容。建议补充对应办事指南，或转人工确认后再答复学生。",
             "sources": [],
-            "llm_prompt": build_consult_llm_prompt(question, [])
+            "sources_detail": [],
+            "citations": [],
+            "handoff_required": True,
+            "redaction": redaction,
+            "llm_prompt": build_consult_llm_prompt(safe_question, [])
         }
 
-    source_text = "\n\n".join(item["content"] for item in top_items)
+    source_text = "\n\n".join(
+        f"[{index}] {detail['source']} / {detail['section']}\n{detail['snippet']}"
+        for index, detail in enumerate(sources_detail, start=1)
+    )
     answer = (
         "根据现有业务资料，可按以下口径答复：\n\n"
         f"{source_text}\n\n"
@@ -98,21 +223,67 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
 
     return {
         "status": "success",
+        "retrieval_status": "hit",
         "answer": answer,
         "sources": list(dict.fromkeys(item["source"] for item in top_items)),
-        "llm_prompt": build_consult_llm_prompt(question, top_items)
+        "sources_detail": sources_detail,
+        "citations": [build_citation(detail) for detail in sources_detail],
+        "handoff_required": False,
+        "redaction": redaction,
+        "llm_prompt": build_consult_llm_prompt(safe_question, top_items)
     }
 
 
+def build_source_detail(item: Dict[str, str], score: int) -> Dict[str, Any]:
+    source = redact_sensitive_text(item["source"])
+    section = redact_sensitive_text(item.get("section", "未命名章节"))
+    snippet = make_snippet(redact_sensitive_text(item.get("content", "")))
+
+    return {
+        "source": source,
+        "source_file": source,
+        "section": section,
+        "section_title": section,
+        "snippet": snippet,
+        "score": score,
+        "chunk_id": build_chunk_id(source, section, snippet),
+    }
+
+
+def build_citation(detail: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "source_file": detail["source_file"],
+        "section_title": detail["section_title"],
+        "snippet": detail["snippet"],
+        "score": detail["score"],
+        "chunk_id": detail["chunk_id"],
+    }
+
+
+def build_chunk_id(source: str, section: str, content: str) -> str:
+    digest = sha1(f"{source}\n{section}\n{content}".encode("utf-8")).hexdigest()[:12]
+    return f"consult:{digest}"
+
+
+def make_snippet(content: str, max_chars: int = MAX_REFERENCE_CHARS) -> str:
+    normalized = re.sub(r"\n{3,}", "\n\n", content).strip()
+    if len(normalized) <= max_chars:
+        return normalized
+    return normalized[:max_chars].rstrip() + "..."
+
+
 def build_consult_llm_prompt(question: str, references: List[Dict[str, str]]) -> str:
+    safe_question = redact_sensitive_text(question)
     ref_text = "\n\n".join(
-        f"资料来源：{item['source']}\n{item['content']}"
+        f"资料来源：{redact_sensitive_text(item['source'])}\n"
+        f"章节：{redact_sensitive_text(item.get('section', '未命名章节'))}\n"
+        f"引用片段：{make_snippet(redact_sensitive_text(item['content']))}"
         for item in references
     ) or "现有资料未命中，请提示需要人工核实。"
 
     return (
         "你是高校学生服务中心咨询助手。请只依据下面的业务资料回答学生问题，"
         "不要编造流程、地点、电话或政策。回答要口语清楚、步骤明确，最后提醒以学校最新通知为准。\n\n"
-        f"学生问题：{question}\n\n"
+        f"学生问题：{safe_question}\n\n"
         f"业务资料：\n{ref_text}"
     )

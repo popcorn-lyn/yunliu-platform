@@ -74,6 +74,14 @@ Excel 分析模块读取 `.xlsx` 或 `.xls`，识别学院、学历、毕业去�
 
 阶段 3 将升级为可评估 RAG，支持 PDF/DOCX 多格式解析、引用片段、命中章节和脱敏扫描。
 
+阶段 3 目标链路：
+
+- 资料解析：支持 DOCX、PDF、TXT/Markdown，多格式统一抽取为带来源元数据的文本块。
+- 结构化分块：优先按标题、问答条目、流程步骤和表格语义分块，保留 `source_file`、`section_title`、`chunk_id` 和 `snippet`。
+- 检索与引用：接口返回 `retrieval_status`、`sources_detail` 或 `citations`；每条成功回答至少给出来源文件和命中片段。
+- 低命中兜底：资料未命中时返回 `retrieval_status=not_found` 和 `handoff_required=true`，Dify 必须转人工或提示补充知识库。
+- 脱敏出口：咨询问题、命中片段和 `llm_prompt` 进入外部 LLM 前经过敏感信息扫描；命中手机号、学号、身份证号、邮箱等结构化标识时默认输出脱敏文本，高风险场景可配置为阻断。
+
 ### 简报 / 通知
 
 简报模块基于 Excel 统计结果生成就业工作简报初稿，并输出 `llm_brief_prompt` 给 Dify 或 LLM 润色。
@@ -119,10 +127,12 @@ Dify 在当前架构中不直接处理原始 Excel 文件和本地输出治理�
 ### 咨询问答
 
 1. 用户或 Dify 提交 `question`。
-2. 咨询模块从本地知识资料检索相关片段。
-3. 命中时返回答案、来源文件和 LLM Prompt。
-4. 未命中时返回 `not_found`，并建议补充资料或转人工。
-5. LLM 只能基于 `llm_prompt` 中的资料润色回答。
+2. 安全层先扫描问题中的可识别个人信息；若命中敏感信息，先脱敏后再进入检索和 LLM Prompt，高风险场景可返回 `blocked`。
+3. 咨询模块从本地知识资料或可替换检索服务中检索相关片段。
+4. 命中时返回答案、`retrieval_status=hit`、来源文件、章节标题、命中片段和 LLM Prompt。
+5. 部分命中时返回 `retrieval_status=partial`，前端或 Dify 应提示人工复核。
+6. 未命中时返回 `retrieval_status=not_found`、空引用和 `handoff_required=true`，并建议补充资料或转人工。
+7. LLM 只能基于脱敏后的 `llm_prompt` 中的资料润色回答。
 
 ### 通知生成
 

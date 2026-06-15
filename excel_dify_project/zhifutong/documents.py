@@ -3,6 +3,7 @@
 import html
 import zipfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import List
 
 def extract_docx_text(file_path: str) -> str:
@@ -37,6 +38,52 @@ def extract_docx_text(file_path: str) -> str:
             paragraphs.append(line)
 
     return "\n".join(paragraphs)
+
+
+def extract_pdf_text(file_path: str) -> str:
+    """Extract PDF text when an optional PDF parser is available."""
+
+    try:
+        from pypdf import PdfReader  # type: ignore
+    except Exception:
+        return ""
+
+    try:
+        reader = PdfReader(file_path)
+    except Exception:
+        return ""
+
+    pages = []
+    for page in reader.pages:
+        try:
+            text = page.extract_text() or ""
+        except Exception:
+            text = ""
+        if text.strip():
+            pages.append(text.strip())
+    return "\n".join(pages)
+
+
+def extract_plain_text(file_path: str) -> str:
+    for encoding in ("utf-8", "utf-8-sig", "gb18030"):
+        try:
+            return Path(file_path).read_text(encoding=encoding)
+        except UnicodeDecodeError:
+            continue
+        except Exception:
+            return ""
+    return ""
+
+
+def extract_document_text(file_path: str) -> str:
+    suffix = Path(file_path).suffix.lower()
+    if suffix == ".docx":
+        return extract_docx_text(file_path)
+    if suffix == ".pdf":
+        return extract_pdf_text(file_path)
+    if suffix in {".txt", ".md", ".markdown"}:
+        return extract_plain_text(file_path)
+    return ""
 
 
 def split_text_chunks(text: str, max_chars: int = 520) -> List[str]:

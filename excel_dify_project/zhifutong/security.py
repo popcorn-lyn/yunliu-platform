@@ -49,6 +49,7 @@ SENSITIVE_FIELD_KEYWORDS = (
 PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 ID_CARD_RE = re.compile(r"(?<!\d)\d{6}(?:18|19|20)\d{2}\d{7}[\dXx](?!\d)")
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+STUDENT_ID_RE = re.compile(r"(?<!\d)(?:20\d{8,12}|SYN\d{3,})(?!\d)")
 FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 CONTENT_TYPES = {
@@ -198,6 +199,7 @@ def mask_sensitive_value(value: Any) -> Any:
     text = ID_CARD_RE.sub(lambda match: match.group(0)[:4] + "*" * 10 + match.group(0)[-4:], text)
     text = PHONE_RE.sub(lambda match: match.group(0)[:3] + "****" + match.group(0)[-4:], text)
     text = EMAIL_RE.sub(lambda match: _mask_email(match.group(0)), text)
+    text = STUDENT_ID_RE.sub(lambda match: match.group(0)[:4] + "*" * max(len(match.group(0)) - 6, 4) + match.group(0)[-2:], text)
     return text
 
 
@@ -251,3 +253,48 @@ def sanitize_dataframe_for_excel(df: pd.DataFrame) -> pd.DataFrame:
         result[column] = result[column].map(escape_spreadsheet_formula_value)
 
     return result
+
+
+def detect_sensitive_text(text: str) -> list[str]:
+    findings = []
+    if PHONE_RE.search(text):
+        findings.append("phone")
+    if ID_CARD_RE.search(text):
+        findings.append("id_card")
+    if EMAIL_RE.search(text):
+        findings.append("email")
+    if STUDENT_ID_RE.search(text):
+        findings.append("student_id")
+    if re.search(r"(姓名|我叫|学生姓名)[:：]?\s*[\u4e00-\u9fff]{2,4}", text):
+        findings.append("name")
+    return sorted(set(findings))
+
+
+def redact_sensitive_text(text: str) -> str:
+    return str(mask_sensitive_value(text))
+
+
+def redact_or_block_llm_text(text: str) -> dict[str, Any]:
+    """Return a safe LLM payload by redacting detectable personal identifiers."""
+
+    original = str(text or "")
+    fields = detect_sensitive_text(original)
+    redacted = redact_sensitive_text(original)
+    contains_sensitive_data = bool(fields)
+    action = "redacted" if contains_sensitive_data else "none"
+
+    return {
+        "status": action if contains_sensitive_data else "clean",
+        "text": redacted,
+        "redaction": {
+            "contains_sensitive_data": contains_sensitive_data,
+            "action": action,
+            "redacted_fields": fields,
+            "types": fields,
+            "message": (
+                "已在进入外部 LLM 前对问题中的个人敏感信息做脱敏处理。"
+                if contains_sensitive_data
+                else ""
+            ),
+        },
+    }

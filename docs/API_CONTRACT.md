@@ -395,9 +395,66 @@ GET /api/status
 ```json
 {
   "status": "success",
+  "retrieval_status": "hit",
   "answer": "根据现有业务资料，可按以下口径答复...",
   "sources": ["20250407-值班常见问题及业务流程.docx"],
+  "sources_detail": [
+    {
+      "source_file": "20250407-值班常见问题及业务流程.docx",
+      "section_title": "网上签约业务办理",
+      "snippet": "命中的业务流程片段，长度建议控制在 200 字以内。",
+      "score": 0.82
+    }
+  ],
+  "citations": [
+    {
+      "source_file": "20250407-值班常见问题及业务流程.docx",
+      "section_title": "网上签约业务办理",
+      "snippet": "命中的业务流程片段，长度建议控制在 200 字以内。"
+    }
+  ],
+  "redaction": {
+    "contains_sensitive_data": false,
+    "action": "none",
+    "redacted_fields": []
+  },
+  "handoff_required": false,
   "llm_prompt": "你是高校学生服务中心咨询助手。请只依据下面的业务资料回答学生问题..."
+}
+```
+
+### 阶段 3 追加字段
+
+阶段 3 字段只做追加，不改变阶段 0 已有字段含义。Dify 和前端应优先使用 `sources_detail` 或 `citations` 展示引用；旧服务只返回 `sources` 时可以降级展示来源文件名。
+
+| 字段 | 类型 | 说明 | 安全要求 |
+| --- | --- | --- | --- |
+| `retrieval_status` | string | 检索状态，建议取值：`hit`、`partial`、`not_found`、`blocked` | `not_found` 必须进入人工核实分支；`blocked` 不进入外部 LLM |
+| `sources_detail` | array | 结构化来源，包含来源文件、章节标题、命中片段、可选分数 | 命中片段不得包含学生个人敏感信息 |
+| `citations` | array | 面向前端或 Dify 的轻量引用数组，可与 `sources_detail` 同源 | 每条回答至少 1 条引用；未命中为空数组 |
+| `redaction` | object | 输入和输出脱敏/阻断结果，如是否含敏感信息、处理动作和字段类型 | 不返回原始敏感值，只返回类型和处理动作 |
+| `handoff_required` | boolean | 是否需要转人工 | `not_found`、`partial` 或敏感信息阻断时建议为 `true` |
+
+`sources_detail[]` 建议结构：
+
+```json
+{
+  "source_file": "2026届网上签约业务办理说明.docx",
+  "section_title": "网上签约流程",
+  "snippet": "学生在系统中确认签约信息后，按学校最新就业网要求办理后续手续。",
+  "score": 0.82,
+  "chunk_id": "consult:online-sign:001"
+}
+```
+
+`redaction` 建议结构：
+
+```json
+{
+  "contains_sensitive_data": true,
+  "action": "redacted",
+  "redacted_fields": ["phone", "student_id"],
+  "message": "已在进入外部 LLM 前对问题中的个人敏感信息做脱敏处理。"
 }
 ```
 
@@ -406,9 +463,52 @@ GET /api/status
 ```json
 {
   "status": "not_found",
+  "retrieval_status": "not_found",
   "answer": "暂未在现有咨询资料中检索到足够匹配的内容。建议补充对应办事指南，或转人工确认后再答复学生。",
   "sources": [],
+  "sources_detail": [],
+  "citations": [],
+  "handoff_required": true,
+  "redaction": {
+    "contains_sensitive_data": false,
+    "action": "none",
+    "redacted_fields": []
+  },
   "llm_prompt": "你是高校学生服务中心咨询助手..."
+}
+```
+
+### 敏感信息脱敏响应
+
+咨询问题中出现姓名、学号、身份证号、手机号、邮箱、家庭住址等可识别个人信息时，服务必须在进入外部 LLM 前阻断或脱敏。当前实现对手机号、身份证号、学号、邮箱等结构化标识默认脱敏；高风险场景后续可配置为阻断并提示用户删除个人信息后重试。
+
+```json
+{
+  "status": "success",
+  "retrieval_status": "hit",
+  "answer": "根据现有业务资料，可按以下口径答复...",
+  "sources": ["推荐表补办.md"],
+  "sources_detail": [
+    {
+      "source_file": "推荐表补办.md",
+      "section_title": "推荐表补办",
+      "snippet": "推荐表遗失后，可在就业网提交补办申请...",
+      "score": 42
+    }
+  ],
+  "citations": [
+    {
+      "source_file": "推荐表补办.md",
+      "section_title": "推荐表补办",
+      "snippet": "推荐表遗失后，可在就业网提交补办申请..."
+    }
+  ],
+  "handoff_required": false,
+  "redaction": {
+    "contains_sensitive_data": true,
+    "action": "redacted",
+    "redacted_fields": ["phone", "student_id"]
+  }
 }
 ```
 
@@ -424,7 +524,11 @@ GET /api/status
 ### Dify 使用字段
 
 - `answer`：可直接展示的规则检索答案。
-- `sources`：展示引用资料，后续 RAG 必须扩展为来源文件、章节、片段。
+- `sources`：兼容旧字段，只展示来源文件名。
+- `sources_detail` / `citations`：阶段 3 首选引用字段，展示来源文件、章节或命中片段。
+- `retrieval_status`：控制 Dify 分支；`hit` 可继续润色，`partial` 建议人工复核，`not_found` 必须转人工，`blocked` 不得进入外部 LLM。
+- `redaction`：判断是否发生敏感信息阻断或脱敏；不得把原始敏感值交给 LLM 节点。
+- `handoff_required`：为 `true` 时，Dify 应停止自动答复并转人工或补充知识库。
 - `llm_prompt`：咨询回答 LLM 节点输入。
 - `status=not_found`：必须走人工核实或资料补充分支，不允许 LLM 自行编造。
 
