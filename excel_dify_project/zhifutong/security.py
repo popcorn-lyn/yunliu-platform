@@ -1,0 +1,100 @@
+"""Small security helpers for upload and output-file handling."""
+
+import mimetypes
+from pathlib import Path
+from typing import Iterable, Optional
+
+from fastapi.responses import JSONResponse
+
+from .config import settings
+
+ALLOWED_UPLOAD_SUFFIXES = {".xlsx", ".xls"}
+PUBLIC_OUTPUT_SUFFIXES = {".xlsx", ".docx"}
+
+GENERATED_PREFIXES = (
+    "毕业去向正式统计_",
+    "就业工作简报初稿_",
+)
+
+CONTENT_TYPES = {
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".xls": "application/vnd.ms-excel",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+
+
+class PublicError(Exception):
+    """Error whose message is safe to return to API clients."""
+
+
+def public_error(message: str, status_code: int = 400) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"status": "error", "message": message},
+    )
+
+
+def validate_upload_filename(filename: str) -> None:
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_UPLOAD_SUFFIXES:
+        raise PublicError(f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。")
+
+
+def validate_upload_size(file_bytes: bytes) -> None:
+    if not file_bytes:
+        raise PublicError("上传文件为空，请重新上传 Excel 文件。")
+    if len(file_bytes) > settings.max_upload_size_bytes:
+        raise PublicError(
+            f"上传文件过大，当前限制为 {settings.max_upload_size_mb} MB。"
+        )
+
+
+def resolve_output_file(
+    filename: str,
+    allowed_names: Optional[set[str]] = None,
+    allow_historical: bool = False,
+) -> Path:
+    safe_name = Path(filename).name
+    path = (settings.output_dir / safe_name).resolve()
+    output_root = settings.output_dir.resolve()
+
+    if output_root not in path.parents and path != output_root:
+        raise PublicError("文件路径不合法。")
+
+    if path.suffix.lower() not in PUBLIC_OUTPUT_SUFFIXES:
+        raise PublicError("该文件类型不允许下载。",)
+
+    if not allow_historical and (not allowed_names or safe_name not in allowed_names):
+        raise PublicError("只允许下载本次服务会话生成的文件。")
+
+    if not path.exists() or not path.is_file():
+        raise FileNotFoundError(safe_name)
+
+    return path
+
+
+def is_public_output(path: Path, prefixes: Iterable[str] = GENERATED_PREFIXES) -> bool:
+    if not path.is_file():
+        return False
+    if path.suffix.lower() not in PUBLIC_OUTPUT_SUFFIXES:
+        return False
+    return any(path.name.startswith(prefix) for prefix in prefixes)
+
+
+def guess_content_type(path: Path) -> str:
+    suffix = path.suffix.lower()
+    return CONTENT_TYPES.get(
+        suffix,
+        mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+    )
+
+
+def safe_error_response(exc: Exception, error_detail: Optional[str] = None) -> JSONResponse:
+    content = {
+        "status": "error",
+        "message": str(exc) if isinstance(exc, PublicError) else "服务处理失败，请检查上传内容或稍后重试。",
+    }
+    if settings.debug_errors and error_detail:
+        content["error_detail"] = error_detail
+
+    return JSONResponse(status_code=400, content=content)

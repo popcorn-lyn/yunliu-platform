@@ -66,3 +66,41 @@ pip install -r requirements.txt
 - 就业简报润色：使用上传接口返回的 `llm_brief_prompt`。
 - 通知润色：使用 `/notice/generate` 返回的 `llm_prompt`。
 - 学生咨询问答：使用 `/consult/ask` 返回的 `llm_prompt`，并要求模型只依据检索资料回答。
+
+## 工程结构
+
+```text
+excel_dify_project/
+  main.py                 # 兼容入口，保留 uvicorn main:app
+  zhifutong/
+    app.py                # FastAPI 路由与应用装配
+    config.py             # 路径、跨域、上传限制等配置
+    security.py           # 上传校验、下载白名单、错误响应
+    employment.py         # Excel 字段标准化与就业统计
+    briefs.py             # 就业简报初稿与大模型提示词
+    consult.py            # 咨询资料检索
+    documents.py          # docx 读取与简单 docx 生成
+    notice.py             # 通知初稿生成
+    templates.py          # 演示首页 HTML
+  咨询/                   # 咨询知识资料
+  简报/                   # 简报参考材料
+  outputs/                # 本地运行产物，默认不进入 Git
+```
+
+## 安全与隐私默认值
+
+- `outputs/`、日志、缓存和虚拟环境已加入 `.gitignore`，避免把运行产物和可能含学生数据的文件提交到仓库。
+- `/files` 默认只展示当前服务进程启动后生成的文件，不展示历史输出。
+- `/download/{filename}` 默认只允许下载当前服务进程生成的 `.xlsx` 和 `.docx` 文件。
+- 上传文件默认限制为 20 MB，只接受 `.xlsx` 和 `.xls`。
+- 接口异常默认不返回 Python traceback；如需本地调试，可设置 `ZHIFUTONG_DEBUG_ERRORS=1`。
+- CORS 默认只允许 `http://127.0.0.1:8010` 和 `http://localhost:8010`。
+
+可选环境变量：
+
+```bash
+ZHIFUTONG_MAX_UPLOAD_MB=20
+ZHIFUTONG_DEBUG_ERRORS=0
+ZHIFUTONG_ALLOWED_ORIGINS=http://127.0.0.1:8010,http://localhost:8010
+ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0
+```

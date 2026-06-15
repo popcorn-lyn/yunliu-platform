@@ -1,0 +1,301 @@
+"""FastAPI application wiring."""
+
+import traceback
+import uuid
+from io import BytesIO
+from pathlib import Path
+from typing import Optional
+
+import pandas as pd
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+
+from .briefs import build_brief_llm_prompt, build_employment_brief_text
+from .config import settings
+from .consult import answer_consult_question
+from .documents import make_simple_docx
+from .employment import (
+    beautify_excel,
+    build_college_degree_destination_report,
+    build_final_summary_report,
+    build_statistics,
+)
+from .notice import build_notice_text
+from .security import (
+    PublicError,
+    guess_content_type,
+    is_public_output,
+    public_error,
+    resolve_output_file,
+    safe_error_response,
+    validate_upload_filename,
+    validate_upload_size,
+)
+from .templates import HOME_PAGE
+
+
+GENERATED_FILES: set[str] = set()
+
+app = FastAPI(
+    title=settings.app_name,
+    description="面向学生服务中心的就业数据分析、简报生成、通知生成与咨询问答服务",
+    version=settings.app_version,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.allowed_origins),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    return HOME_PAGE
+
+
+@app.get("/api/status")
+async def api_status():
+    return {
+        "status": "ok",
+        "message": "智服通学生服务中心智能办公系统已启动",
+        "version": settings.app_version,
+        "docs": "/docs",
+        "upload_api": "/excel/analyze",
+        "files_api": "/files",
+        "max_upload_size_mb": settings.max_upload_size_mb,
+    }
+
+
+async def get_upload_file_from_request(request: Request):
+    """
+    兜底读取上传文件。
+    用于兼容不同前端或自动化工具上传文件字段名不固定的情况。
+    """
+
+    form = await request.form()
+    received_fields = list(form.keys())
+
+    possible_file_fields = [
+        "excel_file",
+        "file",
+        "upload_file",
+        "excel",
+        "data",
+        "document",
+    ]
+
+    upload_file = None
+    used_field_name = None
+
+    for field_name in possible_file_fields:
+        if field_name in form:
+            candidate = form[field_name]
+            if hasattr(candidate, "filename") and hasattr(candidate, "read"):
+                upload_file = candidate
+                used_field_name = field_name
+                break
+
+    if upload_file is None:
+        for field_name, candidate in form.items():
+            if hasattr(candidate, "filename") and hasattr(candidate, "read"):
+                upload_file = candidate
+                used_field_name = field_name
+                break
+
+    if upload_file is None:
+        raise PublicError(
+            f"未收到上传文件。后端实际收到的字段名为：{received_fields}。"
+            f"请检查请求 Body 是否为 multipart/form-data，文件字段是否正确传入。"
+        )
+
+    return upload_file, used_field_name, received_fields
+
+
+@app.post("/excel/analyze")
+@app.post("/excel/daily-dispatch")
+async def analyze_excel(
+    request: Request,
+    excel_file: Optional[UploadFile] = File(None),
+    file: Optional[UploadFile] = File(None),
+):
+    try:
+        if excel_file is not None:
+            upload_file = excel_file
+            used_field_name = "excel_file"
+            received_fields = ["excel_file"]
+        elif file is not None:
+            upload_file = file
+            used_field_name = "file"
+            received_fields = ["file"]
+        else:
+            upload_file, used_field_name, received_fields = await get_upload_file_from_request(request)
+
+        filename = upload_file.filename or "uploaded.xlsx"
+        validate_upload_filename(filename)
+
+        file_bytes = await upload_file.read()
+        validate_upload_size(file_bytes)
+
+        suffix = Path(filename).suffix.lower()
+        engine = "xlrd" if suffix == ".xls" else "openpyxl"
+        df = pd.read_excel(BytesIO(file_bytes), engine=engine)
+
+        stat = build_statistics(df)
+        final_summary_report = build_final_summary_report(df)
+        college_degree_destination_report = build_college_degree_destination_report(df)
+
+        file_id = str(uuid.uuid4())[:8]
+        now_str = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
+        output_filename = f"毕业去向正式统计_{now_str}_{file_id}.xlsx"
+        output_path = settings.output_dir / output_filename
+
+        with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
+            final_summary_report.to_excel(writer, sheet_name="最终汇总报表", index=False)
+            college_degree_destination_report.to_excel(writer, sheet_name="学院学历去向统计", index=False)
+            stat["overall_summary"].to_excel(writer, sheet_name="总体汇总", index=False)
+            stat["degree_summary"].to_excel(writer, sheet_name="学历汇总", index=False)
+            stat["college_summary"].to_excel(writer, sheet_name="学院汇总", index=False)
+            stat["unimplemented_summary"].to_excel(writer, sheet_name="未落实提醒", index=False)
+            stat["detail"].to_excel(writer, sheet_name="原始明细_含分类", index=False)
+
+        beautify_excel(output_path)
+
+        brief_text = build_employment_brief_text(stat, final_summary_report)
+        brief_filename = f"就业工作简报初稿_{now_str}_{file_id}.docx"
+        brief_path = settings.output_dir / brief_filename
+        make_simple_docx(brief_text, brief_path)
+        llm_brief_prompt = build_brief_llm_prompt(brief_text, stat)
+        GENERATED_FILES.update({output_filename, brief_filename})
+
+        base_url = str(request.base_url).rstrip("/")
+        download_url = f"{base_url}/download/{output_filename}"
+        brief_download_url = f"{base_url}/download/{brief_filename}"
+
+        return {
+            "status": "success",
+            "message": "毕业去向统计与就业简报初稿生成完成",
+            "received_field": used_field_name,
+            "received_fields": received_fields,
+            "original_filename": Path(filename).name,
+            "original_rows": stat["original_rows"],
+            "included_rows": stat["included_rows"],
+            "college_count": stat["college_count"],
+            "degree_count": stat["degree_count"],
+            "total_count": stat["total_count"],
+            "employed_count": stat["employed_count"],
+            "further_study_count": stat["further_study_count"],
+            "abroad_count": stat["abroad_count"],
+            "waiting_count": stat["waiting_count"],
+            "unregistered_count": stat["unregistered_count"],
+            "implemented_count": stat["implemented_count"],
+            "unimplemented_count": stat["unimplemented_count"],
+            "implementation_rate": stat["implementation_rate"],
+            "degree_summary": stat["degree_summary"].to_dict(orient="records"),
+            "top_unimplemented": stat["unimplemented_summary"].head(10).to_dict(orient="records"),
+            "download_url": download_url,
+            "output_filename": output_filename,
+            "brief_text": brief_text,
+            "brief_download_url": brief_download_url,
+            "brief_filename": brief_filename,
+            "llm_brief_prompt": llm_brief_prompt,
+            "sheets": [
+                "最终汇总报表",
+                "学院学历去向统计",
+                "总体汇总",
+                "学历汇总",
+                "学院汇总",
+                "未落实提醒",
+                "原始明细_含分类",
+            ],
+        }
+
+    except Exception as exc:
+        return safe_error_response(exc, traceback.format_exc())
+
+
+@app.post("/notice/generate")
+async def generate_notice(request: Request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+
+    notice_text = build_notice_text(
+        topic=data.get("topic", ""),
+        audience=data.get("audience", ""),
+        deadline=data.get("deadline", ""),
+    )
+
+    return {
+        "status": "success",
+        "notice_text": notice_text,
+        "llm_prompt": (
+            "请将以下通知初稿润色为高校行政通知文风，要求标题准确、事项清楚、语气正式，"
+            "不要改变时间、对象和核心要求。\n\n"
+            + notice_text
+        ),
+    }
+
+
+@app.post("/consult/ask")
+async def consult_ask(request: Request):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+
+    question = (data.get("question") or "").strip()
+
+    if not question:
+        return public_error("请先输入学生问题。", status_code=400)
+
+    return answer_consult_question(question)
+
+
+@app.get("/download/{filename}")
+async def download_file(filename: str):
+    try:
+        file_path = resolve_output_file(
+            filename,
+            allowed_names=GENERATED_FILES,
+            allow_historical=settings.allow_historical_outputs,
+        )
+    except FileNotFoundError:
+        return public_error("文件不存在或已被清理。", status_code=404)
+    except PublicError as exc:
+        return public_error(str(exc), status_code=403)
+
+    return FileResponse(
+        path=file_path,
+        filename=file_path.name,
+        media_type=guess_content_type(file_path),
+    )
+
+
+@app.get("/files")
+async def list_files(request: Request):
+    base_url = str(request.base_url).rstrip("/")
+    files = []
+
+    for path in settings.output_dir.iterdir():
+        is_current_file = settings.allow_historical_outputs or path.name in GENERATED_FILES
+        if is_current_file and is_public_output(path):
+            files.append(
+                {
+                    "filename": path.name,
+                    "size_kb": round(path.stat().st_size / 1024, 2),
+                    "download_url": f"{base_url}/download/{path.name}",
+                }
+            )
+
+    files = sorted(files, key=lambda item: item["filename"], reverse=True)
+
+    return {
+        "status": "success",
+        "count": len(files),
+        "files": files,
+    }
