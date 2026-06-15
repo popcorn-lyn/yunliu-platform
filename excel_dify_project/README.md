@@ -107,6 +107,21 @@ excel_dify_project/
   scripts/check.sh        # 本地与 CI 共用质量检查脚本
 ```
 
+## 前端工作台（新版 Vue SPA）
+
+新版工作台位于 `frontend/`（Vue 3 + Vite + Element Plus + ECharts），构建产物 `frontend/dist/` 由 FastAPI 挂载在 `/app`；根路径 `/` 在构建产物存在时自动重定向到 `/app`。旧版纯静态工作台保留在 `/legacy` 作为兜底。
+
+```bash
+cd frontend
+npm install      # 首次安装依赖
+npm run dev      # 开发：http://localhost:5173，自动把 /excel、/notice 等接口代理到 127.0.0.1:8010
+npm run build    # 构建到 frontend/dist（已纳入版本库，演示机无需安装 node 即可由后端直接服务）
+```
+
+- `frontend/dist/` 已提交，`git clone` 后仅需安装 Python 依赖并启动 FastAPI，即可在 `/app` 看到新版工作台。
+- 修改前端源码后，需重新 `npm run build` 生成 `dist` 并提交。
+- `frontend/scripts/shoot.mjs` 为前端可视化自检工具（复用本机 Chrome 截图）。
+
 ## 部署
 
 部署说明见 `../docs/DEPLOYMENT.md`。公开部署必须设置 `ZHIFUTONG_API_TOKEN`，并将 `ZHIFUTONG_ALLOWED_ORIGINS` 改为明确域名。
