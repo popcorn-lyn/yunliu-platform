@@ -14,7 +14,7 @@ from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from .briefs import build_brief_llm_prompt, build_employment_brief_text
+from .briefs import build_brief_llm_prompt, build_employment_brief_package
 from .config import settings
 from .consult import answer_consult_question
 from .data_quality import analyze_data_quality
@@ -26,7 +26,8 @@ from .employment import (
     build_final_summary_report,
     build_statistics,
 )
-from .notice import build_notice_text
+from .notice import build_notice_package
+from .prompt_templates import build_notice_polish_prompt
 from .security import (
     PublicError,
     cleanup_expired_outputs,
@@ -272,11 +273,16 @@ async def analyze_excel(
 
         beautify_excel(output_path)
 
-        brief_text = build_employment_brief_text(stat, final_summary_report)
+        brief_package = build_employment_brief_package(stat, final_summary_report)
+        brief_text = brief_package["brief_text"]
         brief_filename = f"就业工作简报初稿_{now_str}_{file_id}.docx"
         brief_path = settings.output_dir / brief_filename
         make_simple_docx(brief_text, brief_path)
-        llm_brief_prompt = build_brief_llm_prompt(brief_text, stat)
+        llm_brief_prompt = build_brief_llm_prompt(
+            brief_text,
+            stat,
+            quality_checks=brief_package["quality_checks"],
+        )
         GENERATED_FILES.update({output_filename, brief_filename})
 
         base_url = str(request.base_url).rstrip("/")
@@ -313,6 +319,10 @@ async def analyze_excel(
             "download_url": download_url,
             "output_filename": output_filename,
             "brief_text": brief_text,
+            "brief_template": brief_package["template_name"],
+            "brief_sections": brief_package["sections"],
+            "brief_quality_checks": brief_package["quality_checks"],
+            "brief_data_sources": brief_package["data_sources"],
             "brief_download_url": brief_download_url,
             "brief_filename": brief_filename,
             "llm_brief_prompt": llm_brief_prompt,
@@ -343,20 +353,21 @@ async def generate_notice(request: Request):
     except Exception:
         data = {}
 
-    notice_text = build_notice_text(
+    notice_package = build_notice_package(
         topic=data.get("topic", ""),
         audience=data.get("audience", ""),
         deadline=data.get("deadline", ""),
+        notice_type=data.get("notice_type", ""),
     )
+    notice_text = notice_package["text"]
 
     return {
         "status": "success",
+        "notice_type": notice_package["notice_type"],
+        "notice_template": notice_package["template"],
+        "notice_metadata": notice_package["metadata"],
         "notice_text": notice_text,
-        "llm_prompt": (
-            "请将以下通知初稿润色为高校行政通知文风，要求标题准确、事项清楚、语气正式，"
-            "不要改变时间、对象和核心要求。\n\n"
-            + notice_text
-        ),
+        "llm_prompt": build_notice_polish_prompt(notice_text, notice_package),
     }
 
 

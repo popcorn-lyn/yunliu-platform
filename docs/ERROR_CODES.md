@@ -55,9 +55,13 @@
 | `ANOMALY_DEGREE_SCOPE_INCONSISTENT` | 200 | 学历口径与最终汇总范围不一致 | 请确认是否纳入其他学历或明确排除 |
 | `EXCEL_FORMULA_INJECTION_BLOCKED` | 422 | 导出前发现危险公式且策略为阻断 | 请移除或确认危险单元格 |
 | `EXCEL_FORMULA_INJECTION_ESCAPED` | 200 | 导出前发现危险公式并已转义 | 请在质量报告中查看被转义字段 |
+| `BRIEF_NUMBER_MISMATCH` | 200/422 | 简报关键数字与统计结果不一致或缺失 | 请以结构化统计结果重新生成简报 |
+| `BRIEF_UNSUPPORTED_COMPARISON` | 200/422 | 简报出现无依据同比、增长或下降表述 | 请删除无数据来源的对比语句 |
+| `BRIEF_ATTACHMENT_MISSING` | 200 | 简报缺少附件说明 | 请补充学院签约进展表附件说明 |
 | `CONSULT_EMPTY_QUESTION` | 400 | 咨询问题为空 | 请先输入学生问题 |
 | `CONSULT_KNOWLEDGE_NOT_FOUND` | 200 | 知识库未命中 | 转人工核实或补充资料 |
 | `NOTICE_INVALID_INPUT` | 400 | 通知字段格式不合法 | 请检查事项、对象和截止时间 |
+| `NOTICE_TEMPLATE_FALLBACK` | 200 | 通知类型未命中，已回退默认模板 | 请确认是否需要新增通知类型 |
 | `OUTPUT_FILE_NOT_FOUND` | 404 | 下载文件不存在或已被清理 | 请重新生成文件 |
 | `OUTPUT_FILE_FORBIDDEN` | 403 | 文件不是当前会话生成或历史输出未开放 | 请重新生成文件或联系管理员 |
 | `OUTPUT_INVALID_PATH` | 403 | 下载路径越界或文件名不合法 | 请使用接口返回的下载链接 |
@@ -92,6 +96,11 @@
 - `EXCEL_FORMULA_INJECTION_*`：Excel 公式注入拦截或转义结果。
 - `level` 建议使用 `info`、`warning`、`error`。只有 `level=error` 且影响核心统计时才建议返回 HTTP 422。
 - 警告码一经进入 Dify 分支，不应改名；需要调整文案时只改 `message` 和 `suggestion`。
+
+阶段 2 的材料生成检查也应优先作为非阻断质量项返回：
+
+- `BRIEF_*`：简报结构和内容审核，如数字不一致、无依据同比、附件缺失。
+- `NOTICE_TEMPLATE_FALLBACK`：通知类型回退默认模板时提示审核，但不阻断生成。
 
 警告项推荐格式：
 

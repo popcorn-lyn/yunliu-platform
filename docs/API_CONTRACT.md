@@ -233,6 +233,28 @@ GET /api/status
   "download_url": "http://127.0.0.1:8010/download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
   "output_filename": "毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
   "brief_text": "就业工作简报初稿正文",
+  "brief_template": "就业进展情况通报模板",
+  "brief_sections": [
+    {
+      "section": "progress",
+      "title": "一、2026届毕业生就业工作进展情况",
+      "content": "1.毕业生去向落实情况..."
+    }
+  ],
+  "brief_quality_checks": [
+    {
+      "check": "数字一致性",
+      "target": "毕业生总数",
+      "status": "pass",
+      "message": "关键数字已在简报中出现。"
+    }
+  ],
+  "brief_data_sources": [
+    "overall_summary",
+    "final_summary_report",
+    "college_summary",
+    "unimplemented_summary"
+  ],
   "brief_download_url": "http://127.0.0.1:8010/download/就业工作简报初稿_20260615_103000_ab12cd34.docx",
   "brief_filename": "就业工作简报初稿_20260615_103000_ab12cd34.docx",
   "llm_brief_prompt": "请依据下方统计数据和简报初稿进行润色...",
@@ -244,10 +266,11 @@ GET /api/status
     "学历汇总",
     "学院汇总",
     "未落实提醒",
-    "脱敏明细_含分类",
     "统计口径说明",
-    "质量报告",
-    "图表数据"
+    "数据质量报告",
+    "异常检测",
+    "图表数据",
+    "脱敏明细_含分类"
   ]
 }
 ```
@@ -309,6 +332,10 @@ GET /api/status
 - `chart_data`：前端图表预览、Dify 卡片和图表 Sheet 的数据源。
 - `methodology_sheet`：提示用户在输出 Excel 中查看统计口径说明。
 - `brief_text`：确定性简报初稿，可直接展示给用户。
+- `brief_template`：当前使用的简报模板名称。
+- `brief_sections`：结构化简报段落，供 Dify 分段审核、前端预览或局部重写。
+- `brief_quality_checks`：数字一致性、虚构同比、附件完整性等确定性检查结果。
+- `brief_data_sources`：简报可追溯的数据来源列表。
 - `llm_brief_prompt`：LLM 润色节点输入。
 - `download_url`、`brief_download_url`：最终材料下载链接。
 - `output_filename`、`brief_filename`：后续 `/download/{filename}` 或 `/files` 对账使用。
@@ -413,7 +440,8 @@ GET /api/status
 {
   "topic": "报送2026届毕业生就业进展数据",
   "audience": "各学部、学院",
-  "deadline": "2026年6月20日17:00前"
+  "deadline": "2026年6月20日17:00前",
+  "notice_type": "核查通知"
 }
 ```
 
@@ -422,13 +450,27 @@ GET /api/status
 | `topic` | string | 否 | 通知事项，空值时使用默认事项 |
 | `audience` | string | 否 | 通知对象，空值时默认为“各学部、学院” |
 | `deadline` | string | 否 | 截止时间，空值时默认为“规定时间前” |
+| `notice_type` | string | 否 | 通知类型，支持 `催报通知`、`会议通知`、`核查通知`、`情况通报`、`工作总结`；未知类型回退到 `催报通知` |
 
 ### 成功响应
 
 ```json
 {
   "status": "success",
-  "notice_text": "关于报送2026届毕业生就业进展数据的通知...",
+  "notice_type": "核查通知",
+  "notice_template": {
+    "id": "notice.check.v1",
+    "name": "核查通知",
+    "description": "用于组织数据、材料或工作落实情况核查。",
+    "fallback": false
+  },
+  "notice_metadata": {
+    "topic": "报送2026届毕业生就业进展数据",
+    "audience": "各学部、学院",
+    "deadline": "2026年6月20日17:00前",
+    "generated_at": "2026-06-15T10:30:00"
+  },
+  "notice_text": "关于开展报送2026届毕业生就业进展数据核查工作的通知...",
   "llm_prompt": "请将以下通知初稿润色为高校行政通知文风..."
 }
 ```
@@ -436,6 +478,8 @@ GET /api/status
 ### Dify 使用字段
 
 - `notice_text`：确定性通知初稿。
+- `notice_type`、`notice_template`：模板类型和元信息，用于 Dify 分支和前端展示。
+- `notice_metadata`：事项、对象、截止时间和生成时间，便于审核节点校验。
 - `llm_prompt`：通知润色 LLM 节点输入。
 
 ### 失败响应
