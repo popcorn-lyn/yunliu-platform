@@ -36,7 +36,7 @@ const aiAnswered = computed(() => Boolean(result.value?.answer_llm))
 const answerText = computed(() => result.value?.answer_llm || result.value?.answer || '')
 const retrievalModeLabel = computed(() => {
   const m = result.value?.retrieval_mode
-  return m === 'vector' ? '向量检索' : m === 'keyword' ? '关键词检索' : ''
+  return m === 'hybrid' ? '混合检索' : m === 'vector' ? '向量检索' : m === 'keyword' ? '关键词检索' : ''
 })
 
 function pick(text) {

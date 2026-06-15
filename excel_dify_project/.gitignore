@@ -1,0 +1,3 @@
+# 运行期缓存：本地向量索引等，不入库（由代码自动重建）。
+data/
+data/consult_vectors.npz

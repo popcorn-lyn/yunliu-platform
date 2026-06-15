@@ -6,10 +6,41 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List
 
+_WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def _docx_paragraph_text(para, ns: str = _WORD_NS) -> str:
+    """提取单个 <w:p> 段落的纯文本（拼接其中所有 <w:t>）。"""
+
+    return "".join(node.text or "" for node in para.iter(ns + "t")).strip()
+
+
+def _docx_table_text(tbl, ns: str = _WORD_NS) -> str:
+    """把 <w:tbl> 表格转成纯文本：单元格内文本用空格连接，列用「 | 」分隔，行换行。
+
+    这样表格内容可以和正文一样进入分块与检索，不再被丢弃。
+    """
+
+    rows: List[str] = []
+    for row in tbl.findall(ns + "tr"):
+        cells: List[str] = []
+        for cell in row.findall(ns + "tc"):
+            # 单元格内可能有多段，逐段取文本后用空格拼成一格。
+            cell_text = " ".join(
+                text for text in (_docx_paragraph_text(p, ns) for p in cell.iter(ns + "p")) if text
+            ).strip()
+            cells.append(cell_text)
+        # 丢弃整行皆空的表格行。
+        if any(cells):
+            rows.append(" | ".join(cells))
+    return "\n".join(rows)
+
+
 def extract_docx_text(file_path: str) -> str:
     """
-    使用 Python 标准库读取 docx 正文文本。
+    使用 Python 标准库读取 docx 正文文本（含表格）。
     只解析 word/document.xml，足够支撑简报模板学习和咨询资料检索。
+    按文档顺序遍历 body 直接子节点，段落与表格各取一次，避免表格内段落被重复计入。
     """
 
     try:
@@ -18,26 +49,29 @@ def extract_docx_text(file_path: str) -> str:
     except Exception:
         return ""
 
-    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    ns = _WORD_NS
 
     try:
         root = ET.fromstring(xml_bytes)
     except Exception:
         return ""
 
-    paragraphs = []
+    body = root.find(ns + "body")
+    if body is None:
+        body = root
 
-    for para in root.iter(ns + "p"):
-        parts = []
-        for text_node in para.iter(ns + "t"):
-            if text_node.text:
-                parts.append(text_node.text)
+    blocks: List[str] = []
+    for child in body:
+        if child.tag == ns + "p":
+            line = _docx_paragraph_text(child, ns)
+            if line:
+                blocks.append(line)
+        elif child.tag == ns + "tbl":
+            table_text = _docx_table_text(child, ns)
+            if table_text:
+                blocks.append(table_text)
 
-        line = "".join(parts).strip()
-        if line:
-            paragraphs.append(line)
-
-    return "\n".join(paragraphs)
+    return "\n".join(blocks)
 
 
 def extract_pdf_text(file_path: str) -> str:

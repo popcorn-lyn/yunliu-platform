@@ -8,3 +8,4 @@ pypdf
 openai
 numpy
 python-dotenv
+fastembed

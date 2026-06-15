@@ -62,14 +62,20 @@ class Settings:
     llm_model: str = os.getenv("ZHIFUTONG_LLM_MODEL", "deepseek-chat").strip()
     llm_timeout_sec: int = _int_env("ZHIFUTONG_LLM_TIMEOUT_SEC", 30)
 
-    # 可插拔 Embedding（OpenAI 兼容）。无 key 或 RAG 未开启时回退关键词检索。
+    # 可插拔 Embedding。无 key 或 RAG 未开启时回退关键词检索。
+    # provider 选择：auto=有 key 用 OpenAI 兼容，否则用本地 fastembed；local/openai 为强制指定。
     rag_enabled: bool = _bool_env("ZHIFUTONG_RAG_ENABLED")
+    embed_provider: str = os.getenv("ZHIFUTONG_EMBED_PROVIDER", "auto").strip().lower()
     embed_api_key: str = os.getenv("ZHIFUTONG_EMBED_API_KEY", "").strip()
     embed_base_url: str = os.getenv(
         "ZHIFUTONG_EMBED_BASE_URL",
         "https://dashscope.aliyuncs.com/compatible-mode/v1",
     ).strip()
     embed_model: str = os.getenv("ZHIFUTONG_EMBED_MODEL", "text-embedding-v3").strip()
+    # 本地嵌入模型（fastembed，onnx，无需 key，本地运行）。
+    local_embed_model: str = os.getenv(
+        "ZHIFUTONG_LOCAL_EMBED_MODEL", "BAAI/bge-small-zh-v1.5"
+    ).strip()
     embed_timeout_sec: int = _int_env("ZHIFUTONG_EMBED_TIMEOUT_SEC", 30)
 
     @property
@@ -77,8 +83,42 @@ class Settings:
         return bool(self.llm_enabled and self.llm_api_key and self.llm_base_url and self.llm_model)
 
     @property
+    def openai_embed_ready(self) -> bool:
+        """OpenAI 兼容向量服务配置是否齐全（key+base_url+model）。"""
+
+        return bool(self.embed_api_key and self.embed_base_url and self.embed_model)
+
+    @property
+    def local_embed_ready(self) -> bool:
+        """本地 fastembed 是否可用：包已安装且配置了本地模型名。
+
+        只检测可导入性，不实际加载模型（不触网、不下载），保证启动与测试安全。
+        """
+
+        if not self.local_embed_model:
+            return False
+        try:  # pragma: no cover - 取决于运行环境是否安装 fastembed
+            import importlib.util
+
+            return importlib.util.find_spec("fastembed") is not None
+        except Exception:
+            return False
+
+    @property
     def rag_ready(self) -> bool:
-        return bool(self.rag_enabled and self.embed_api_key and self.embed_base_url and self.embed_model)
+        """RAG 就绪：开启 RAG 且至少有一种可用嵌入（OpenAI 兼容 key 或本地 fastembed）。
+
+        provider=openai 时只认 OpenAI 兼容配置；provider=local 时只认本地 fastembed；
+        provider=auto 时两者有其一即可。
+        """
+
+        if not self.rag_enabled:
+            return False
+        if self.embed_provider == "openai":
+            return self.openai_embed_ready
+        if self.embed_provider == "local":
+            return self.local_embed_ready
+        return self.openai_embed_ready or self.local_embed_ready
 
     @property
     def output_dir(self) -> Path:
@@ -110,6 +150,16 @@ class Settings:
     @property
     def consult_dir(self) -> Path:
         return self.base_dir / "咨询"
+
+    @property
+    def data_dir(self) -> Path:
+        """运行期缓存目录（向量索引等），不入库（见 .gitignore）。"""
+
+        return self.base_dir / "data"
+
+    @property
+    def consult_vector_cache(self) -> Path:
+        return self.data_dir / "consult_vectors.npz"
 
     @property
     def max_upload_size_bytes(self) -> int:
