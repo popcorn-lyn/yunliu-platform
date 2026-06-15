@@ -43,6 +43,18 @@
 | `EXCEL_READ_FAILED` | 400 | Pandas 无法读取 Excel | 请确认文件未损坏且格式正确 |
 | `EXCEL_REQUIRED_COLUMNS_MISSING` | 422 | 缺少学院、学历、去向等必要字段 | 请检查表头或使用样例模板 |
 | `EXCEL_NO_VALID_ROWS` | 422 | 没有可纳入统计的数据行 | 请检查筛选条件和原始数据 |
+| `DATA_QUALITY_REQUIRED_FIELD_MISSING` | 422 | 数据质量检查发现统计必需字段缺失，无法继续 | 请补充缺失字段或使用样例模板 |
+| `DATA_QUALITY_LOW_SCORE` | 200/422 | 数据质量分低于阈值；可配置为仅警告或阻断 | 请先修正质量报告中的高风险问题 |
+| `DATA_QUALITY_EMPTY_VALUE_HIGH_RATIO` | 200 | 关键字段空值比例偏高 | 请核对空值较多的字段 |
+| `DATA_QUALITY_UNKNOWN_COLLEGE` | 200 | 学院字段存在无法识别值 | 请核对学院名称或维护学院映射 |
+| `DATA_QUALITY_UNKNOWN_DEGREE` | 200 | 学历字段存在无法识别值 | 请统一本科、硕士、博士、其他学历口径 |
+| `DATA_QUALITY_UNKNOWN_DESTINATION` | 200 | 毕业去向无法匹配现有分类 | 请核对毕业去向文本或补充分类规则 |
+| `DATA_QUALITY_DUPLICATE_RECORD` | 200 | 存在疑似重复记录 | 请人工复核重复行 |
+| `ANOMALY_COLLEGE_LOW_IMPLEMENTATION_RATE` | 200 | 学院落实率显著偏低 | 请学院复核未落实学生跟进情况 |
+| `ANOMALY_UNIMPLEMENTED_SPIKE` | 200 | 未落实人数或占比异常偏高 | 请复核原始数据和统计周期 |
+| `ANOMALY_DEGREE_SCOPE_INCONSISTENT` | 200 | 学历口径与最终汇总范围不一致 | 请确认是否纳入其他学历或明确排除 |
+| `EXCEL_FORMULA_INJECTION_BLOCKED` | 422 | 导出前发现危险公式且策略为阻断 | 请移除或确认危险单元格 |
+| `EXCEL_FORMULA_INJECTION_ESCAPED` | 200 | 导出前发现危险公式并已转义 | 请在质量报告中查看被转义字段 |
 | `CONSULT_EMPTY_QUESTION` | 400 | 咨询问题为空 | 请先输入学生问题 |
 | `CONSULT_KNOWLEDGE_NOT_FOUND` | 200 | 知识库未命中 | 转人工核实或补充资料 |
 | `NOTICE_INVALID_INPUT` | 400 | 通知字段格式不合法 | 请检查事项、对象和截止时间 |
@@ -71,7 +83,30 @@
 | `文件路径不合法` | `OUTPUT_INVALID_PATH` | 403 |
 | `该文件类型不允许下载` | `OUTPUT_UNSUPPORTED_FILE_TYPE` | 403 |
 
-## 4. Dify 分支建议
+## 4. 数据质量警告码命名建议
+
+阶段 1 的数据质量问题多数不应阻断 `/excel/analyze`，建议作为 `status=success` 响应中的 `warnings[]` 或 `abnormal_data[]` 返回。命名规则：
+
+- `DATA_QUALITY_*`：字段、空值、未知枚举、重复记录、质量分等数据体检问题。
+- `ANOMALY_*`：统计结果层面的异常发现，如学院落实率异常、未落实人数异常、学历口径不一致。
+- `EXCEL_FORMULA_INJECTION_*`：Excel 公式注入拦截或转义结果。
+- `level` 建议使用 `info`、`warning`、`error`。只有 `level=error` 且影响核心统计时才建议返回 HTTP 422。
+- 警告码一经进入 Dify 分支，不应改名；需要调整文案时只改 `message` 和 `suggestion`。
+
+警告项推荐格式：
+
+```json
+{
+  "code": "DATA_QUALITY_UNKNOWN_DESTINATION",
+  "level": "warning",
+  "message": "发现 5 条毕业去向无法识别，已归入未登记。",
+  "field": "毕业去向",
+  "row_numbers": [12, 31, 45],
+  "suggestion": "请核对毕业去向文本或补充分类规则。"
+}
+```
+
+## 5. Dify 分支建议
 
 ### Excel 上传节点
 
@@ -79,6 +114,12 @@
 - `UPLOAD_UNSUPPORTED_FILE_TYPE`：提示“仅支持 .xlsx 或 .xls”。
 - `UPLOAD_FILE_TOO_LARGE`：提示当前大小限制，建议拆分。
 - `EXCEL_REQUIRED_COLUMNS_MISSING`：提示下载或查看样例模板。
+- `DATA_QUALITY_REQUIRED_FIELD_MISSING`：提示表头或必需字段缺失，停止生成简报。
+- `DATA_QUALITY_LOW_SCORE`：根据阈值进入人工复核或继续生成但附带风险提示。
+- `DATA_QUALITY_*`：汇总展示质量报告，不改变成功分支。
+- `ANOMALY_*`：生成风险卡片和学院跟进建议，提示人工确认。
+- `EXCEL_FORMULA_INJECTION_ESCAPED`：提示导出文件已做公式转义。
+- `EXCEL_FORMULA_INJECTION_BLOCKED`：停止导出并提示清理危险单元格。
 - `INTERNAL_ERROR`：进入人工处理分支。
 
 ### 咨询问答节点
@@ -93,7 +134,7 @@
 - `OUTPUT_FILE_FORBIDDEN`：提示当前会话不可下载历史文件。
 - `AUTH_REQUIRED` / `AUTH_FORBIDDEN`：提示登录或联系管理员。
 
-## 5. 维护规则
+## 6. 维护规则
 
 - 错误码一经发布，不应改名；废弃时保留兼容说明。
 - 新增错误码必须更新本文件和 API 契约示例。

@@ -10,6 +10,37 @@ from openpyxl.utils import get_column_letter
 
 from .security import redact_dataframe
 
+
+FIELD_ALIASES = {
+    "学院名称": [
+        "学院名称",
+        "学院",
+        "学院简称",
+        "院系",
+        "院系名称",
+        "培养单位",
+        "单位名称",
+        "所在学院",
+    ],
+    "学历": [
+        "学历",
+        "学历层次",
+        "培养层次",
+        "层次",
+        "学生层次",
+    ],
+    "毕业去向简称": [
+        "毕业去向简称",
+        "毕业去向",
+        "去向简称",
+        "就业去向",
+        "就业去向简称",
+        "毕业去向代码名称",
+        "毕业去向名称",
+        "去向落实情况",
+    ],
+}
+
 def classify_destination(value: Any) -> str:
     """
     将“毕业去向简称”归并为五类：
@@ -208,45 +239,15 @@ def normalize_columns(df: pd.DataFrame) -> pd.DataFrame:
         for c in df.columns
     ]
 
-    possible_college_cols = [
-        "学院名称",
-        "学院",
-        "学院简称",
-        "院系",
-        "院系名称",
-        "培养单位",
-        "单位名称",
-        "所在学院"
-    ]
-
-    possible_degree_cols = [
-        "学历",
-        "学历层次",
-        "培养层次",
-        "层次",
-        "学生层次"
-    ]
-
-    possible_destination_cols = [
-        "毕业去向简称",
-        "毕业去向",
-        "去向简称",
-        "就业去向",
-        "就业去向简称",
-        "毕业去向代码名称",
-        "毕业去向名称",
-        "去向落实情况"
-    ]
-
     def find_column(possible_names: List[str]) -> Optional[str]:
         for name in possible_names:
             if name in df.columns:
                 return name
         return None
 
-    college_col = find_column(possible_college_cols)
-    degree_col = find_column(possible_degree_cols)
-    destination_col = find_column(possible_destination_cols)
+    college_col = find_column(FIELD_ALIASES["学院名称"])
+    degree_col = find_column(FIELD_ALIASES["学历"])
+    destination_col = find_column(FIELD_ALIASES["毕业去向简称"])
 
     column_map = {}
 
@@ -535,8 +536,7 @@ def build_final_summary_report(df: pd.DataFrame) -> pd.DataFrame:
 
     注意：
     最终主表固定只显示本科、硕士、博士。
-    其他学历不会额外追加到主表中，避免出现“本科生毕业”等重复列。
-    如需查看其他学历，可在“学历汇总”和“学院学历去向统计”中核查。
+    其他学历统一归入“其他学历”，避免总计人数遗漏专科或其他层次。
     """
 
     df = prepare_dataframe(df)
@@ -549,6 +549,7 @@ def build_final_summary_report(df: pd.DataFrame) -> pd.DataFrame:
         "本科人数", "本科落实人数", "本科落实率",
         "硕士人数", "硕士落实人数", "硕士落实率",
         "博士人数", "博士落实人数", "博士落实率",
+        "其他学历人数", "其他学历落实人数", "其他学历落实率",
         "总计人数", "总计落实人数", "总计落实率"
     ]
 
@@ -577,6 +578,16 @@ def build_final_summary_report(df: pd.DataFrame) -> pd.DataFrame:
             total_count += count
             total_implemented += implemented
 
+        other_df = college_df[~college_df["学历"].isin(final_degree_order)]
+        other_count = int(len(other_df))
+        other_implemented = int(other_df["是否落实"].sum())
+        row["其他学历人数"] = other_count
+        row["其他学历落实人数"] = other_implemented
+        row["其他学历落实率"] = f"{other_implemented / other_count:.2%}" if other_count else "0.00%"
+
+        total_count += other_count
+        total_implemented += other_implemented
+
         row["总计人数"] = total_count
         row["总计落实人数"] = total_implemented
         row["总计落实率"] = f"{total_implemented / total_count:.2%}" if total_count else "0.00%"
@@ -602,6 +613,12 @@ def build_final_summary_report(df: pd.DataFrame) -> pd.DataFrame:
         total_row[count_col] = total_count
         total_row[implemented_col] = total_implemented
         total_row[rate_col] = f"{total_implemented / total_count:.2%}" if total_count else "0.00%"
+
+    other_count = int(report_df["其他学历人数"].sum())
+    other_implemented = int(report_df["其他学历落实人数"].sum())
+    total_row["其他学历人数"] = other_count
+    total_row["其他学历落实人数"] = other_implemented
+    total_row["其他学历落实率"] = f"{other_implemented / other_count:.2%}" if other_count else "0.00%"
 
     total_count = int(report_df["总计人数"].sum())
     total_implemented = int(report_df["总计落实人数"].sum())

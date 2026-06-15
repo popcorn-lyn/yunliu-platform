@@ -15,6 +15,7 @@ from zhifutong.security import (
     cleanup_expired_outputs,
     redact_dataframe,
     resolve_output_file,
+    sanitize_dataframe_for_excel,
 )
 
 
@@ -141,3 +142,25 @@ def test_detail_export_defaults_to_minimal_redacted_columns():
     assert list(exported.columns) == ["学院名称", "学历", "毕业去向简称", "去向分类", "是否落实"]
     assert "姓名" not in exported.columns
     assert "学号" not in exported.columns
+
+
+def test_sanitize_dataframe_for_excel_escapes_formula_like_strings():
+    df = pd.DataFrame(
+        [
+            {
+                "学院名称": "=HYPERLINK(\"http://example.com\")",
+                "毕业去向简称": "+SUM(1,1)",
+                "学历": "-1+2",
+                "备注": "@cmd",
+                "人数": 3,
+            }
+        ]
+    )
+
+    sanitized = sanitize_dataframe_for_excel(df)
+
+    assert sanitized.loc[0, "学院名称"].startswith("'=")
+    assert sanitized.loc[0, "毕业去向简称"].startswith("'+")
+    assert sanitized.loc[0, "学历"].startswith("'-")
+    assert sanitized.loc[0, "备注"].startswith("'@")
+    assert sanitized.loc[0, "人数"] == 3

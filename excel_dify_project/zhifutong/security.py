@@ -49,6 +49,7 @@ SENSITIVE_FIELD_KEYWORDS = (
 PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 ID_CARD_RE = re.compile(r"(?<!\d)\d{6}(?:18|19|20)\d{2}\d{7}[\dXx](?!\d)")
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+FORMULA_PREFIXES = ("=", "+", "-", "@")
 
 CONTENT_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -225,5 +226,28 @@ def redact_dataframe(
     for column in object_columns:
         if not is_sensitive_field(column):
             result[column] = result[column].apply(mask_sensitive_value)
+
+    return result
+
+
+def escape_spreadsheet_formula_value(value: Any) -> Any:
+    if pd.isna(value) or not isinstance(value, str):
+        return value
+
+    stripped = value.lstrip()
+    if not stripped:
+        return value
+
+    if stripped.startswith(FORMULA_PREFIXES):
+        return "'" + value
+
+    return value
+
+
+def sanitize_dataframe_for_excel(df: pd.DataFrame) -> pd.DataFrame:
+    result = df.copy()
+
+    for column in result.select_dtypes(include=["object"]).columns:
+        result[column] = result[column].map(escape_spreadsheet_formula_value)
 
     return result

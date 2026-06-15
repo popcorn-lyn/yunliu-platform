@@ -106,6 +106,14 @@
 
 目标：让就业 Excel 统计从“能算”升级为“可信、可解释、可发现问题”。
 
+本轮文档 worker 已推进的阶段 1 内容：
+
+- 在 `docs/API_CONTRACT.md` 中补充 `/excel/analyze` 阶段 1 追加字段契约：`data_quality_score`、`warnings`、`abnormal_data`、`quality_report_summary`、`chart_data`、`methodology_sheet`。
+- 在 `docs/ARCHITECTURE.md` 中补充数据质量、异常检测、图表数据、统计口径说明和兼容输出的数据流。
+- 在 `docs/ERROR_CODES.md` 中补充数据质量、异常检测和公式注入相关错误码/警告码命名建议。
+- 在 `docs/SECURITY_BASELINE.md` 中补充公式注入防护、质量报告去标识化和图表数据最小化要求。
+- 以上为阶段 1 文档草案推进，不代表阶段 1 代码、测试或完整验收已完成。
+
 任务：
 
 - 建立字段识别配置表，支持更多同义字段和表头变体。

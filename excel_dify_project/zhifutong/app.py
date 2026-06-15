@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from .briefs import build_brief_llm_prompt, build_employment_brief_text
 from .config import settings
 from .consult import answer_consult_question
+from .data_quality import analyze_data_quality
 from .documents import make_simple_docx
 from .employment import (
     beautify_excel,
@@ -34,6 +35,7 @@ from .security import (
     public_error,
     require_api_token,
     resolve_output_file,
+    sanitize_dataframe_for_excel,
     safe_error_response,
     validate_upload_filename,
     validate_upload_size,
@@ -101,6 +103,50 @@ def _with_query_token(url: str, request: Request) -> str:
         return url
     separator = "&" if "?" in url else "?"
     return f"{url}{separator}api_token={quote(token)}"
+
+
+def write_excel_sheet(writer: pd.ExcelWriter, df: pd.DataFrame, sheet_name: str) -> None:
+    sanitize_dataframe_for_excel(df).to_excel(writer, sheet_name=sheet_name, index=False)
+
+
+def dataframe_records(df: pd.DataFrame) -> list[dict]:
+    clean = df.astype(object).where(pd.notna(df), None)
+    return clean.to_dict(orient="records")
+
+
+def build_quality_report_summary(quality_result: dict) -> dict:
+    report = quality_result["data_quality_report"]
+    if report.empty:
+        return {
+            "score": quality_result["data_quality_score"],
+            "total_issues": 0,
+            "blocking_issues": 0,
+            "warning_issues": 0,
+            "top_issue_types": [],
+        }
+
+    severity_counts = report["severity"].value_counts().to_dict()
+    return {
+        "score": quality_result["data_quality_score"],
+        "total_issues": int(len(report)),
+        "blocking_issues": int(severity_counts.get("high", 0)),
+        "warning_issues": int(len(report) - severity_counts.get("high", 0)),
+        "top_issue_types": list(report["issue_type"].value_counts().head(5).index),
+    }
+
+
+def chart_data_for_api(chart_data: pd.DataFrame) -> dict:
+    chart_key_map = {
+        "总体落实概览": "overall",
+        "学院落实率": "college_ranking",
+        "学历分布": "degree_distribution",
+        "未落实 Top N": "top_unimplemented",
+    }
+    result: dict[str, list[dict]] = {}
+    for chart_name, group in chart_data.groupby("chart_name", sort=False):
+        key = chart_key_map.get(str(chart_name), str(chart_name))
+        result[key] = dataframe_records(group.drop(columns=["chart_name"]))
+    return result
 
 
 @app.get("/api/status")
@@ -196,8 +242,10 @@ async def analyze_excel(
         df = pd.read_excel(BytesIO(file_bytes), engine=engine)
 
         stat = build_statistics(df)
+        quality_result = analyze_data_quality(df)
         final_summary_report = build_final_summary_report(df)
         college_degree_destination_report = build_college_degree_destination_report(df)
+        quality_report_summary = build_quality_report_summary(quality_result)
 
         file_id = str(uuid.uuid4())[:8]
         now_str = pd.Timestamp.now().strftime("%Y%m%d_%H%M%S")
@@ -205,18 +253,22 @@ async def analyze_excel(
         output_path = settings.output_dir / output_filename
 
         with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
-            final_summary_report.to_excel(writer, sheet_name="最终汇总报表", index=False)
-            college_degree_destination_report.to_excel(writer, sheet_name="学院学历去向统计", index=False)
-            stat["overall_summary"].to_excel(writer, sheet_name="总体汇总", index=False)
-            stat["degree_summary"].to_excel(writer, sheet_name="学历汇总", index=False)
-            stat["college_summary"].to_excel(writer, sheet_name="学院汇总", index=False)
-            stat["unimplemented_summary"].to_excel(writer, sheet_name="未落实提醒", index=False)
+            write_excel_sheet(writer, final_summary_report, "最终汇总报表")
+            write_excel_sheet(writer, college_degree_destination_report, "学院学历去向统计")
+            write_excel_sheet(writer, stat["overall_summary"], "总体汇总")
+            write_excel_sheet(writer, stat["degree_summary"], "学历汇总")
+            write_excel_sheet(writer, stat["college_summary"], "学院汇总")
+            write_excel_sheet(writer, stat["unimplemented_summary"], "未落实提醒")
+            write_excel_sheet(writer, quality_result["methodology"], "统计口径说明")
+            write_excel_sheet(writer, quality_result["data_quality_report"], "数据质量报告")
+            write_excel_sheet(writer, quality_result["abnormal_data"], "异常检测")
+            write_excel_sheet(writer, quality_result["chart_data"], "图表数据")
             detail_export = build_detail_export(
                 stat["detail"],
                 include_raw_detail=settings.export_raw_detail,
             )
             detail_sheet_name = "原始明细_含分类" if settings.export_raw_detail else "脱敏明细_含分类"
-            detail_export.to_excel(writer, sheet_name=detail_sheet_name, index=False)
+            write_excel_sheet(writer, detail_export, detail_sheet_name)
 
         beautify_excel(output_path)
 
@@ -250,6 +302,12 @@ async def analyze_excel(
             "implemented_count": stat["implemented_count"],
             "unimplemented_count": stat["unimplemented_count"],
             "implementation_rate": stat["implementation_rate"],
+            "data_quality_score": quality_result["data_quality_score"],
+            "warnings": quality_result["warnings"],
+            "abnormal_data": dataframe_records(quality_result["abnormal_data"]),
+            "quality_report_summary": quality_report_summary,
+            "chart_data": chart_data_for_api(quality_result["chart_data"]),
+            "methodology_sheet": "统计口径说明",
             "degree_summary": stat["degree_summary"].to_dict(orient="records"),
             "top_unimplemented": stat["unimplemented_summary"].head(10).to_dict(orient="records"),
             "download_url": download_url,
@@ -266,6 +324,10 @@ async def analyze_excel(
                 "学历汇总",
                 "学院汇总",
                 "未落实提醒",
+                "统计口径说明",
+                "数据质量报告",
+                "异常检测",
+                "图表数据",
                 detail_sheet_name,
             ],
         }

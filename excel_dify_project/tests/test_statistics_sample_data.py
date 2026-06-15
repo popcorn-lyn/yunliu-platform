@@ -2,8 +2,16 @@ import json
 from pathlib import Path
 
 import pandas as pd
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 
-from zhifutong.employment import build_college_degree_destination_report, build_statistics
+from zhifutong.app import app
+from zhifutong.config import settings
+from zhifutong.employment import (
+    build_college_degree_destination_report,
+    build_final_summary_report,
+    build_statistics,
+)
 
 
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_data"
@@ -61,3 +69,60 @@ def test_sample_college_degree_destination_report_shape_and_counts():
     assert int(report["小计"].sum()) == 8
     assert int(report["落实人数"].sum()) == 5
     assert int(report["未落实人数"].sum()) == 3
+
+
+def test_final_summary_report_includes_other_degree_in_total():
+    df = pd.read_excel(SAMPLE_DIR / "employment_sample_anonymized.xlsx", engine="openpyxl")
+
+    report = build_final_summary_report(df)
+    total_row = report[report["学院名称"] == "合计"].iloc[0]
+
+    assert "其他学历人数" in report.columns
+    assert int(total_row["其他学历人数"]) == 1
+    assert int(total_row["其他学历落实人数"]) == 1
+    assert int(total_row["总计人数"]) == 8
+    assert int(total_row["总计落实人数"]) == 5
+
+
+def test_excel_analyze_returns_stage1_quality_fields_and_workbook_sheets():
+    client = TestClient(app)
+    sample_path = SAMPLE_DIR / "employment_sample_anonymized.xlsx"
+
+    with sample_path.open("rb") as file_obj:
+        response = client.post(
+            "/excel/analyze",
+            files={
+                "excel_file": (
+                    "employment_sample_anonymized.xlsx",
+                    file_obj,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            },
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "success"
+    assert isinstance(payload["data_quality_score"], int)
+    assert "warnings" in payload
+    assert "abnormal_data" in payload
+    assert "quality_report_summary" in payload
+    assert "chart_data" in payload
+    assert payload["methodology_sheet"] == "统计口径说明"
+
+    output_path = settings.output_dir / payload["output_filename"]
+    brief_path = settings.output_dir / payload["brief_filename"]
+    try:
+        workbook = load_workbook(output_path, read_only=True)
+        assert {
+            "统计口径说明",
+            "数据质量报告",
+            "异常检测",
+            "图表数据",
+            "脱敏明细_含分类",
+        }.issubset(set(workbook.sheetnames))
+    finally:
+        if output_path.exists():
+            output_path.unlink()
+        if brief_path.exists():
+            brief_path.unlink()

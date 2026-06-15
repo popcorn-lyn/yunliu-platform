@@ -141,6 +141,74 @@ GET /api/status
   "implemented_count": 1020,
   "unimplemented_count": 178,
   "implementation_rate": "85.14%",
+  "data_quality_score": 92,
+  "warnings": [
+    {
+      "code": "DATA_QUALITY_EMPTY_DESTINATION",
+      "level": "warning",
+      "message": "检测到 1 条空毕业去向。",
+      "issue_type": "空毕业去向",
+      "count": 1
+    }
+  ],
+  "abnormal_data": [
+    {
+      "anomaly_type": "学院落实率极低",
+      "severity": "high",
+      "dimension": "现代服务学院",
+      "metric": "去向落实率",
+      "value": 0,
+      "threshold": "< 30%",
+      "message": "现代服务学院 去向落实率为 0.00%，明显低于预警阈值。",
+      "suggestion": "建议学院复核未落实学生跟进情况。"
+    }
+  ],
+  "quality_report_summary": {
+    "score": 92,
+    "total_issues": 6,
+    "blocking_issues": 0,
+    "warning_issues": 6,
+    "top_issue_types": ["未知学历", "去向分类未命中"]
+  },
+  "chart_data": {
+    "overall": [
+      {
+        "category": "去向落实率",
+        "series": "比例",
+        "value": 0.8514,
+        "value_display": "85.14%",
+        "sort_order": 4
+      }
+    ],
+    "college_ranking": [
+      {
+        "category": "示例学院",
+        "series": "去向落实率",
+        "value": 0.8,
+        "value_display": "80.00%",
+        "sort_order": 1
+      }
+    ],
+    "degree_distribution": [
+      {
+        "category": "本科",
+        "series": "人数",
+        "value": 600,
+        "value_display": "600",
+        "sort_order": 1
+      }
+    ],
+    "top_unimplemented": [
+      {
+        "category": "示例学院",
+        "series": "未落实人数",
+        "value": 20,
+        "value_display": "20",
+        "sort_order": 1
+      }
+    ]
+  },
+  "methodology_sheet": "统计口径说明",
   "degree_summary": [
     {
       "学历": "本科",
@@ -176,16 +244,70 @@ GET /api/status
     "学历汇总",
     "学院汇总",
     "未落实提醒",
-    "脱敏明细_含分类"
+    "脱敏明细_含分类",
+    "统计口径说明",
+    "质量报告",
+    "图表数据"
   ]
 }
 ```
+
+### 阶段 1 追加字段
+
+阶段 1 字段只做追加，不改变阶段 0 已有字段含义。Dify、前端和测试应允许这些字段缺失，以兼容旧服务版本；新服务返回时应优先消费这些字段。
+
+| 字段 | 类型 | 说明 | 兼容要求 |
+| --- | --- | --- | --- |
+| `data_quality_score` | number | 数据质量总分，建议 0-100，越高代表可直接用于统计和简报的可信度越高 | 可缺省；缺省时不阻断旧流程 |
+| `warnings` | array | 非阻断质量问题列表，如空值、未知学历、去向未命中、重复疑似记录 | 只追加，不替代 `status=success` |
+| `abnormal_data` | array | 异常检测结果，如学院落实率异常、未落实人数异常、学历口径不一致 | 不应包含可识别个人信息 |
+| `quality_report_summary` | object/string | 质量报告摘要，可用于 Dify 生成风险提示或审核结论 | 推荐 object；旧调用方可按字符串展示兜底 |
+| `chart_data` | object | 图表 Sheet 或前端图表的结构化数据，至少覆盖总体落实率、学院排名、学历分布、未落实 Top N | 字段内部可继续追加图表系列 |
+| `methodology_sheet` | string/object | 输出 Excel 中统计口径说明 Sheet 的名称或摘要 | 推荐值为 `统计口径说明` |
+
+`warnings[]` 建议结构：
+
+```json
+{
+  "code": "DATA_QUALITY_UNKNOWN_DESTINATION",
+  "level": "warning",
+  "message": "发现 5 条毕业去向无法识别，已归入未登记。",
+  "issue_type": "无法识别去向",
+  "count": 5
+}
+```
+
+`abnormal_data[]` 建议结构：
+
+```json
+{
+  "anomaly_type": "学院落实率极低",
+  "severity": "high",
+  "dimension": "示例学院",
+  "metric": "去向落实率",
+  "value": 0.25,
+  "threshold": "< 30%",
+  "message": "示例学院 去向落实率为 25.00%，明显低于预警阈值。",
+  "suggestion": "建议学院复核未落实学生跟进情况。"
+}
+```
+
+阶段 1 输出 Excel 建议在既有 Sheet 后追加以下 Sheet，不改名、不删除旧 Sheet：
+
+- `统计口径说明`：说明就业、升学、出国出境、待就业、未登记、其他学历等归类规则。
+- `质量报告`：列出问题类型、字段、行号、严重级别、处理建议和是否影响统计。
+- `图表数据`：提供总体落实率、学院排名、学历分布、未落实 Top N 等图表源数据。
 
 ### Dify 使用字段
 
 - `total_count`、`implemented_count`、`unimplemented_count`、`implementation_rate`：简报、播报和审核节点的核心数字。
 - `degree_summary`：分学历分析节点输入。
 - `top_unimplemented`：学院跟进建议节点输入。
+- `data_quality_score`、`quality_report_summary`：审核节点判断“是否可直接生成简报”的输入。
+- `warnings`：展示给数据管理员的非阻断质量提醒。
+- `abnormal_data`：生成学院跟进建议、风险卡片和人工复核分支的输入。
+- `chart_data`：前端图表预览、Dify 卡片和图表 Sheet 的数据源。
+- `methodology_sheet`：提示用户在输出 Excel 中查看统计口径说明。
 - `brief_text`：确定性简报初稿，可直接展示给用户。
 - `llm_brief_prompt`：LLM 润色节点输入。
 - `download_url`、`brief_download_url`：最终材料下载链接。
@@ -441,10 +563,17 @@ HTTP 输出变量：
 - `llm_brief_prompt`
 - `download_url`
 - `brief_download_url`
+- `data_quality_score`
+- `warnings`
+- `abnormal_data`
+- `quality_report_summary`
+- `chart_data`
+- `methodology_sheet`
 
 LLM 节点约束：
 
 - 只能使用上述数字。
+- 数据质量、异常检测和图表说明只能使用 `warnings`、`abnormal_data`、`quality_report_summary` 和 `chart_data`。
 - 不得虚构同比、历史趋势、招聘活动、学院访谈或政策变化。
 - 若需要补充判断，使用“建议人工确认”。
 
