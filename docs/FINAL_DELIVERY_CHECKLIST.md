@@ -1,0 +1,93 @@
+# 智服通最终交付检查清单
+
+适用场景：比赛提交前、现场答辩前、部署交付前的最后核对。建议由主控智能体或项目负责人逐项确认。
+
+## 1. 代码与分支
+
+- 当前工作分支为 `lianghao`，所有参赛改动已经提交。
+- 执行 `git status --short`，确认没有误提交的运行产物、日志、缓存、虚拟环境或真实学生数据。
+- 执行 `./scripts/check.sh`，确认本地质量门禁通过。
+- 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
+- 保留 `main.py`、`mainback.py` 兼容入口，核心实现位于 `excel_dify_project/zhifutong/`。
+
+## 2. 启动与部署
+
+- 本地演示可使用 `start.bat` 或 `start.sh` 启动。
+- macOS/Linux 建议在 `excel_dify_project/` 下执行：
+
+```bash
+./scripts/check.sh
+./start.sh
+```
+
+- Docker 演示前先配置 `ZHIFUTONG_API_TOKEN`，再执行：
+
+```bash
+docker compose up --build
+```
+
+- 公开部署必须检查：
+  - `ZHIFUTONG_API_TOKEN` 已设置为强随机值。
+  - `ZHIFUTONG_ALLOWED_ORIGINS` 不使用 `*`。
+  - `ZHIFUTONG_EXPORT_RAW_DETAIL` 保持关闭或只在确认脱敏后开启。
+  - `ZHIFUTONG_AUDIT_RETENTION_DAYS` 符合本地留存要求。
+  - 输出目录和日志目录使用受控卷或受控路径。
+
+## 3. 演示数据与隐私
+
+- 现场演示只使用 `excel_dify_project/sample_data/` 下的脱敏样例。
+- 不上传真实学生就业明细、身份证号、手机号、学号、邮箱或原始咨询记录。
+- 演示下载文件只展示统计表、质量报告、脱敏明细和简报结果。
+- 审计查询只展示事件、状态、计数、文件短哈希、actor 和敏感类型。
+- 咨询问答演示时优先使用合成问题，避免输入真实学生个人信息。
+
+## 4. 参赛材料
+
+- 项目简介：`docs/PROJECT_BRIEF.md`
+- 5 分钟演示脚本：`docs/DEMO_SCRIPT.md`
+- 答辩 PPT 大纲：`docs/PITCH_DECK_OUTLINE.md`
+- 8 分钟答辩稿：`docs/DEFENSE_SCRIPT.md`
+- 参赛材料索引：`docs/COMPETITION_PACKAGE.md`
+- 技术架构说明：`docs/ARCHITECTURE.md`
+- API 契约：`docs/API_CONTRACT.md`
+- 错误码：`docs/ERROR_CODES.md`
+- 安全基线：`docs/SECURITY_BASELINE.md`
+- 审计说明：`docs/SECURITY_AUDIT.md`
+- 部署说明：`docs/DEPLOYMENT.md`
+- Dify 工作流蓝图：`docs/dify/WORKFLOW_BLUEPRINT.md`
+- Dify API 变量：`docs/dify/API_VARIABLES.md`
+
+## 5. 现场验收命令
+
+建议现场前至少跑一次：
+
+```bash
+cd excel_dify_project
+./scripts/check.sh
+docker compose config
+```
+
+如不使用 Docker，可用浏览器访问本地服务并检查：
+
+- `/api/status` 返回服务状态。
+- `/demo/status` 返回演示能力状态。
+- `/sample-data/employment.xlsx` 可下载脱敏样例。
+- `/excel/analyze` 未携带 token 时在公开配置下返回 401/403。
+- `/audit/events` 仅 `admin` 或 `auditor` 角色可访问。
+
+## 6. 答辩前口径
+
+- 定位：面向高校学生服务中心的多智能体办公系统。
+- 核心闭环：就业数据统计、质量审核、简报通知、咨询问答、安全审计。
+- 技术边界：程序负责确定性统计，大模型负责表达与交互，老师保留最终审核权。
+- 安全边界：原始学生数据默认不进入外部 LLM，不进 Git，不进入审计响应。
+- 创新点：多智能体责任拆分、可引用咨询问答、数据质量体检、仓库化 Dify 蓝图、默认隐私保护。
+
+## 7. 仍待生产化
+
+- 接入学校统一身份系统和正式角色签发。
+- 支持学院、批次、文件、审计范围等资源级授权。
+- 建立审计报表和异常告警。
+- 对依赖版本进行更严格锁定和漏洞扫描。
+- 接入真实 Dify 环境并完成线上 Workflow 导入验证。
+- 建立真实资料库的脱敏、授权和更新流程。

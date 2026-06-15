@@ -1,0 +1,69 @@
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DOCS_ROOT = REPO_ROOT / "docs"
+
+
+def read_doc(name: str) -> str:
+    return (DOCS_ROOT / name).read_text(encoding="utf-8")
+
+
+def test_pitch_deck_outline_covers_judging_storyline():
+    content = read_doc("PITCH_DECK_OUTLINE.md")
+
+    assert "## 1. 封面" in content
+    assert "## 12. 收尾" in content
+    assert "mermaid" in content
+    assert "多智能体" in content
+    assert "安全与隐私" in content
+    assert "工程质量" in content
+    assert "演示路线" in content
+
+
+def test_defense_script_contains_timed_sections_and_security_answers():
+    content = read_doc("DEFENSE_SCRIPT.md")
+
+    assert "8 分钟" in content
+    assert "0:00-0:40" in content
+    assert "7:30-8:00" in content
+    assert "现场追问速答" in content
+    assert "API token" in content
+    assert "审计" in content
+    assert "不会。核心数字来自后端确定性统计" in content
+
+
+def test_final_delivery_checklist_covers_release_safety():
+    content = read_doc("FINAL_DELIVERY_CHECKLIST.md")
+
+    assert "./scripts/check.sh" in content
+    assert "ZHIFUTONG_API_TOKEN" in content
+    assert "Docker" in content
+    assert "Dify" in content
+    assert "脱敏样例" in content
+    assert "仍待生产化" in content
+    assert "不上传真实学生就业明细" in content
+
+
+def test_competition_package_links_all_core_materials():
+    content = read_doc("COMPETITION_PACKAGE.md")
+
+    expected_docs = [
+        "PROJECT_BRIEF.md",
+        "DEMO_SCRIPT.md",
+        "PITCH_DECK_OUTLINE.md",
+        "DEFENSE_SCRIPT.md",
+        "FINAL_DELIVERY_CHECKLIST.md",
+        "ARCHITECTURE.md",
+        "SECURITY_BASELINE.md",
+        "DEPLOYMENT.md",
+        "WORKFLOW_BLUEPRINT.md",
+        "API_VARIABLES.md",
+    ]
+
+    for doc_name in expected_docs:
+        assert doc_name in content
+
+    assert "评委阅读顺序" in content
+    assert "建议提交包结构" in content
+    assert "学生服务中心多智能体办公系统" in content

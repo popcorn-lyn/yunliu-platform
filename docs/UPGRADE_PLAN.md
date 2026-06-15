@@ -270,6 +270,7 @@
 - 新增演示级 RBAC、`/audit/events` 审计查询接口和 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 日志留存清理。
 - 新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`start.sh` 和 `docs/DEPLOYMENT.md`，补齐容器化部署与 macOS/Linux 一键启动基线。
 - 升级 GitHub Actions CI，并新增 `scripts/check.sh`，统一本地与 CI 的 pytest、compileall、JS、启动脚本和 Dify JSON 校验。
+- 新增 `docs/PITCH_DECK_OUTLINE.md`、`docs/DEFENSE_SCRIPT.md`、`docs/FINAL_DELIVERY_CHECKLIST.md` 和 `docs/COMPETITION_PACKAGE.md`，补齐 PPT 大纲、8 分钟答辩稿、最终交付检查清单和评审材料入口。
 - 当前仍未实现生产级身份系统、角色签发、学院/文件资源范围授权和审计报表，后续阶段 6 需要继续推进。
 
 任务：
@@ -445,6 +446,10 @@
 
 - `docs/DEMO_SCRIPT.md`
 - `docs/PROJECT_BRIEF.md`
+- `docs/PITCH_DECK_OUTLINE.md`
+- `docs/DEFENSE_SCRIPT.md`
+- `docs/FINAL_DELIVERY_CHECKLIST.md`
+- `docs/COMPETITION_PACKAGE.md`
 - `docs/ARCHITECTURE.md`
 - `docs/dify/`
 
@@ -452,6 +457,8 @@
 
 - 写 3 分钟演示脚本。
 - 写 8 分钟答辩脚本。
+- 写答辩 PPT 大纲。
+- 写最终交付检查清单和参赛材料索引。
 - 画技术架构图。
 - 写 Dify 工作流节点说明。
 - 提炼创新点和评分点。
