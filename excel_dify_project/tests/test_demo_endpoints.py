@@ -3,10 +3,19 @@ from fastapi.testclient import TestClient
 from zhifutong.app import app
 
 
-def test_root_serves_static_workbench():
+def test_root_redirects_to_spa():
     client = TestClient(app)
 
-    response = client.get("/")
+    response = client.get("/", follow_redirects=False)
+
+    assert response.status_code in (302, 307)
+    assert response.headers["location"] == "/app/"
+
+
+def test_legacy_serves_static_workbench():
+    client = TestClient(app)
+
+    response = client.get("/legacy")
 
     assert response.status_code == 200
     assert "智服通工作台" in response.text

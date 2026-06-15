@@ -12,7 +12,7 @@ import pandas as pd
 from fastapi import Depends, FastAPI, File, Request, UploadFile
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .briefs import (
@@ -129,6 +129,18 @@ async def add_request_id(request: Request, call_next):
 
 @app.get("/")
 async def root():
+    # 新版 Vue 工作台就绪时，根路径默认进入 /app；否则回退旧版静态工作台。
+    if settings.frontend_dist.is_dir():
+        return RedirectResponse(url="/app/")
+    index_path = settings.static_dir / "index.html"
+    if index_path.is_file():
+        return FileResponse(index_path, media_type="text/html")
+    return HTMLResponse(HOME_PAGE)
+
+
+@app.get("/legacy")
+async def legacy_workbench():
+    # 旧版静态工作台兜底入口，保留以便对照与降级演示。
     index_path = settings.static_dir / "index.html"
     if index_path.is_file():
         return FileResponse(index_path, media_type="text/html")

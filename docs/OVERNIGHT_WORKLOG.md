@@ -14,7 +14,7 @@
 - [x] **P0** 提交已验证基线（Sprint 1+2+3）— commit `2d35255`
 - [x] **P1** ECharts 按需引入瘦身 — 2.26MB→1.74MB（gzip 738→569KB），puppeteer 截图自检 4 图正常
 - [x] **P1** marquee：审核智能体"当场抓错" — 无状态 `/brief/review` + analyze 追加 `brief_expected_fragments`；前端"模拟数字误改→审核当场标红拦截"，puppeteer 截图自检确认；pytest 104
-- [ ] **P1** 将 `/app` 设为主入口（`/` 进新版 SPA，旧版降级 `/legacy`，保证测试不破）
+- [x] **P1** 将 `/app` 设为主入口 — `/` 307 重定向到 `/app/`，旧版静态工作台移到 `/legacy`；更新 test_demo_endpoints；pytest 105
 - [ ] **P2** 新版 SPA 的 `/app` 后端冒烟测试 + CI 增加前端构建步骤
 - [ ] **P2** `DEMO_SCRIPT.md` / `README` 对齐新版 SPA（/app、Element Plus、ECharts）
 - [ ] **P2** 前端 UX 打磨：loading 骨架、空态、窄屏响应式、无障碍
