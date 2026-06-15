@@ -37,10 +37,12 @@ class Settings:
     debug_errors: bool = _bool_env("ZHIFUTONG_DEBUG_ERRORS")
     allow_historical_outputs: bool = _bool_env("ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS")
     api_token: str = os.getenv("ZHIFUTONG_API_TOKEN", "").strip()
+    default_role: str = os.getenv("ZHIFUTONG_DEFAULT_ROLE", "employment_admin").strip()
     output_ttl_hours: int = _int_env("ZHIFUTONG_OUTPUT_TTL_HOURS", 24)
     export_raw_detail: bool = _bool_env("ZHIFUTONG_EXPORT_RAW_DETAIL")
     audit_log_enabled: bool = _bool_env("ZHIFUTONG_AUDIT_LOG_ENABLED", True)
     audit_log_path: str = os.getenv("ZHIFUTONG_AUDIT_LOG_PATH", "logs/audit.log").strip()
+    audit_retention_days: int = _int_env("ZHIFUTONG_AUDIT_RETENTION_DAYS", 30)
     allowed_origins: Tuple[str, ...] = _csv_env(
         "ZHIFUTONG_ALLOWED_ORIGINS",
         "http://127.0.0.1:8010,http://localhost:8010",

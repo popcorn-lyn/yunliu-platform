@@ -60,6 +60,34 @@ CONTENT_TYPES = {
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 
+VALID_ROLES = {
+    "admin",
+    "employment_admin",
+    "college_operator",
+    "consult_admin",
+    "auditor",
+}
+AUDIT_READER_ROLES = {"admin", "auditor"}
+SENSITIVE_AUDIT_KEYS = {
+    "authorization",
+    "cookie",
+    "token",
+    "api_token",
+    "api_key",
+    "secret",
+    "password",
+    "raw_excel_rows",
+    "question",
+    "prompt",
+}
+AUDIT_FILENAME_KEYS = {
+    "filename",
+    "file_name",
+    "upload_file_name",
+    "original_filename",
+}
+AUDIT_MAX_LIMIT = 200
+
 
 class PublicError(Exception):
     """Error whose message is safe to return to API clients."""
@@ -80,6 +108,7 @@ def audit_event(
         "request_id": getattr(request.state, "request_id", None) if request else None,
         "status_code": status_code,
         "actor": audit_actor(request, event),
+        "role": audit_role(request, event),
         "method": request.method if request else None,
         "path": str(request.url.path) if request else None,
         "metadata": sanitize_audit_metadata(metadata),
@@ -120,10 +149,71 @@ def audit_actor(request: Optional[Request], event: str) -> str:
         "/docs",
         "/redoc",
         "/openapi.json",
+        "/audit/events",
     } or path.startswith("/download/")
     if token_supplied and protected_path:
         return "authenticated"
     return "anonymous"
+
+
+def audit_role(request: Optional[Request], event: Optional[str] = None) -> str:
+    if request is None:
+        return "system"
+    if event == "auth.failed":
+        return "unknown"
+    return getattr(request.state, "role", None) or resolve_request_role(request)
+
+
+def normalize_role(role: Any) -> str:
+    normalized = str(role or "").strip().lower().replace("-", "_")
+    if normalized in VALID_ROLES:
+        return normalized
+    return "employment_admin"
+
+
+def resolve_request_role(request: Request) -> str:
+    role = request.headers.get("x-zhifutong-role") or getattr(
+        settings,
+        "default_role",
+        "employment_admin",
+    )
+    return normalize_role(role)
+
+
+async def require_audit_reader(request: Request) -> str:
+    if not settings.api_auth_enabled:
+        audit_event(
+            "auth.failed",
+            request=request,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            reason="api_token_not_configured",
+            resource="audit.events",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="审计日志查询需要先配置 API token。",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    await require_api_token(request)
+    role = getattr(request.state, "role", None) or resolve_request_role(request)
+    request.state.role = role
+
+    if role not in AUDIT_READER_ROLES:
+        audit_event(
+            "rbac.denied",
+            request=request,
+            status_code=status.HTTP_403_FORBIDDEN,
+            required_roles=sorted(AUDIT_READER_ROLES),
+            role=role,
+            resource="audit.events",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="当前角色无权查看审计日志。",
+        )
+
+    return role
 
 
 def audit_file_ref(filename: Any) -> dict[str, Any]:
@@ -138,13 +228,19 @@ def audit_file_ref(filename: Any) -> dict[str, Any]:
 
 
 def sanitize_audit_metadata(value: Any) -> Any:
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            safe_key = str(key)
+            if safe_key.lower() in SENSITIVE_AUDIT_KEYS:
+                result[safe_key] = "[redacted]"
+            elif safe_key.lower() in AUDIT_FILENAME_KEYS or safe_key.lower().endswith("_filename"):
+                result[safe_key] = audit_file_ref(item)
+            else:
+                result[safe_key] = sanitize_audit_metadata(item)
+        return result
     if isinstance(value, Path):
         return audit_file_ref(value.name)
-    if isinstance(value, dict):
-        return {
-            str(key): sanitize_audit_metadata(item)
-            for key, item in value.items()
-        }
     if isinstance(value, (list, tuple, set)):
         return [sanitize_audit_metadata(item) for item in value]
     if isinstance(value, str):
@@ -156,6 +252,7 @@ def sanitize_audit_metadata(value: Any) -> Any:
 
 async def require_api_token(request: Request) -> None:
     if not settings.api_auth_enabled:
+        request.state.role = resolve_request_role(request)
         return
 
     auth_header = request.headers.get("authorization", "").strip()
@@ -174,6 +271,93 @@ async def require_api_token(request: Request) -> None:
             detail="未授权访问，请提供有效 API token。",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    request.state.role = resolve_request_role(request)
+
+
+def normalize_audit_limit(limit: Any) -> int:
+    try:
+        parsed = int(limit)
+    except (TypeError, ValueError):
+        parsed = 50
+    return max(1, min(parsed, AUDIT_MAX_LIMIT))
+
+
+def sanitize_audit_record(record: dict[str, Any]) -> dict[str, Any]:
+    allowed_fields = {
+        "timestamp",
+        "event",
+        "request_id",
+        "status_code",
+        "actor",
+        "role",
+        "method",
+        "path",
+        "metadata",
+    }
+    safe_record = {
+        key: sanitize_audit_metadata(value)
+        for key, value in record.items()
+        if key in allowed_fields and value is not None
+    }
+    if "metadata" not in safe_record:
+        safe_record["metadata"] = {}
+    return safe_record
+
+
+def read_audit_events(event: Optional[str] = None, limit: Any = 50) -> list[dict[str, Any]]:
+    log_path = getattr(settings, "audit_log_file", None)
+    if log_path is None or not log_path.exists():
+        return []
+
+    wanted_event = str(event).strip() if event else ""
+    records = []
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if wanted_event and record.get("event") != wanted_event:
+            continue
+        records.append(sanitize_audit_record(record))
+
+    return list(reversed(records[-normalize_audit_limit(limit):]))
+
+
+def cleanup_expired_audit_events(now: Optional[datetime] = None) -> int:
+    retention_days = getattr(settings, "audit_retention_days", 30)
+    if retention_days <= 0:
+        return 0
+
+    log_path = getattr(settings, "audit_log_file", None)
+    if log_path is None or not log_path.exists():
+        return 0
+
+    cutoff = (now or datetime.now()) - timedelta(days=retention_days)
+    kept_lines = []
+    removed = 0
+
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+            timestamp = datetime.fromisoformat(str(record.get("timestamp", "")))
+        except (json.JSONDecodeError, ValueError):
+            removed += 1
+            continue
+
+        if timestamp < cutoff:
+            removed += 1
+            continue
+
+        kept_lines.append(json.dumps(sanitize_audit_record(record), ensure_ascii=False, sort_keys=True))
+
+    content = "\n".join(kept_lines)
+    log_path.write_text(f"{content}\n" if content else "", encoding="utf-8")
+    return removed
 
 
 def public_error(message: str, status_code: int = 400) -> JSONResponse:

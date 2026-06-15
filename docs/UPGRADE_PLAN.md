@@ -267,7 +267,8 @@
 - 新增 `X-Request-ID` 请求追踪，响应头回传同一 ID，便于 Dify 工作流和后端日志串联排查。
 - 审计记录只保留事件、状态、计数、文件短哈希、脱敏类型和 actor，不记录 token、原始 Excel 明细、咨询问题全文或本地绝对路径。
 - 新增 `docs/SECURITY_AUDIT.md`，并在 `.env.example`、README、安全基线和错误码表中补充审计配置与后续 RBAC 边界。
-- 当前仍未实现完整 RBAC、审计查询接口和日志留存策略，后续阶段 6 需要继续推进。
+- 新增演示级 RBAC、`/audit/events` 审计查询接口和 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 日志留存清理。
+- 当前仍未实现生产级身份系统、角色签发、学院/文件资源范围授权和审计报表，后续阶段 6 需要继续推进。
 
 任务：
 

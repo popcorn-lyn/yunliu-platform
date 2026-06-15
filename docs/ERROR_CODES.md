@@ -150,6 +150,7 @@
 - `OUTPUT_FILE_FORBIDDEN`：提示当前会话不可下载历史文件。
 - `AUTH_REQUIRED` / `AUTH_TOKEN_INVALID` / `AUTH_FORBIDDEN`：提示登录或联系管理员。
 - `RBAC_ROLE_REQUIRED` / `RBAC_SCOPE_DENIED`：提示切换账号、切换授权范围或联系管理员。
+- `AUDIT_LOG_QUERY_FORBIDDEN`：提示当前角色无权查看审计日志。
 
 ### 审计日志与 RBAC
 
@@ -158,7 +159,7 @@
 - `RBAC_SCOPE_DENIED`：角色存在但资源范围不足，适用于跨学院、跨会话、跨文件范围访问拒绝。
 - `AUDIT_LOG_WRITE_FAILED`：审计日志写入失败但业务可降级时，可返回 500 或记录内部告警；不得在响应中暴露日志路径。
 - `AUDIT_LOG_UNAVAILABLE`：强审计场景不可降级时使用，例如下载真实输出、查看审计报表或执行高风险管理操作。
-- `AUDIT_LOG_QUERY_FORBIDDEN`：非审计员或非管理员尝试查看审计日志。
+- `AUDIT_LOG_QUERY_FORBIDDEN`：非审计员或非管理员尝试查看 `/audit/events`；同时写入 `rbac.denied` 审计事件。
 - `AUDIT_EVENT_INVALID`：代码产生了包含敏感字段或缺少必填字段的审计事件，应视为服务端缺陷。
 
 审计相关错误响应和审计日志均不得包含原始 Excel 明细、咨询问题全文、手机号、身份证号、学号、邮箱、姓名、token、Cookie 或 traceback。

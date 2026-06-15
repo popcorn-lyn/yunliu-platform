@@ -31,12 +31,16 @@ from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
 from .security import (
     PublicError,
+    cleanup_expired_audit_events,
     audit_event,
     audit_file_ref,
     cleanup_expired_outputs,
     guess_content_type,
     is_public_output,
+    normalize_audit_limit,
     public_error,
+    read_audit_events,
+    require_audit_reader,
     require_api_token,
     resolve_output_file,
     sanitize_dataframe_for_excel,
@@ -52,8 +56,14 @@ GENERATED_FILES: set[str] = set()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    removed = cleanup_expired_outputs()
-    audit_event("outputs.cleanup", removed_count=removed)
+    removed_outputs = cleanup_expired_outputs()
+    removed_audit_events = cleanup_expired_audit_events()
+    audit_event("outputs.cleanup", removed_count=removed_outputs)
+    audit_event(
+        "audit.cleanup",
+        removed_count=removed_audit_events,
+        retention_days=getattr(settings, "audit_retention_days", 30),
+    )
     yield
 
 
@@ -72,7 +82,7 @@ app.add_middleware(
     allow_origins=list(settings.allowed_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization", "X-API-Token", "X-Request-ID"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Token", "X-Request-ID", "X-Zhifutong-Role"],
 )
 
 if settings.static_dir.is_dir():
@@ -218,7 +228,35 @@ async def api_status():
         "api_auth_enabled": settings.api_auth_enabled,
         "historical_outputs_exposed": settings.allow_historical_outputs,
         "output_ttl_hours": settings.output_ttl_hours,
+        "audit_retention_days": getattr(settings, "audit_retention_days", 30),
         "raw_detail_export_enabled": settings.export_raw_detail,
+    }
+
+
+@app.get("/audit/events")
+async def audit_events(
+    request: Request,
+    event: Optional[str] = None,
+    limit: int = 50,
+    role: str = Depends(require_audit_reader),
+):
+    normalized_limit = normalize_audit_limit(limit)
+    events = read_audit_events(event=event, limit=normalized_limit)
+    audit_event(
+        "audit.events.list",
+        request=request,
+        status_code=200,
+        event_filter=event or "",
+        limit=normalized_limit,
+        returned_count=len(events),
+        role=role,
+    )
+    return {
+        "status": "success",
+        "count": len(events),
+        "event_filter": event or "",
+        "limit": normalized_limit,
+        "events": events,
     }
 
 

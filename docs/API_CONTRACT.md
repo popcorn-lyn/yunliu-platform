@@ -31,6 +31,16 @@ X-API-Token: <token>
 
 公开部署时不建议把 token 放入 URL。
 
+### 角色方式
+
+基础 RBAC 使用角色枚举控制高风险接口。当前演示版支持通过可信网关、反向代理或本地演示 header 传入角色：
+
+```http
+X-Zhifutong-Role: auditor
+```
+
+支持角色：`admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor`。未传角色时使用 `ZHIFUTONG_DEFAULT_ROLE`，默认 `employment_admin`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，且角色应由可信后端或网关注入，不能直接信任公网用户自填 header。
+
 ### 通用成功响应
 
 ```json
@@ -105,7 +115,57 @@ GET /api/status
 
 服务不可达时由 Dify HTTP 节点捕获网络错误，不进入 FastAPI JSON 响应。
 
-## 3. GET /demo/status
+## 3. GET /audit/events
+
+查询已脱敏审计日志。该接口必须配置并通过 `ZHIFUTONG_API_TOKEN`；只有 `admin` 和 `auditor` 角色可以访问。
+
+### 请求
+
+```http
+GET /audit/events?event=files.list&limit=50
+Authorization: Bearer <token>
+X-Zhifutong-Role: auditor
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `event` | string | 否 | 只返回指定事件类型，例如 `files.list`、`consult.ask` |
+| `limit` | number | 否 | 返回最近 N 条，范围 1-200，默认 50 |
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "count": 1,
+  "event_filter": "files.list",
+  "limit": 50,
+  "events": [
+    {
+      "timestamp": "2026-06-15T12:00:00",
+      "event": "files.list",
+      "request_id": "audit-demo-001",
+      "status_code": 200,
+      "actor": "authenticated",
+      "role": "auditor",
+      "method": "GET",
+      "path": "/files",
+      "metadata": {
+        "count": 0,
+        "scope": "current_session"
+      }
+    }
+  ]
+}
+```
+
+### 安全约束
+
+- 返回内容不得包含 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
+- 文件名只允许以 `name_hash`、`suffix`、`name_length` 等安全摘要形式出现。
+- 非 `admin` / `auditor` 角色返回 403，并产生 `rbac.denied` 审计事件。
+
+## 4. GET /demo/status
 
 用于阶段 4 工作台演示模式。该接口不读取学生数据，只返回演示步骤、脱敏样例地址和安全提示，方便前端或 Dify 做 5 分钟演示引导。
 
@@ -143,7 +203,7 @@ GET /demo/status
 - `steps[]`：演示模式导航顺序。
 - `privacy[]`：演示讲解时可展示的隐私保护提示。
 
-## 4. GET /sample-data/employment.xlsx
+## 5. GET /sample-data/employment.xlsx
 
 下载仓库内置脱敏就业样例数据，用于本地演示和测试。该文件为合成样例，不包含真实学生个人信息。
 
@@ -162,7 +222,7 @@ Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```
 
-## 5. POST /excel/analyze
+## 6. POST /excel/analyze
 
 上传就业 Excel，生成统计表、就业简报初稿和 Dify/LLM 可使用的结构化字段。
 
@@ -431,7 +491,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 
 后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_FILE_TOO_LARGE`。
 
-## 6. POST /consult/ask
+## 7. POST /consult/ask
 
 面向 Dify 的稳定契约名，用于学生咨询问答。
 
@@ -591,7 +651,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `llm_prompt`：咨询回答 LLM 节点输入。
 - `status=not_found`：必须走人工核实或资料补充分支，不允许 LLM 自行编造。
 
-## 7. POST /notice/generate
+## 8. POST /notice/generate
 
 面向 Dify 的稳定契约名，用于通知生成。
 
@@ -657,7 +717,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 }
 ```
 
-## 8. GET /files
+## 9. GET /files
 
 列出可下载的公开输出文件。
 
@@ -698,7 +758,7 @@ GET /files
 
 默认仅展示当前服务进程启动后生成的文件。只有显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。
 
-## 9. GET /download/{filename}
+## 10. GET /download/{filename}
 
 下载统计 Excel 或就业简报 DOCX。
 
@@ -750,7 +810,7 @@ GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
 
 Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。
 
-## 10. Dify Workflow 字段建议
+## 11. Dify Workflow 字段建议
 
 ### 就业数据分析智能体
 

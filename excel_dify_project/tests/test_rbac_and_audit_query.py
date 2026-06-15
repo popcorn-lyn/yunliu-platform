@@ -1,0 +1,183 @@
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+import zhifutong.app as app_module
+from zhifutong import security
+from zhifutong.app import app
+from zhifutong.security import cleanup_expired_audit_events
+
+
+class RbacSettings:
+    def __init__(self, root: Path):
+        self.output_dir = root / "outputs"
+        self.output_dir.mkdir()
+        self.audit_log_enabled = True
+        self.audit_log_file = root / "logs" / "audit.log"
+        self.audit_retention_days = 30
+        self.allow_historical_outputs = False
+        self.api_token = "expected-token"
+        self.default_role = "employment_admin"
+        self.export_raw_detail = False
+
+    @property
+    def api_auth_enabled(self):
+        return bool(self.api_token)
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def write_event(path: Path, event: str, timestamp: datetime, **metadata):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "timestamp": timestamp.isoformat(timespec="seconds"),
+        "event": event,
+        "request_id": f"seed-{event}",
+        "status_code": 200,
+        "actor": "system",
+        "role": "system",
+        "method": "SYSTEM",
+        "path": "/seed",
+        "metadata": metadata,
+    }
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def test_audit_events_still_requires_token(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get("/audit/events")
+
+    assert response.status_code == 401
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "auth.failed"
+
+
+def test_audit_events_requires_configured_api_token_even_for_local_demo(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.api_token = ""
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get("/audit/events", headers={"X-Zhifutong-Role": "auditor"})
+
+    assert response.status_code == 401
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "auth.failed"
+    assert records[-1]["metadata"]["reason"] == "api_token_not_configured"
+
+
+def test_employment_admin_can_list_files_but_cannot_query_audit_events(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    headers = {"Authorization": "Bearer expected-token", "X-Request-ID": "rbac-denied-001"}
+
+    files_response = client.get("/files", headers=headers)
+    audit_response = client.get("/audit/events", headers=headers)
+
+    assert files_response.status_code == 200
+    assert audit_response.status_code == 403
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "rbac.denied"
+    assert records[-1]["role"] == "employment_admin"
+    assert records[-1]["metadata"]["resource"] == "audit.events"
+
+
+def test_auditor_can_query_sanitized_audit_events(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    write_event(
+        settings.audit_log_file,
+        "consult.ask",
+        datetime(2026, 6, 15, 12, 0, 0),
+        question="学生张三，学号202612345678，手机号13800138000",
+        token="secret-token",
+        upload_file_name="张三-202612345678-就业数据.xlsx",
+    )
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "auditor",
+            "X-Request-ID": "audit-query-001",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    serialized = json.dumps(payload, ensure_ascii=False)
+
+    assert payload["status"] == "success"
+    assert payload["count"] == 1
+    assert payload["events"][0]["event"] == "consult.ask"
+    assert "secret-token" not in serialized
+    assert "13800138000" not in serialized
+    assert "202612345678" not in serialized
+    assert "张三" not in serialized
+    assert "张三-202612345678-就业数据.xlsx" not in serialized
+    assert payload["events"][0]["metadata"]["upload_file_name"]["suffix"] == ".xlsx"
+
+
+def test_admin_audit_query_supports_event_filter_and_limit(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    write_event(settings.audit_log_file, "files.list", datetime(2026, 6, 15, 12, 0, 0), count=1)
+    write_event(settings.audit_log_file, "consult.ask", datetime(2026, 6, 15, 12, 1, 0), source_count=1)
+    write_event(settings.audit_log_file, "files.list", datetime(2026, 6, 15, 12, 2, 0), count=2)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events?event=files.list&limit=1",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "admin",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["count"] == 1
+    assert payload["limit"] == 1
+    assert payload["event_filter"] == "files.list"
+    assert payload["events"][0]["event"] == "files.list"
+    assert payload["events"][0]["metadata"]["count"] == 2
+
+
+def test_cleanup_expired_audit_events_keeps_recent_valid_lines(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.audit_retention_days = 30
+    monkeypatch.setattr(security, "settings", settings)
+
+    now = datetime(2026, 6, 15, 12, 0, 0)
+    write_event(settings.audit_log_file, "old.event", now - timedelta(days=31), count=1)
+    settings.audit_log_file.write_text(
+        settings.audit_log_file.read_text(encoding="utf-8") + "not json\n",
+        encoding="utf-8",
+    )
+    write_event(settings.audit_log_file, "new.event", now - timedelta(days=2), count=2)
+
+    removed = cleanup_expired_audit_events(now=now)
+    records = read_jsonl(settings.audit_log_file)
+
+    assert removed == 2
+    assert len(records) == 1
+    assert records[0]["event"] == "new.event"
+    assert records[0]["metadata"]["count"] == 2
