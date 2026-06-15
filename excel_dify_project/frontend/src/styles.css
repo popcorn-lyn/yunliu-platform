@@ -114,6 +114,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   background: #fff;
   border-bottom: 1px solid #e6ebf3;
 }
@@ -124,6 +125,20 @@ body {
   gap: 8px;
   font-size: 14px;
   color: var(--brand-ink);
+  min-width: 0;
+}
+
+.app__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.app__hamburger {
+  font-size: 20px;
+  padding: 4px;
+  margin-right: 2px;
 }
 
 .app__crumb-root {
@@ -209,4 +224,47 @@ body {
 .demobar-leave-to {
   transform: translateY(100%);
   opacity: 0;
+}
+
+/* 抽屉内的侧边栏铺满抽屉高度，复用桌面端深色样式 */
+.app__drawer .el-drawer__body {
+  padding: 0;
+}
+.app__aside--drawer {
+  height: 100%;
+}
+
+/* ===== 窄屏响应式（≤768px）===== */
+@media (max-width: 768px) {
+  /* 隐藏固定侧边栏，正文占满全宽，菜单移入抽屉 */
+  .app--narrow > .app__aside {
+    display: none;
+  }
+  .app__header {
+    padding: 0 14px;
+  }
+  .app__crumb {
+    flex: 1;
+    overflow: hidden;
+  }
+  .app__crumb > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* 顶栏操作按钮收紧，避免与面包屑挤压换行 */
+  .app__actions {
+    gap: 6px;
+  }
+  .app__main {
+    padding: 14px 12px;
+  }
+  /* 演示引导条铺满全宽（不再为侧边栏留出 224px） */
+  .demo-bar {
+    left: 0;
+    padding: 12px 14px 14px;
+  }
+  .app__main--demo {
+    padding-bottom: 196px;
+  }
 }

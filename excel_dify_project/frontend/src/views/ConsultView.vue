@@ -117,11 +117,25 @@ onMounted(runDemoStep)
         class="q-input"
       />
       <div class="ask-row">
-        <el-button type="primary" :icon="Search" :loading="busy" @click="run">检索并作答</el-button>
+        <el-button type="primary" :icon="Search" :loading="busy" @click="run">
+          {{ busy ? '检索中…' : '检索并作答' }}
+        </el-button>
       </div>
     </el-card>
 
-    <template v-if="result">
+    <!-- 作答耗时较长（约 10 秒）：busy 期间用提示卡 + 骨架屏替换空态，给出明确反馈。 -->
+    <el-card v-if="busy" shadow="never" class="loading-card">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="AI 正在检索资料并作答，约需 10 秒，请稍候…"
+        class="loading-hint"
+      />
+      <el-skeleton :rows="6" animated />
+    </el-card>
+
+    <template v-if="!busy && result">
       <el-alert
         v-if="handoff"
         type="warning"
@@ -188,7 +202,7 @@ onMounted(runDemoStep)
     </template>
 
     <el-empty
-      v-else
+      v-else-if="!busy && !result"
       description="点击上方常见问题或输入问题后检索，即可查看参考答案与引用来源。"
       :image-size="80"
     />
@@ -233,6 +247,9 @@ onMounted(runDemoStep)
 }
 .handoff-alert {
   margin-bottom: 4px;
+}
+.loading-hint {
+  margin-bottom: 16px;
 }
 .answer-note {
   margin: 12px 0 0;

@@ -11,6 +11,8 @@ const selectedName = ref('')
 const pickedFile = ref(null)
 const result = ref(null)
 const activeBriefTab = ref('brief')
+// 上传/分析失败时常驻展示（替代一闪而过的 ElMessage.error），成功后清除。
+const analysisError = ref('')
 
 function num(v) {
   const n = Number(v)
@@ -28,6 +30,7 @@ async function run(file) {
     return
   }
   busy.value = true
+  analysisError.value = ''
   try {
     const data = await analyzeExcel(file)
     if (data.status !== 'success') throw new Error(data.message || '生成失败。')
@@ -35,10 +38,11 @@ async function run(file) {
     reviewOverride.value = null
     tamperInfo.value = null
     briefPolish.value = null
-    activeBriefTab.value = 'brief'
+    // 分析后默认激活「AI 润色稿」tab，让润色入口一眼可见。
+    activeBriefTab.value = 'polished'
     ElMessage.success(data.message || '分析完成。')
   } catch (e) {
-    ElMessage.error(errMessage(e))
+    analysisError.value = errMessage(e)
   } finally {
     busy.value = false
   }
@@ -50,12 +54,13 @@ function analyzePicked() {
 
 async function loadSample() {
   busy.value = true
+  analysisError.value = ''
   try {
     const file = await fetchSampleFile()
     pickedFile.value = file
     selectedName.value = '脱敏样例数据.xlsx'
   } catch (e) {
-    ElMessage.error(errMessage(e))
+    analysisError.value = errMessage(e)
     busy.value = false
     return
   }
@@ -375,15 +380,50 @@ const downloads = computed(() => {
         </div>
       </template>
       <div class="upload-row">
+        <el-button
+          type="primary"
+          size="large"
+          :icon="MagicStick"
+          :loading="busy"
+          class="sample-btn"
+          @click="loadSample"
+        >一键载入脱敏样例数据</el-button>
         <el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx,.xls" :on-change="onPick">
           <el-button :icon="UploadFilled">选择 Excel 文件</el-button>
         </el-upload>
-        <el-button type="primary" :loading="busy" @click="analyzePicked">开始分析</el-button>
-        <el-button :loading="busy" @click="loadSample">一键载入脱敏样例数据</el-button>
+        <el-button :loading="busy" @click="analyzePicked">开始分析</el-button>
+      </div>
+
+      <!-- 首屏引导：让新用户一眼知道先点哪个按钮。 -->
+      <p v-if="!result && !busy && !analysisError" class="upload-guide">
+        <el-icon class="upload-guide__ico"><MagicStick /></el-icon>
+        第一次使用？点上方<b>「一键载入脱敏样例数据」</b>，约 1 秒生成完整看板；也可选择自己的就业 Excel 上传后点「开始分析」。
+      </p>
+
+      <!-- 上传/分析失败：常驻、可关闭的错误提示（替代一闪而过的 ElMessage）。 -->
+      <el-alert
+        v-if="analysisError"
+        type="error"
+        show-icon
+        class="analysis-error"
+        :title="analysisError"
+        @close="analysisError = ''"
+      />
+
+      <!-- 分析耗时期间的反馈：骨架屏 + 文案，替换静默等待。 -->
+      <div v-if="busy" class="analysis-loading">
+        <el-alert
+          type="info"
+          :closable="false"
+          show-icon
+          title="正在统计并生成可视化看板，请稍候…"
+          class="analysis-loading__hint"
+        />
+        <el-skeleton :rows="5" animated />
       </div>
     </el-card>
 
-    <template v-if="result">
+    <template v-if="result && !busy">
       <el-row :gutter="16">
         <el-col v-for="(m, i) in metrics" :key="m.label" :xs="12" :sm="8" :md="4">
           <el-card shadow="never" class="metric-card">
@@ -565,7 +605,18 @@ const downloads = computed(() => {
         <el-tabs v-model="activeBriefTab">
           <el-tab-pane name="polished">
             <template #label><el-icon class="tab-ico"><MagicStick /></el-icon>AI 润色稿</template>
-            <div v-if="!briefPolish" class="polish-cta">
+            <!-- 润色约需 10 秒：briefPolishing 期间用提示 + 骨架屏替换静默等待。 -->
+            <div v-if="briefPolishing" class="polish-loading">
+              <el-alert
+                type="info"
+                :closable="false"
+                show-icon
+                title="DeepSeek 正在润色，约需 10 秒…审核校验智能体随后会核对关键数字。"
+                class="polish-loading__hint"
+              />
+              <el-skeleton :rows="6" animated />
+            </div>
+            <div v-else-if="!briefPolish" class="polish-cta">
               <el-button type="primary" :icon="MagicStick" :loading="briefPolishing" @click="doPolishBrief">
                 ✨ 生成 AI 润色稿（DeepSeek）
               </el-button>
@@ -639,6 +690,38 @@ const downloads = computed(() => {
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
+}
+.sample-btn {
+  font-weight: 700;
+}
+.upload-guide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--brand-muted);
+}
+.upload-guide b {
+  color: var(--brand-blue);
+}
+.upload-guide__ico {
+  color: var(--brand-blue);
+  font-size: 15px;
+  flex: none;
+}
+.analysis-error {
+  margin-top: 14px;
+}
+.analysis-loading {
+  margin-top: 16px;
+}
+.analysis-loading__hint,
+.polish-loading__hint {
+  margin-bottom: 16px;
+}
+.polish-loading {
+  padding: 4px 0;
 }
 .metric-card {
   text-align: center;

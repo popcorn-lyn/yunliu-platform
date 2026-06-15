@@ -324,6 +324,12 @@ def _query_terms(question: str) -> List[str]:
 
 MIN_VECTOR_SCORE = 0.30
 
+# 命中置信度门控（混合检索）：向量最高分(sim*100) 或 关键词最高分 任一达标才算命中，
+# 否则视为未命中→转人工，避免对离题问题返回低相关结果。阈值由实测分界确定
+# （在题：向量≥71/关键词≥132；离题：向量≤46/关键词≤16）。
+VECTOR_CONFIDENT_SCORE = 55
+KEYWORD_CONFIDENT_SCORE = 30
+
 
 def _keyword_select(safe_question: str, knowledge: List[Dict[str, str]]) -> List[Tuple[int, Dict[str, str]]]:
     scored: List[Tuple[int, Dict[str, str]]] = []
@@ -516,6 +522,12 @@ def select_relevant_chunks(
     if provider is not None:
         vector_scored = _vector_select(safe_question, knowledge, provider)
         if vector_scored is not None:
+            # 置信度门控：向量/关键词最高分均低于阈值 → 视为未命中（返回空），
+            # 触发 answer_consult_question 的 not_found/转人工，绝不对离题问题返回低相关结果。
+            best_vec = vector_scored[0][0] if vector_scored else 0
+            best_kw = keyword_scored[0][0] if keyword_scored else 0
+            if best_vec < VECTOR_CONFIDENT_SCORE and best_kw < KEYWORD_CONFIDENT_SCORE:
+                return [], "hybrid"
             return _merge_hybrid(vector_scored, keyword_scored), "hybrid"
 
     return keyword_scored, "keyword"
