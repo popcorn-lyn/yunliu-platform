@@ -104,6 +104,8 @@ excel_dify_project/
 - `/download/{filename}` 默认只允许下载当前服务进程生成的 `.xlsx` 和 `.docx` 文件。
 - `/sample-data/employment.xlsx` 只提供仓库内置脱敏合成样例，不用于真实学生数据分发。
 - 输出文件默认按 `ZHIFUTONG_OUTPUT_TTL_HOURS=24` 在服务启动时清理过期公开产物。
+- 审计日志默认写入 `logs/audit.log`，记录上传、咨询、下载、文件列表、认证失败和过期清理事件；文件名使用短哈希，不记录原始学生明细、咨询问题全文或 token。
+- 客户端可传 `X-Request-ID`，服务端会在响应头返回相同 ID，便于串联 Dify 工作流和审计日志。
 - 统计 Excel 默认不导出原始明细，只导出最小字段的脱敏明细。
 - 咨询问答进入外部 LLM Prompt 前会对手机号、学号、身份证号、邮箱等结构化敏感信息脱敏。
 - 上传文件默认限制为 20 MB，只接受 `.xlsx` 和 `.xls`。
@@ -120,6 +122,8 @@ ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0
 ZHIFUTONG_API_TOKEN=
 ZHIFUTONG_OUTPUT_TTL_HOURS=24
 ZHIFUTONG_EXPORT_RAW_DETAIL=0
+ZHIFUTONG_AUDIT_LOG_ENABLED=1
+ZHIFUTONG_AUDIT_LOG_PATH=logs/audit.log
 ```
 
 ## 测试

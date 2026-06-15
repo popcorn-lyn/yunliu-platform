@@ -11,6 +11,8 @@
 - 上传格式：`multipart/form-data`
 - JSON 请求：`Content-Type: application/json`
 - 当前认证：`ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后，上传、文件列表、下载和接口文档需要访问令牌。
+- 请求追踪：客户端可传 `X-Request-ID`；未传时服务端自动生成，并在响应头 `X-Request-ID` 返回。
+- 审计日志：开启 `ZHIFUTONG_AUDIT_LOG_ENABLED` 后，敏感操作写入 JSONL 审计事件；日志只记录计数、状态、文件哈希和脱敏类型，不记录原始学生明细、咨询问题全文或 token。
 
 ### 认证方式
 

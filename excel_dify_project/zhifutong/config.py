@@ -39,6 +39,8 @@ class Settings:
     api_token: str = os.getenv("ZHIFUTONG_API_TOKEN", "").strip()
     output_ttl_hours: int = _int_env("ZHIFUTONG_OUTPUT_TTL_HOURS", 24)
     export_raw_detail: bool = _bool_env("ZHIFUTONG_EXPORT_RAW_DETAIL")
+    audit_log_enabled: bool = _bool_env("ZHIFUTONG_AUDIT_LOG_ENABLED", True)
+    audit_log_path: str = os.getenv("ZHIFUTONG_AUDIT_LOG_PATH", "logs/audit.log").strip()
     allowed_origins: Tuple[str, ...] = _csv_env(
         "ZHIFUTONG_ALLOWED_ORIGINS",
         "http://127.0.0.1:8010,http://localhost:8010",
@@ -47,6 +49,13 @@ class Settings:
     @property
     def output_dir(self) -> Path:
         return self.base_dir / "outputs"
+
+    @property
+    def audit_log_file(self) -> Path:
+        path = Path(self.audit_log_path)
+        if path.is_absolute():
+            return path
+        return self.base_dir / path
 
     @property
     def static_dir(self) -> Path:

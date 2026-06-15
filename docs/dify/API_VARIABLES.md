@@ -268,3 +268,7 @@ Dify 通常不需要直接解析 `/download/{filename}` 的二进制响应，只
 - `citations` 或 `sources_detail` 是否非空。
 - 是否复述了来源中没有的流程或政策。
 - 是否触发了 `redaction` 或 `handoff_required`。
+
+## 八、阶段 5 工作流蓝图互链
+
+阶段 5 的可复现多智能体工作流骨架见 [`WORKFLOW_BLUEPRINT.md`](WORKFLOW_BLUEPRINT.md)，结构化 JSON 草案见 [`workflow_blueprint.json`](workflow_blueprint.json)。本文件继续作为 HTTP 节点字段映射和 LLM 变量约束来源；蓝图文件引用本文件，不重复替代 API 契约。

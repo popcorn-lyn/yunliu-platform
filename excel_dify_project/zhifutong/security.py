@@ -1,8 +1,10 @@
 """Small security helpers for upload and output-file handling."""
 
+import json
 import re
 import secrets
 import mimetypes
+from hashlib import sha256
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -63,6 +65,95 @@ class PublicError(Exception):
     """Error whose message is safe to return to API clients."""
 
 
+def audit_event(
+    event: str,
+    request: Optional[Request] = None,
+    status_code: Optional[int] = None,
+    **metadata: Any,
+) -> None:
+    if not getattr(settings, "audit_log_enabled", False):
+        return
+
+    record = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "event": event,
+        "request_id": getattr(request.state, "request_id", None) if request else None,
+        "status_code": status_code,
+        "actor": audit_actor(request, event),
+        "method": request.method if request else None,
+        "path": str(request.url.path) if request else None,
+        "metadata": sanitize_audit_metadata(metadata),
+    }
+    record = {key: value for key, value in record.items() if value is not None}
+
+    try:
+        log_path = getattr(settings, "audit_log_file", None)
+        if log_path is None:
+            return
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as log_file:
+            log_file.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+    except OSError:
+        return
+
+
+def audit_actor(request: Optional[Request], event: str) -> str:
+    if request is None:
+        return "system"
+    if event == "auth.failed":
+        return "token_invalid_or_missing"
+    if not settings.api_auth_enabled:
+        return "local_demo"
+
+    token_supplied = any(
+        (
+            request.headers.get("authorization"),
+            request.headers.get("x-api-token"),
+            request.query_params.get("api_token"),
+        )
+    )
+    path = request.url.path
+    protected_path = path in {
+        "/excel/analyze",
+        "/excel/daily-dispatch",
+        "/files",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+    } or path.startswith("/download/")
+    if token_supplied and protected_path:
+        return "authenticated"
+    return "anonymous"
+
+
+def audit_file_ref(filename: Any) -> dict[str, Any]:
+    safe_name = Path(str(filename or "")).name
+    suffix = Path(safe_name).suffix.lower()
+    digest = sha256(safe_name.encode("utf-8")).hexdigest()[:16] if safe_name else ""
+    return {
+        "suffix": suffix,
+        "name_hash": digest,
+        "name_length": len(safe_name),
+    }
+
+
+def sanitize_audit_metadata(value: Any) -> Any:
+    if isinstance(value, Path):
+        return audit_file_ref(value.name)
+    if isinstance(value, dict):
+        return {
+            str(key): sanitize_audit_metadata(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple, set)):
+        return [sanitize_audit_metadata(item) for item in value]
+    if isinstance(value, str):
+        return redact_sensitive_text(value)
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return redact_sensitive_text(str(value))
+
+
 async def require_api_token(request: Request) -> None:
     if not settings.api_auth_enabled:
         return
@@ -77,6 +168,7 @@ async def require_api_token(request: Request) -> None:
         token = (request.query_params.get("api_token") or "").strip()
 
     if not secrets.compare_digest(token, settings.api_token):
+        audit_event("auth.failed", request=request, status_code=status.HTTP_401_UNAUTHORIZED)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="未授权访问，请提供有效 API token。",

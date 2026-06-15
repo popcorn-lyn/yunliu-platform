@@ -1,0 +1,111 @@
+# 智服通审计日志基线
+
+本文档记录阶段 6 审计日志的安全基线、当前实现和后续验收建议。当前代码已接入基础 JSONL 审计日志；后续 RBAC、审计查询和留存策略仍需继续完善。所有实现必须优先遵守 `docs/SECURITY_BASELINE.md` 的数据最小化和 LLM 安全要求。
+
+## 1. 目标与边界
+
+审计日志用于追踪敏感操作、异常访问和安全拦截，支持事后排查、演示验收和最小化合规留痕。审计日志不是业务数据备份，不得成为新的敏感数据存储。
+
+必须记录：
+
+- 事件类型。
+- 事件时间。
+- 请求路径和 HTTP 方法。
+- 响应状态或业务状态。
+- `request_id`，并通过 `X-Request-ID` 响应头返回。
+- 角色或认证状态；没有登录态时记录 `anonymous` 或 `token_missing` 等枚举。
+- 文件名安全摘要，例如哈希摘要、公开输出文件名或不含个人信息的规范化 basename。
+- 错误码和用户可见公开错误信息。
+- 脱敏动作和敏感类型枚举，例如 `phone`、`id_card`、`student_id`、`email`。
+
+禁止记录：
+
+- 原始 Excel 明细行、单元格内容或 Sheet 全量内容。
+- 咨询问题全文、Prompt 全文或外部 LLM 请求正文。
+- 手机号、身份证号、学号、邮箱、姓名、家庭住址等可识别个人信息。
+- 用户上传文件原名中疑似含个人敏感信息的部分。
+- Python traceback、环境变量、密钥、token 或 Cookie。
+
+## 2. 当前 JSONL 字段
+
+当前实现使用结构化 JSON Lines，每行一条事件，字段保持稳定：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `event` | string | 稳定事件类型，见第 3 节 |
+| `timestamp` | string | ISO 8601 时间 |
+| `request_id` | string | 请求级追踪 ID |
+| `actor` | string | `system`、`local_demo`、`authenticated`、`anonymous` 或 `token_invalid_or_missing` |
+| `method` | string | HTTP 方法；后台清理任务可为空或为 `SYSTEM` |
+| `path` | string | 请求路径，不含 query 中的敏感参数 |
+| `status_code` | number | HTTP 状态码；后台任务可记录 `0` |
+| `metadata.file.name_hash` | string | 文件名安全摘要，短哈希，不记录原名 |
+| `metadata.file.suffix` | string | `.xlsx`、`.xls`、`.docx` 等非敏感扩展名 |
+| `metadata.redaction.redacted_fields` | array | 只记录敏感类型枚举，不记录原文 |
+| `metadata` | object | 只允许非敏感计数、阈值、清理数量、业务状态等 |
+
+字段约束：
+
+- `path` 应先去除 token、文件临时路径、查询正文等敏感参数。
+- `metadata.file.name_hash` 使用不可逆短摘要；不要把上传原名直接写入审计日志。
+- 公开错误说明必须来自错误码表或安全文案，不拼接异常详情。
+- `metadata` 可记录 `row_count`、`output_count`、`ttl_hours`、`redaction_action` 等非敏感信息。
+
+## 3. 事件类型
+
+| 当前事件 | 触发场景 | 必填补充字段 | 敏感性要求 |
+| --- | --- | --- | --- |
+| `excel.analyze.success` | Excel 上传并完成分析 | `metadata.file`、`output_file`、`brief_file`、`original_rows`、`included_rows` | 不记录原始文件名、明细行或单元格值 |
+| `excel.analyze.error` | 上传缺文件、类型错误、过大、读取失败、质量阻断 | `error_type`、`message` | 不记录失败文件内容或 Pandas traceback |
+| `download.success` | 输出文件下载成功 | `metadata.file`、`size_bytes` | 不记录本地绝对路径 |
+| `download.denied` | 下载越界、历史文件拒绝或类型拒绝 | `metadata.file`、`message` | 不回显请求中的可疑路径 |
+| `download.not_found` | 下载文件不存在或已清理 | `metadata.file` | 不记录本地绝对路径 |
+| `files.list` | 访问 `/files` | `count`、`scope` | 只记录返回数量，不记录完整文件清单 |
+| `auth.failed` | token 缺失或无效 | `status_code` | 不记录 token、Cookie 或 Authorization 头 |
+| `consult.ask` | 咨询知识库命中、未命中或脱敏 | `status`、`retrieval_status`、`handoff_required`、`redaction`、`source_count` | 不记录咨询问题全文，只记录命中状态和敏感类型 |
+| `consult.empty_question` | 咨询问题为空 | `status_code` | 不记录请求正文 |
+| `sample_data.download` | 样例数据下载 | `metadata.file` | 样例也按下载事件留痕 |
+| `sample_data.download_missing` | 样例数据缺失 | `status_code` | 不记录本地绝对路径 |
+| `outputs.cleanup` | 启动或定时清理过期输出 | `removed_count` | 不记录被清理文件的完整路径或原始敏感文件名 |
+
+后续如新增简报生成、通知生成、后台任务或审计日志查询接口，应沿用同一命名规则：动词结果清晰、字段稳定、默认不含敏感原文。
+
+## 4. RBAC 与审计建议
+
+阶段 6 RBAC 尚未实现时，审计日志至少区分 `anonymous`、`authenticated` 和 `system`。RBAC 落地后建议增加：
+
+- `admin`：系统配置、角色管理和高风险操作。
+- `employment_data_admin`：上传就业 Excel、下载统计输出、处理历史输出。
+- `college_operator`：查看授权学院范围内的统计结果和下载授权输出。
+- `consult_knowledge_admin`：维护咨询知识库和查看咨询命中质量。
+- `auditor`：只读查看审计日志和安全报表。
+
+权限拒绝时必须写入 `auth.failed` 或更具体的拒绝事件，错误码优先使用 `AUTH_REQUIRED`、`AUTH_FORBIDDEN`、`RBAC_ROLE_REQUIRED` 或 `RBAC_SCOPE_DENIED`。
+
+## 5. 验收清单
+
+- [x] 配置 `ZHIFUTONG_API_TOKEN` 后，无 token 访问受保护接口会产生 `auth.failed` 审计事件。
+- [x] 上传成功产生 `excel.analyze.success`，上传失败产生 `excel.analyze.error`。
+- [x] 下载成功产生 `download.success`，下载拒绝产生 `download.denied`，文件缺失产生 `download.not_found`。
+- [x] 访问文件列表产生 `files.list`，只记录返回数量和请求状态。
+- [x] 咨询命中、未命中和脱敏统一产生 `consult.ask`，只记录检索状态、转人工状态、来源数量和脱敏类型。
+- [x] 样例数据下载产生 `sample_data.download`。
+- [x] 服务启动清理过期输出产生 `outputs.cleanup`，只记录清理数量。
+- [x] 审计日志中搜索手机号、身份证号、学号、邮箱、咨询问题全文和 Excel 明细样例，均应无命中。
+- [x] 审计日志中不出现 `Authorization`、`Cookie`、`.env`、traceback 或本地绝对敏感路径。
+- [x] 每条请求审计记录都有 `request_id`。
+- [x] 审计日志文件不进入 Git，默认受 `.gitignore` 和部署平台日志策略保护。
+- [ ] 审计日志查询接口、留存策略和 RBAC 审计员权限仍待实现。
+
+## 6. 手工验证建议
+
+实现代码后，可用以下思路验收：
+
+1. 使用脱敏样例上传一次合法 Excel，确认产生 `excel.analyze.success`。
+2. 上传空文件、超大文件和非 Excel 文件，确认产生 `excel.analyze.error` 且错误说明稳定。
+3. 不带 token 访问受保护接口，确认产生 `auth.failed` 且日志不含 token 原文。
+4. 下载接口返回的公开输出文件，确认产生 `download.success`。
+5. 尝试路径穿越或历史输出下载，确认产生 `download.denied`。
+6. 发起含手机号、身份证号、学号、邮箱的咨询问题，确认 Prompt 被脱敏或阻断，审计日志只记录敏感类型。
+7. 启动服务触发过期输出清理，确认产生 `outputs.cleanup`。
+8. 对审计日志执行敏感值扫描，确认没有原始 Excel 明细、咨询问题全文或个人标识。

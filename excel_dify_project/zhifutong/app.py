@@ -31,6 +31,8 @@ from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
 from .security import (
     PublicError,
+    audit_event,
+    audit_file_ref,
     cleanup_expired_outputs,
     guess_content_type,
     is_public_output,
@@ -50,7 +52,8 @@ GENERATED_FILES: set[str] = set()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    cleanup_expired_outputs()
+    removed = cleanup_expired_outputs()
+    audit_event("outputs.cleanup", removed_count=removed)
     yield
 
 
@@ -69,11 +72,20 @@ app.add_middleware(
     allow_origins=list(settings.allowed_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization", "X-API-Token"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Token", "X-Request-ID"],
 )
 
 if settings.static_dir.is_dir():
     app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
+
+
+@app.middleware("http")
+async def add_request_id(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    return response
 
 
 @app.get("/")
@@ -85,11 +97,13 @@ async def root():
 
 
 @app.get("/sample-data/employment.xlsx")
-async def sample_employment_data():
+async def sample_employment_data(request: Request):
     sample_path = settings.sample_data_dir / "employment_sample_anonymized.xlsx"
     if not sample_path.is_file():
+        audit_event("sample_data.download_missing", request=request, status_code=404)
         return public_error("脱敏样例数据不存在，请检查 sample_data 目录。", status_code=404)
 
+    audit_event("sample_data.download", request=request, status_code=200, file=audit_file_ref(sample_path.name))
     return FileResponse(
         path=sample_path,
         filename="employment_sample_anonymized.xlsx",
@@ -261,6 +275,7 @@ async def analyze_excel(
     file: Optional[UploadFile] = File(None),
     _: None = Depends(require_api_token),
 ):
+    audit_metadata = {}
     try:
         if excel_file is not None:
             upload_file = excel_file
@@ -274,9 +289,15 @@ async def analyze_excel(
             upload_file, used_field_name, received_fields = await get_upload_file_from_request(request)
 
         filename = upload_file.filename or "uploaded.xlsx"
+        audit_metadata = {
+            "upload_file": audit_file_ref(filename),
+            "used_field": used_field_name,
+            "received_field_count": len(received_fields),
+        }
         validate_upload_filename(filename)
 
         file_bytes = await upload_file.read()
+        audit_metadata["size_bytes"] = len(file_bytes)
         validate_upload_size(file_bytes)
 
         suffix = Path(filename).suffix.lower()
@@ -325,6 +346,17 @@ async def analyze_excel(
             quality_checks=brief_package["quality_checks"],
         )
         GENERATED_FILES.update({output_filename, brief_filename})
+        audit_event(
+            "excel.analyze.success",
+            request=request,
+            status_code=200,
+            **audit_metadata,
+            original_rows=stat["original_rows"],
+            included_rows=stat["included_rows"],
+            output_file=audit_file_ref(output_filename),
+            brief_file=audit_file_ref(brief_filename),
+            raw_detail_exported=settings.export_raw_detail,
+        )
 
         base_url = str(request.base_url).rstrip("/")
         download_url = _with_query_token(f"{base_url}/download/{output_filename}", request)
@@ -384,6 +416,14 @@ async def analyze_excel(
         }
 
     except Exception as exc:
+        audit_event(
+            "excel.analyze.error",
+            request=request,
+            status_code=400,
+            **audit_metadata,
+            error_type=type(exc).__name__,
+            message=str(exc) if isinstance(exc, PublicError) else "服务处理失败，请检查上传内容或稍后重试。",
+        )
         return safe_error_response(exc, traceback.format_exc())
 
 
@@ -422,13 +462,29 @@ async def consult_ask(request: Request):
     question = (data.get("question") or "").strip()
 
     if not question:
+        audit_event("consult.empty_question", request=request, status_code=400)
         return public_error("请先输入学生问题。", status_code=400)
 
-    return answer_consult_question(question)
+    result = answer_consult_question(question)
+    audit_event(
+        "consult.ask",
+        request=request,
+        status_code=200,
+        status=result.get("status"),
+        retrieval_status=result.get("retrieval_status"),
+        handoff_required=result.get("handoff_required"),
+        redaction=result.get("redaction", {}),
+        source_count=len(result.get("sources", [])),
+    )
+    return result
 
 
 @app.get("/download/{filename}")
-async def download_file(filename: str, _: None = Depends(require_api_token)):
+async def download_file(
+    filename: str,
+    request: Request,
+    _: None = Depends(require_api_token),
+):
     try:
         file_path = resolve_output_file(
             filename,
@@ -436,10 +492,30 @@ async def download_file(filename: str, _: None = Depends(require_api_token)):
             allow_historical=settings.allow_historical_outputs,
         )
     except FileNotFoundError:
+        audit_event(
+            "download.not_found",
+            request=request,
+            status_code=404,
+            file=audit_file_ref(filename),
+        )
         return public_error("文件不存在或已被清理。", status_code=404)
     except PublicError as exc:
+        audit_event(
+            "download.denied",
+            request=request,
+            status_code=403,
+            file=audit_file_ref(filename),
+            message=str(exc),
+        )
         return public_error(str(exc), status_code=403)
 
+    audit_event(
+        "download.success",
+        request=request,
+        status_code=200,
+        file=audit_file_ref(file_path.name),
+        size_bytes=file_path.stat().st_size,
+    )
     return FileResponse(
         path=file_path,
         filename=file_path.name,
@@ -465,6 +541,13 @@ async def list_files(request: Request, _: None = Depends(require_api_token)):
 
     files = sorted(files, key=lambda item: item["filename"], reverse=True)
 
+    audit_event(
+        "files.list",
+        request=request,
+        status_code=200,
+        count=len(files),
+        scope="historical" if settings.allow_historical_outputs else "current_session",
+    )
     return {
         "status": "success",
         "count": len(files),

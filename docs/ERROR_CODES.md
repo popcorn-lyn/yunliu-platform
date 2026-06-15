@@ -67,7 +67,14 @@
 | `OUTPUT_INVALID_PATH` | 403 | 下载路径越界或文件名不合法 | 请使用接口返回的下载链接 |
 | `OUTPUT_UNSUPPORTED_FILE_TYPE` | 403 | 下载类型不在公开白名单内 | 仅允许下载公开输出 Excel 或 DOCX |
 | `AUTH_REQUIRED` | 401 | 未提供访问令牌或演示密码 | 请登录或提供令牌 |
+| `AUTH_TOKEN_INVALID` | 401 | 访问令牌无效或格式不合法 | 请重新登录或检查令牌 |
 | `AUTH_FORBIDDEN` | 403 | 当前角色无权限访问 | 请联系管理员开通权限 |
+| `RBAC_ROLE_REQUIRED` | 403 | 当前用户缺少访问该接口所需角色 | 请联系管理员开通角色 |
+| `RBAC_SCOPE_DENIED` | 403 | 当前角色不能访问该学院、文件或资源范围 | 请切换到授权范围或联系管理员 |
+| `AUDIT_LOG_WRITE_FAILED` | 500 | 审计日志写入失败 | 请稍后重试或联系维护人员 |
+| `AUDIT_LOG_UNAVAILABLE` | 503 | 审计日志服务不可用且当前操作要求强审计 | 请稍后重试或联系维护人员 |
+| `AUDIT_LOG_QUERY_FORBIDDEN` | 403 | 当前角色无权查看审计日志 | 请联系管理员或审计员 |
+| `AUDIT_EVENT_INVALID` | 500 | 服务端产生了不符合审计字段约束的事件 | 请联系维护人员 |
 | `RATE_LIMITED` | 429 | 请求过于频繁 | 请稍后重试 |
 | `LLM_SENSITIVE_DATA_BLOCKED` | 422 | LLM 出口发现疑似敏感个人信息 | 请脱敏后重试 |
 | `INTERNAL_ERROR` | 500 | 未预期服务异常 | 请稍后重试或联系维护人员 |
@@ -141,7 +148,20 @@
 
 - `OUTPUT_FILE_NOT_FOUND`：提示重新生成。
 - `OUTPUT_FILE_FORBIDDEN`：提示当前会话不可下载历史文件。
-- `AUTH_REQUIRED` / `AUTH_FORBIDDEN`：提示登录或联系管理员。
+- `AUTH_REQUIRED` / `AUTH_TOKEN_INVALID` / `AUTH_FORBIDDEN`：提示登录或联系管理员。
+- `RBAC_ROLE_REQUIRED` / `RBAC_SCOPE_DENIED`：提示切换账号、切换授权范围或联系管理员。
+
+### 审计日志与 RBAC
+
+- `AUTH_TOKEN_INVALID`：不返回 token 内容；审计日志只记录认证失败类型。
+- `RBAC_ROLE_REQUIRED`：角色不足，适用于缺少管理员、就业数据管理员、学院经办人、咨询知识管理员或审计员角色。
+- `RBAC_SCOPE_DENIED`：角色存在但资源范围不足，适用于跨学院、跨会话、跨文件范围访问拒绝。
+- `AUDIT_LOG_WRITE_FAILED`：审计日志写入失败但业务可降级时，可返回 500 或记录内部告警；不得在响应中暴露日志路径。
+- `AUDIT_LOG_UNAVAILABLE`：强审计场景不可降级时使用，例如下载真实输出、查看审计报表或执行高风险管理操作。
+- `AUDIT_LOG_QUERY_FORBIDDEN`：非审计员或非管理员尝试查看审计日志。
+- `AUDIT_EVENT_INVALID`：代码产生了包含敏感字段或缺少必填字段的审计事件，应视为服务端缺陷。
+
+审计相关错误响应和审计日志均不得包含原始 Excel 明细、咨询问题全文、手机号、身份证号、学号、邮箱、姓名、token、Cookie 或 traceback。
 
 ## 6. 维护规则
 

@@ -1,0 +1,1032 @@
+{
+  "schema_version": "phase5.workflow_blueprint.v1",
+  "metadata": {
+    "title": "阶段 5 Dify 多智能体工作流骨架",
+    "description": "结构化描述就业数据分析智能体、学生咨询问答助手、材料生成助手的 Dify 编排草案。该文件不是 Dify 官方可导入 DSL。",
+    "owner": "student_service_center_agent",
+    "data_policy": "examples_are_synthetic_or_placeholders_only",
+    "related_docs": [
+      "docs/dify/WORKFLOW_BLUEPRINT.md",
+      "docs/dify/API_VARIABLES.md"
+    ]
+  },
+  "variables": {
+    "environment": {
+      "api_base_url": {
+        "type": "string",
+        "default": "http://127.0.0.1:8010"
+      },
+      "api_token": {
+        "type": "secret",
+        "default": "${ZHIFUTONG_API_TOKEN}",
+        "required_for_public_deployment": true
+      }
+    },
+    "inputs": {
+      "workflow_run_id": {
+        "type": "string",
+        "example": "wf_phase5_placeholder"
+      },
+      "selected_app": {
+        "type": "enum",
+        "values": [
+          "employment_data_analysis_agent",
+          "student_consultation_qa_assistant",
+          "material_generation_assistant"
+        ],
+        "example": "employment_data_analysis_agent"
+      },
+      "excel_file": {
+        "type": "file",
+        "example": "SYNTHETIC_2026_EMPLOYMENT.xlsx",
+        "allowed_extensions": [
+          ".xlsx",
+          ".xls"
+        ],
+        "data_requirement": "synthetic_or_redacted"
+      },
+      "student_question": {
+        "type": "string",
+        "example": "网签后还需要纸质三方吗？"
+      },
+      "notice_topic": {
+        "type": "string",
+        "example": "请各学院核查2026届毕业生就业进展数据"
+      },
+      "notice_audience": {
+        "type": "string",
+        "example": "各学部、学院"
+      },
+      "notice_deadline": {
+        "type": "string",
+        "example": "2026年6月20日17:00前"
+      },
+      "notice_type": {
+        "type": "enum",
+        "values": [
+          "催报通知",
+          "会议通知",
+          "核查通知",
+          "情况通报",
+          "工作总结"
+        ],
+        "example": "核查通知"
+      }
+    },
+    "derived": {
+      "excel_status": "string",
+      "data_quality_score": "number",
+      "brief_quality_checks": "array",
+      "retrieval_status": "string",
+      "redaction_action": "string",
+      "handoff_required": "boolean",
+      "notice_status": "string",
+      "notice_template_fallback": "boolean",
+      "brief_review_status": "string",
+      "material_review_status": "string"
+    },
+    "sensitive_patterns": [
+      "student_name",
+      "student_id",
+      "id_card",
+      "phone",
+      "email",
+      "home_address"
+    ]
+  },
+  "apps": [
+    {
+      "id": "employment_data_analysis_agent",
+      "name": "就业数据分析智能体",
+      "purpose": "分析合成或脱敏就业统计表，生成统计摘要、质量提醒、简报草稿和下载链接。",
+      "entry_node": "http_excel_analyze",
+      "end_nodes": [
+        "end_employment_result",
+        "human_employment_data_review",
+        "human_employment_publish_review",
+        "fail_api_unavailable",
+        "fail_invalid_input",
+        "fail_security_blocked"
+      ]
+    },
+    {
+      "id": "student_consultation_qa_assistant",
+      "name": "学生咨询问答助手",
+      "purpose": "基于知识库命中结果回答咨询问题，未命中或敏感信息阻断时转人工。",
+      "entry_node": "http_consult_ask",
+      "end_nodes": [
+        "end_consult_result",
+        "human_consult_handoff",
+        "fail_api_unavailable",
+        "fail_invalid_input",
+        "fail_security_blocked"
+      ]
+    },
+    {
+      "id": "material_generation_assistant",
+      "name": "材料生成助手",
+      "purpose": "生成并审核高校行政通知、核查通知、催报通知等材料初稿。",
+      "entry_node": "http_notice_generate",
+      "end_nodes": [
+        "end_material_result",
+        "human_material_publish_review",
+        "fail_api_unavailable",
+        "fail_invalid_input",
+        "fail_security_blocked"
+      ]
+    }
+  ],
+  "guards": [
+    {
+      "id": "guard_no_raw_student_data_to_llm",
+      "scope": "all_llm_nodes",
+      "rule": "Do not pass raw Excel detail rows or direct identifiers to external LLM nodes.",
+      "blocked_fields": [
+        "student_name",
+        "student_id",
+        "id_card",
+        "phone",
+        "email",
+        "home_address",
+        "raw_excel_rows"
+      ],
+      "on_violation": "fail_security_blocked"
+    },
+    {
+      "id": "guard_consult_blocked_redaction",
+      "scope": "student_consultation_qa_assistant",
+      "expression": "redaction_action == 'blocked' || retrieval_status == 'blocked'",
+      "on_true": "fail_security_blocked"
+    },
+    {
+      "id": "guard_consult_requires_sources",
+      "scope": "student_consultation_qa_assistant",
+      "expression": "retrieval_status == 'hit' && handoff_required == false && citations.length > 0",
+      "on_false": "human_consult_handoff"
+    },
+    {
+      "id": "guard_brief_number_integrity",
+      "scope": "employment_data_analysis_agent",
+      "rule": "Brief writer and reviewer must preserve total_count, implemented_count, unimplemented_count, and implementation_rate exactly.",
+      "on_violation": "llm_brief_revision_agent"
+    },
+    {
+      "id": "guard_notice_metadata_integrity",
+      "scope": "material_generation_assistant",
+      "rule": "Notice LLM nodes must preserve topic, audience, deadline, and notice_type_resolved.",
+      "on_violation": "human_material_publish_review"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start_phase5",
+      "type": "start",
+      "description": "接收 Dify 入口变量和上传文件。",
+      "outputs": [
+        "workflow_run_id",
+        "selected_app",
+        "excel_file",
+        "student_question",
+        "notice_topic",
+        "notice_audience",
+        "notice_deadline",
+        "notice_type"
+      ]
+    },
+    {
+      "id": "guard_input_preflight",
+      "type": "condition",
+      "description": "校验路由、必填输入和明显敏感信息风险。",
+      "branches": [
+        {
+          "when": "selected_app not in allowed_apps",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "selected_app == 'employment_data_analysis_agent' && excel_file is empty",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "selected_app == 'student_consultation_qa_assistant' && student_question is empty",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "selected_app == 'material_generation_assistant' && (notice_topic is empty || notice_audience is empty)",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "input_contains_direct_identifier == true",
+          "to": "fail_security_blocked"
+        },
+        {
+          "when": "otherwise",
+          "to": "route_by_selected_app"
+        }
+      ]
+    },
+    {
+      "id": "route_by_selected_app",
+      "type": "condition",
+      "description": "按选择的应用进入对应子流程。",
+      "branches": [
+        {
+          "when": "selected_app == 'employment_data_analysis_agent'",
+          "to": "http_excel_analyze"
+        },
+        {
+          "when": "selected_app == 'student_consultation_qa_assistant'",
+          "to": "http_consult_ask"
+        },
+        {
+          "when": "selected_app == 'material_generation_assistant'",
+          "to": "http_notice_generate"
+        }
+      ]
+    },
+    {
+      "id": "http_excel_analyze",
+      "type": "http",
+      "app": "employment_data_analysis_agent",
+      "description": "调用后端就业 Excel 分析接口。",
+      "request": {
+        "method": "POST",
+        "url": "${api_base_url}/excel/analyze",
+        "headers": {
+          "Authorization": "Bearer ${api_token}"
+        },
+        "body_type": "multipart/form-data",
+        "fields": {
+          "excel_file": "${excel_file}"
+        },
+        "timeout_seconds": 120,
+        "retry": {
+          "max_attempts": 1,
+          "retry_on": [
+            "timeout",
+            "5xx"
+          ]
+        }
+      },
+      "output_map": {
+        "status": "excel_status",
+        "message": "excel_message",
+        "original_filename": "original_filename",
+        "original_rows": "original_rows",
+        "included_rows": "included_rows",
+        "total_count": "total_count",
+        "implemented_count": "implemented_count",
+        "unimplemented_count": "unimplemented_count",
+        "implementation_rate": "implementation_rate",
+        "degree_summary": "degree_summary",
+        "top_unimplemented": "top_unimplemented",
+        "data_quality_score": "data_quality_score",
+        "warnings": "quality_warnings",
+        "abnormal_data": "abnormal_data",
+        "quality_report_summary": "quality_report_summary",
+        "chart_data": "chart_data",
+        "brief_text": "brief_text",
+        "brief_sections": "brief_sections",
+        "brief_quality_checks": "brief_quality_checks",
+        "brief_data_sources": "brief_data_sources",
+        "llm_brief_prompt": "llm_brief_prompt",
+        "download_url": "statistics_download_url",
+        "brief_download_url": "brief_download_url",
+        "raw_detail_exported": "raw_detail_exported"
+      },
+      "on_error": "fail_api_unavailable"
+    },
+    {
+      "id": "cond_excel_api_status",
+      "type": "condition",
+      "app": "employment_data_analysis_agent",
+      "branches": [
+        {
+          "when": "excel_status != 'success'",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "excel_status == 'success'",
+          "to": "cond_employment_quality_gate"
+        }
+      ]
+    },
+    {
+      "id": "cond_employment_quality_gate",
+      "type": "condition",
+      "app": "employment_data_analysis_agent",
+      "description": "就业分析质量门禁。",
+      "branches": [
+        {
+          "when": "raw_detail_exported == true || data_quality_score < 80 || abnormal_data.length > 0 || brief_quality_checks_has_failures == true",
+          "to": "human_employment_data_review"
+        },
+        {
+          "when": "otherwise",
+          "to": "llm_brief_writer_agent"
+        }
+      ]
+    },
+    {
+      "id": "human_employment_data_review",
+      "type": "human_review",
+      "app": "employment_data_analysis_agent",
+      "description": "数据质量、异常数据、明细导出风险或简报质量检查未通过时复核。",
+      "review_payload": [
+        "original_filename",
+        "original_rows",
+        "included_rows",
+        "data_quality_score",
+        "quality_warnings",
+        "abnormal_data",
+        "brief_quality_checks"
+      ],
+      "must_not_show": [
+        "raw_excel_rows",
+        "direct_student_identifiers"
+      ]
+    },
+    {
+      "id": "llm_brief_writer_agent",
+      "type": "llm",
+      "app": "employment_data_analysis_agent",
+      "role": "generator_agent",
+      "description": "简报撰写节点，生成受控简报材料。",
+      "inputs": [
+        "llm_brief_prompt",
+        "brief_text",
+        "brief_sections",
+        "brief_data_sources",
+        "total_count",
+        "implemented_count",
+        "unimplemented_count",
+        "implementation_rate",
+        "degree_summary",
+        "top_unimplemented",
+        "quality_warnings",
+        "abnormal_data",
+        "brief_quality_checks"
+      ],
+      "system_constraints": [
+        "Only use provided fields.",
+        "Preserve core numbers exactly.",
+        "Do not invent year-over-year trends, policies, contacts, phone numbers, locations, attachments, reasons, or leadership activities.",
+        "Do not output direct student identifiers."
+      ],
+      "output_schema": {
+        "draft_title": "string",
+        "draft_body": "string",
+        "used_numbers": {
+          "total_count": "string_or_number",
+          "implemented_count": "string_or_number",
+          "unimplemented_count": "string_or_number",
+          "implementation_rate": "string"
+        },
+        "risk_notes": "array",
+        "source_refs": "array"
+      }
+    },
+    {
+      "id": "llm_brief_review_agent",
+      "type": "llm",
+      "app": "employment_data_analysis_agent",
+      "role": "reviewer_agent",
+      "description": "简报审核校验节点，检查数字一致性、敏感信息和虚构内容。",
+      "inputs": [
+        "llm_brief_writer_agent.draft_body",
+        "total_count",
+        "implemented_count",
+        "unimplemented_count",
+        "implementation_rate",
+        "degree_summary",
+        "top_unimplemented",
+        "brief_quality_checks",
+        "brief_data_sources",
+        "sensitive_patterns"
+      ],
+      "checks": [
+        "number_consistency",
+        "sensitive_info",
+        "hallucination_check",
+        "quality_gate_disclosure"
+      ],
+      "output_schema": {
+        "review_status": "pass|revise|fail|blocked",
+        "score": "number",
+        "number_consistency": "pass|fail",
+        "sensitive_info": "pass|fail",
+        "hallucination_check": "pass|fail",
+        "required_fixes": "array",
+        "human_review_required": "boolean"
+      }
+    },
+    {
+      "id": "cond_brief_review_gate",
+      "type": "condition",
+      "app": "employment_data_analysis_agent",
+      "branches": [
+        {
+          "when": "brief_review_status == 'pass' && human_review_required == false",
+          "to": "human_employment_publish_review"
+        },
+        {
+          "when": "brief_review_status == 'revise' && revision_count < 1",
+          "to": "llm_brief_revision_agent"
+        },
+        {
+          "when": "otherwise",
+          "to": "human_employment_publish_review"
+        }
+      ]
+    },
+    {
+      "id": "llm_brief_revision_agent",
+      "type": "llm",
+      "app": "employment_data_analysis_agent",
+      "role": "revision_agent",
+      "description": "按审核意见修订一次，不新增事实。",
+      "inputs": [
+        "llm_brief_writer_agent.draft_body",
+        "llm_brief_review_agent.required_fixes",
+        "total_count",
+        "implemented_count",
+        "unimplemented_count",
+        "implementation_rate",
+        "brief_data_sources"
+      ],
+      "output_schema": {
+        "revised_body": "string",
+        "applied_fixes": "array",
+        "revision_count": "number"
+      }
+    },
+    {
+      "id": "human_employment_publish_review",
+      "type": "human_review",
+      "app": "employment_data_analysis_agent",
+      "description": "就业简报发布前人工确认；审核失败时标记不得自动发布。",
+      "review_payload": [
+        "draft_or_revised_body",
+        "llm_brief_review_agent",
+        "statistics_download_url",
+        "brief_download_url",
+        "quality_warnings"
+      ]
+    },
+    {
+      "id": "end_employment_result",
+      "type": "end",
+      "app": "employment_data_analysis_agent",
+      "outputs": [
+        "draft_or_revised_body",
+        "llm_brief_review_agent.review_status",
+        "statistics_download_url",
+        "brief_download_url",
+        "quality_warnings",
+        "abnormal_data"
+      ]
+    },
+    {
+      "id": "http_consult_ask",
+      "type": "http",
+      "app": "student_consultation_qa_assistant",
+      "description": "调用后端咨询问答接口。",
+      "request": {
+        "method": "POST",
+        "url": "${api_base_url}/consult/ask",
+        "headers": {
+          "Authorization": "Bearer ${api_token}",
+          "Content-Type": "application/json"
+        },
+        "body_type": "json",
+        "json": {
+          "question": "${student_question}"
+        },
+        "timeout_seconds": 30,
+        "retry": {
+          "max_attempts": 1,
+          "retry_on": [
+            "timeout",
+            "5xx"
+          ]
+        }
+      },
+      "output_map": {
+        "status": "consult_status",
+        "retrieval_status": "retrieval_status",
+        "answer": "consult_answer",
+        "sources": "consult_sources",
+        "sources_detail": "sources_detail",
+        "citations": "citations",
+        "handoff_required": "handoff_required",
+        "redaction.contains_sensitive_data": "contains_sensitive_data",
+        "redaction.action": "redaction_action",
+        "redaction.redacted_fields": "redacted_fields",
+        "llm_prompt": "consult_llm_prompt"
+      },
+      "on_error": "fail_api_unavailable"
+    },
+    {
+      "id": "cond_consult_api_status",
+      "type": "condition",
+      "app": "student_consultation_qa_assistant",
+      "branches": [
+        {
+          "when": "consult_status == 'error'",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "otherwise",
+          "to": "cond_consult_security_gate"
+        }
+      ]
+    },
+    {
+      "id": "cond_consult_security_gate",
+      "type": "condition",
+      "app": "student_consultation_qa_assistant",
+      "branches": [
+        {
+          "when": "redaction_action == 'blocked' || retrieval_status == 'blocked'",
+          "to": "fail_security_blocked"
+        },
+        {
+          "when": "otherwise",
+          "to": "cond_consult_retrieval_gate"
+        }
+      ]
+    },
+    {
+      "id": "cond_consult_retrieval_gate",
+      "type": "condition",
+      "app": "student_consultation_qa_assistant",
+      "branches": [
+        {
+          "when": "retrieval_status == 'hit' && handoff_required == false && citations.length > 0",
+          "to": "llm_consult_answer_polisher"
+        },
+        {
+          "when": "otherwise",
+          "to": "human_consult_handoff"
+        }
+      ]
+    },
+    {
+      "id": "llm_consult_answer_polisher",
+      "type": "llm",
+      "app": "student_consultation_qa_assistant",
+      "role": "answer_polisher",
+      "description": "仅依据检索命中内容润色咨询答复。",
+      "inputs": [
+        "consult_answer",
+        "sources_detail",
+        "citations",
+        "consult_llm_prompt",
+        "retrieval_status",
+        "handoff_required",
+        "contains_sensitive_data",
+        "redacted_fields"
+      ],
+      "system_constraints": [
+        "Only answer from consult_answer, sources_detail, and citations.",
+        "Do not invent policies, workflows, phone numbers, locations, system entry points, or processing times.",
+        "If sensitive data was redacted, mention only that redaction happened."
+      ],
+      "output_schema": {
+        "answer": "string",
+        "citations": "array",
+        "handoff_required": "boolean",
+        "safety_note": "string"
+      }
+    },
+    {
+      "id": "human_consult_handoff",
+      "type": "human_review",
+      "app": "student_consultation_qa_assistant",
+      "description": "咨询未命中、部分命中、敏感信息阻断或引用不足时转人工。",
+      "review_payload": [
+        "student_question_redacted_or_summary",
+        "retrieval_status",
+        "citations",
+        "sources_detail",
+        "redacted_fields"
+      ],
+      "must_not_show": [
+        "raw_sensitive_values"
+      ]
+    },
+    {
+      "id": "end_consult_result",
+      "type": "end",
+      "app": "student_consultation_qa_assistant",
+      "outputs": [
+        "llm_consult_answer_polisher.answer",
+        "llm_consult_answer_polisher.citations",
+        "llm_consult_answer_polisher.safety_note"
+      ]
+    },
+    {
+      "id": "http_notice_generate",
+      "type": "http",
+      "app": "material_generation_assistant",
+      "description": "调用后端通知生成接口。",
+      "request": {
+        "method": "POST",
+        "url": "${api_base_url}/notice/generate",
+        "headers": {
+          "Authorization": "Bearer ${api_token}",
+          "Content-Type": "application/json"
+        },
+        "body_type": "json",
+        "json": {
+          "topic": "${notice_topic}",
+          "audience": "${notice_audience}",
+          "deadline": "${notice_deadline}",
+          "notice_type": "${notice_type}"
+        },
+        "timeout_seconds": 30,
+        "retry": {
+          "max_attempts": 1,
+          "retry_on": [
+            "timeout",
+            "5xx"
+          ]
+        }
+      },
+      "output_map": {
+        "status": "notice_status",
+        "notice_type": "notice_type_resolved",
+        "notice_template.id": "notice_template_id",
+        "notice_template.name": "notice_template_name",
+        "notice_template.fallback": "notice_template_fallback",
+        "notice_metadata.topic": "notice_topic_resolved",
+        "notice_metadata.audience": "notice_audience_resolved",
+        "notice_metadata.deadline": "notice_deadline_resolved",
+        "notice_metadata.generated_at": "notice_generated_at",
+        "notice_text": "notice_text",
+        "llm_prompt": "notice_llm_prompt"
+      },
+      "on_error": "fail_api_unavailable"
+    },
+    {
+      "id": "cond_notice_api_status",
+      "type": "condition",
+      "app": "material_generation_assistant",
+      "branches": [
+        {
+          "when": "notice_status != 'success'",
+          "to": "fail_invalid_input"
+        },
+        {
+          "when": "notice_status == 'success'",
+          "to": "cond_notice_metadata_gate"
+        }
+      ]
+    },
+    {
+      "id": "cond_notice_metadata_gate",
+      "type": "condition",
+      "app": "material_generation_assistant",
+      "branches": [
+        {
+          "when": "notice_template_fallback == true || notice_topic_resolved is empty || notice_audience_resolved is empty || notice_deadline_resolved is empty",
+          "to": "human_material_publish_review"
+        },
+        {
+          "when": "otherwise",
+          "to": "llm_notice_polisher"
+        }
+      ]
+    },
+    {
+      "id": "llm_notice_polisher",
+      "type": "llm",
+      "app": "material_generation_assistant",
+      "role": "material_generator",
+      "description": "对确定性通知初稿进行正式文风润色。",
+      "inputs": [
+        "notice_text",
+        "notice_llm_prompt",
+        "notice_topic_resolved",
+        "notice_audience_resolved",
+        "notice_deadline_resolved",
+        "notice_type_resolved",
+        "notice_template_name"
+      ],
+      "system_constraints": [
+        "Preserve topic, audience, deadline, and notice type.",
+        "Do not invent contacts, phone numbers, locations, attachments, policy basis, or meeting rooms.",
+        "Do not include direct student identifiers."
+      ],
+      "output_schema": {
+        "notice_title": "string",
+        "notice_body": "string",
+        "preserved_metadata": {
+          "topic": "string",
+          "audience": "string",
+          "deadline": "string"
+        },
+        "risk_notes": "array"
+      }
+    },
+    {
+      "id": "llm_material_review_agent",
+      "type": "llm",
+      "app": "material_generation_assistant",
+      "role": "material_reviewer",
+      "description": "审核通知正文是否保持元数据一致且无虚构内容。",
+      "inputs": [
+        "llm_notice_polisher.notice_body",
+        "notice_topic_resolved",
+        "notice_audience_resolved",
+        "notice_deadline_resolved",
+        "notice_template_fallback",
+        "sensitive_patterns"
+      ],
+      "checks": [
+        "metadata_consistency",
+        "unsupported_content",
+        "sensitive_info"
+      ],
+      "output_schema": {
+        "review_status": "pass|fail|blocked",
+        "metadata_consistency": "pass|fail",
+        "unsupported_content": "array",
+        "sensitive_info": "pass|fail",
+        "human_review_required": "boolean"
+      }
+    },
+    {
+      "id": "cond_material_review_gate",
+      "type": "condition",
+      "app": "material_generation_assistant",
+      "branches": [
+        {
+          "when": "material_review_status == 'pass' && human_review_required == false",
+          "to": "human_material_publish_review"
+        },
+        {
+          "when": "otherwise",
+          "to": "human_material_publish_review"
+        }
+      ]
+    },
+    {
+      "id": "human_material_publish_review",
+      "type": "human_review",
+      "app": "material_generation_assistant",
+      "description": "通知材料发布前人工确认；模板兜底、元数据缺失或审核失败时必须复核。",
+      "review_payload": [
+        "notice_text",
+        "llm_notice_polisher.notice_body",
+        "llm_material_review_agent",
+        "notice_topic_resolved",
+        "notice_audience_resolved",
+        "notice_deadline_resolved",
+        "notice_template_name"
+      ]
+    },
+    {
+      "id": "end_material_result",
+      "type": "end",
+      "app": "material_generation_assistant",
+      "outputs": [
+        "llm_notice_polisher.notice_title",
+        "llm_notice_polisher.notice_body",
+        "llm_material_review_agent.review_status",
+        "notice_template_name"
+      ]
+    },
+    {
+      "id": "fail_api_unavailable",
+      "type": "end",
+      "description": "公共 API 失败分支。",
+      "outputs": {
+        "message": "服务暂时不可用，请稍后重试或联系管理员。",
+        "expose_stacktrace": false
+      }
+    },
+    {
+      "id": "fail_invalid_input",
+      "type": "end",
+      "description": "公共输入失败分支。",
+      "outputs": {
+        "message": "输入信息不完整或格式不支持，请补充后重试。",
+        "expose_sensitive_values": false
+      }
+    },
+    {
+      "id": "fail_security_blocked",
+      "type": "end",
+      "description": "公共安全阻断分支。",
+      "outputs": {
+        "message": "检测到不适合自动处理的敏感信息，请删除个人明细或转人工处理。",
+        "expose_sensitive_values": false,
+        "call_external_llm": false
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "start_phase5",
+      "to": "guard_input_preflight"
+    },
+    {
+      "from": "guard_input_preflight",
+      "to": "route_by_selected_app",
+      "condition": "preflight_passed"
+    },
+    {
+      "from": "guard_input_preflight",
+      "to": "fail_invalid_input",
+      "condition": "invalid_or_missing_input"
+    },
+    {
+      "from": "guard_input_preflight",
+      "to": "fail_security_blocked",
+      "condition": "input_contains_direct_identifier"
+    },
+    {
+      "from": "route_by_selected_app",
+      "to": "http_excel_analyze",
+      "condition": "selected_app == 'employment_data_analysis_agent'"
+    },
+    {
+      "from": "route_by_selected_app",
+      "to": "http_consult_ask",
+      "condition": "selected_app == 'student_consultation_qa_assistant'"
+    },
+    {
+      "from": "route_by_selected_app",
+      "to": "http_notice_generate",
+      "condition": "selected_app == 'material_generation_assistant'"
+    },
+    {
+      "from": "http_excel_analyze",
+      "to": "cond_excel_api_status"
+    },
+    {
+      "from": "cond_excel_api_status",
+      "to": "cond_employment_quality_gate",
+      "condition": "excel_status == 'success'"
+    },
+    {
+      "from": "cond_excel_api_status",
+      "to": "fail_invalid_input",
+      "condition": "excel_status != 'success'"
+    },
+    {
+      "from": "cond_employment_quality_gate",
+      "to": "human_employment_data_review",
+      "condition": "quality_or_privacy_risk_detected"
+    },
+    {
+      "from": "cond_employment_quality_gate",
+      "to": "llm_brief_writer_agent",
+      "condition": "quality_gate_passed"
+    },
+    {
+      "from": "llm_brief_writer_agent",
+      "to": "llm_brief_review_agent"
+    },
+    {
+      "from": "llm_brief_review_agent",
+      "to": "cond_brief_review_gate"
+    },
+    {
+      "from": "cond_brief_review_gate",
+      "to": "llm_brief_revision_agent",
+      "condition": "review_status == 'revise' && revision_count < 1"
+    },
+    {
+      "from": "llm_brief_revision_agent",
+      "to": "llm_brief_review_agent",
+      "condition": "revision_count == 1"
+    },
+    {
+      "from": "cond_brief_review_gate",
+      "to": "human_employment_publish_review",
+      "condition": "review_passed_or_requires_human"
+    },
+    {
+      "from": "human_employment_publish_review",
+      "to": "end_employment_result",
+      "condition": "human_approved"
+    },
+    {
+      "from": "http_consult_ask",
+      "to": "cond_consult_api_status"
+    },
+    {
+      "from": "cond_consult_api_status",
+      "to": "fail_invalid_input",
+      "condition": "consult_status == 'error'"
+    },
+    {
+      "from": "cond_consult_api_status",
+      "to": "cond_consult_security_gate",
+      "condition": "consult_status != 'error'"
+    },
+    {
+      "from": "cond_consult_security_gate",
+      "to": "fail_security_blocked",
+      "condition": "redaction_action == 'blocked' || retrieval_status == 'blocked'"
+    },
+    {
+      "from": "cond_consult_security_gate",
+      "to": "cond_consult_retrieval_gate",
+      "condition": "security_gate_passed"
+    },
+    {
+      "from": "cond_consult_retrieval_gate",
+      "to": "llm_consult_answer_polisher",
+      "condition": "retrieval_status == 'hit' && handoff_required == false && citations.length > 0"
+    },
+    {
+      "from": "cond_consult_retrieval_gate",
+      "to": "human_consult_handoff",
+      "condition": "retrieval_not_sufficient"
+    },
+    {
+      "from": "llm_consult_answer_polisher",
+      "to": "end_consult_result"
+    },
+    {
+      "from": "http_notice_generate",
+      "to": "cond_notice_api_status"
+    },
+    {
+      "from": "cond_notice_api_status",
+      "to": "fail_invalid_input",
+      "condition": "notice_status != 'success'"
+    },
+    {
+      "from": "cond_notice_api_status",
+      "to": "cond_notice_metadata_gate",
+      "condition": "notice_status == 'success'"
+    },
+    {
+      "from": "cond_notice_metadata_gate",
+      "to": "human_material_publish_review",
+      "condition": "notice_template_fallback == true || metadata_missing"
+    },
+    {
+      "from": "cond_notice_metadata_gate",
+      "to": "llm_notice_polisher",
+      "condition": "metadata_gate_passed"
+    },
+    {
+      "from": "llm_notice_polisher",
+      "to": "llm_material_review_agent"
+    },
+    {
+      "from": "llm_material_review_agent",
+      "to": "cond_material_review_gate"
+    },
+    {
+      "from": "cond_material_review_gate",
+      "to": "human_material_publish_review",
+      "condition": "publish_review_required"
+    },
+    {
+      "from": "human_material_publish_review",
+      "to": "end_material_result",
+      "condition": "human_approved"
+    }
+  ],
+  "synthetic_test_cases": [
+    {
+      "id": "employment_happy_path",
+      "selected_app": "employment_data_analysis_agent",
+      "excel_file": "SYNTHETIC_2026_EMPLOYMENT.xlsx",
+      "expected_path": [
+        "http_excel_analyze",
+        "llm_brief_writer_agent",
+        "llm_brief_review_agent",
+        "human_employment_publish_review"
+      ]
+    },
+    {
+      "id": "consult_not_found_handoff",
+      "selected_app": "student_consultation_qa_assistant",
+      "student_question": "合成场景中的火星校区通行证如何办理？",
+      "expected_path": [
+        "http_consult_ask",
+        "human_consult_handoff"
+      ]
+    },
+    {
+      "id": "material_notice_review",
+      "selected_app": "material_generation_assistant",
+      "notice_topic": "请各学院核查2026届毕业生就业进展数据",
+      "notice_audience": "各学部、学院",
+      "notice_deadline": "2026年6月20日17:00前",
+      "notice_type": "核查通知",
+      "expected_path": [
+        "http_notice_generate",
+        "llm_notice_polisher",
+        "llm_material_review_agent",
+        "human_material_publish_review"
+      ]
+    }
+  ]
+}
