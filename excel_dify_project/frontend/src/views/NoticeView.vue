@@ -1,8 +1,9 @@
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Document, MagicStick } from '@element-plus/icons-vue'
 import { generateNotice, errMessage } from '../api'
+import { demo, DEMO_STEPS } from '../demoStore'
 
 const NOTICE_TYPES = ['催报通知', '会议通知', '核查通知', '情况通报', '工作总结']
 
@@ -43,6 +44,19 @@ async function run() {
     busy.value = false
   }
 }
+
+// 一键演示：轮到通知步骤时，套用核查通知模板并自动生成。
+let demoHandled = -1
+function runDemoStep() {
+  if (!demo.active || demo.signal === demoHandled) return
+  const step = DEMO_STEPS[demo.step]
+  if (!step || step.view !== 'notice') return
+  demoHandled = demo.signal
+  form.notice_type = '核查通知'
+  run()
+}
+watch(() => demo.signal, runDemoStep)
+onMounted(runDemoStep)
 </script>
 
 <template>

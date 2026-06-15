@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, MagicStick } from '@element-plus/icons-vue'
 import { askConsult, errMessage } from '../api'
+import { demo, DEMO_STEPS } from '../demoStore'
 
 const QUICK_QUESTIONS = [
   { label: '网签流程', text: '毕业生网签就业协议的完整流程是怎样的？' },
@@ -58,6 +59,18 @@ async function run() {
     busy.value = false
   }
 }
+
+// 一键演示：轮到咨询步骤时，自动检索第一个常见问题。
+let demoHandled = -1
+function runDemoStep() {
+  if (!demo.active || demo.signal === demoHandled) return
+  const step = DEMO_STEPS[demo.step]
+  if (!step || step.view !== 'consult') return
+  demoHandled = demo.signal
+  pick(QUICK_QUESTIONS[0].text)
+}
+watch(() => demo.signal, runDemoStep)
+onMounted(runDemoStep)
 </script>
 
 <template>

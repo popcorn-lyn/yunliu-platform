@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled, Download, MagicStick, RefreshLeft } from '@element-plus/icons-vue'
 import { analyzeExcel, fetchSampleFile, reviewBrief, errMessage } from '../api'
+import { demo, DEMO_STEPS } from '../demoStore'
 import EChart from '../components/EChart.vue'
 
 const busy = ref(false)
@@ -227,6 +228,19 @@ function restoreBrief() {
   tamperInfo.value = null
   ElMessage.success('已恢复原始简报，审核恢复通过。')
 }
+
+// 一键演示：轮到本视图的步骤时自动执行（载入样例 / 模拟误改）。
+let demoHandled = -1
+function runDemoStep() {
+  if (!demo.active || demo.signal === demoHandled) return
+  const step = DEMO_STEPS[demo.step]
+  if (!step || step.view !== 'analysis') return
+  demoHandled = demo.signal
+  if (step.action === 'loadSample') loadSample()
+  else if (step.action === 'tamper') simulateTamper()
+}
+watch(() => demo.signal, runDemoStep)
+onMounted(runDemoStep)
 function checkTagType(row) {
   if (row.status === 'pass') return 'success'
   return row.severity === 'medium' ? 'warning' : 'danger'

@@ -156,3 +156,57 @@ body {
 .muted {
   color: var(--brand-muted);
 }
+
+/* ===== 一键演示引导条 ===== */
+.app__main--demo {
+  padding-bottom: 168px;
+}
+.demo-bar {
+  position: fixed;
+  left: 224px;
+  right: 0;
+  bottom: 0;
+  z-index: 2000;
+  background: #fff;
+  border-top: 1px solid #e6ebf3;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.1);
+  padding: 12px 24px 14px;
+}
+.demo-bar__steps {
+  margin-bottom: 10px;
+}
+.demo-bar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.demo-bar__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.demo-bar__text strong {
+  font-size: 15px;
+  color: var(--brand-ink);
+}
+.demo-bar__text span {
+  font-size: 13px;
+  color: var(--brand-muted);
+}
+.demo-bar__ctrl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.demobar-enter-active,
+.demobar-leave-active {
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+.demobar-enter-from,
+.demobar-leave-to {
+  transform: translateY(100%);
+  opacity: 0;
+}

@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Download } from '@element-plus/icons-vue'
 import { listFiles, errMessage } from '../api'
+import { demo, DEMO_STEPS } from '../demoStore'
 
 const busy = ref(false)
 const loaded = ref(false)
@@ -35,6 +36,18 @@ async function refresh() {
     busy.value = false
   }
 }
+
+// 一键演示：轮到文件步骤时，自动刷新文件列表。
+let demoHandled = -1
+function runDemoStep() {
+  if (!demo.active || demo.signal === demoHandled) return
+  const step = DEMO_STEPS[demo.step]
+  if (!step || step.view !== 'files') return
+  demoHandled = demo.signal
+  refresh()
+}
+watch(() => demo.signal, runDemoStep)
+onMounted(runDemoStep)
 </script>
 
 <template>
