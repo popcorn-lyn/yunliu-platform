@@ -4,6 +4,7 @@ import json
 import re
 import secrets
 import mimetypes
+from collections import Counter
 from hashlib import sha256
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -181,13 +182,15 @@ def resolve_request_role(request: Request) -> str:
 
 
 async def require_audit_reader(request: Request) -> str:
+    audit_resource = "audit.summary" if request.url.path == "/audit/summary" else "audit.events"
+
     if not settings.api_auth_enabled:
         audit_event(
             "auth.failed",
             request=request,
             status_code=status.HTTP_401_UNAUTHORIZED,
             reason="api_token_not_configured",
-            resource="audit.events",
+            resource=audit_resource,
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -206,7 +209,7 @@ async def require_audit_reader(request: Request) -> str:
             status_code=status.HTTP_403_FORBIDDEN,
             required_roles=sorted(AUDIT_READER_ROLES),
             role=role,
-            resource="audit.events",
+            resource=audit_resource,
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -283,6 +286,14 @@ def normalize_audit_limit(limit: Any) -> int:
     return max(1, min(parsed, AUDIT_MAX_LIMIT))
 
 
+def normalize_audit_window_days(window_days: Any) -> int:
+    try:
+        parsed = int(window_days)
+    except (TypeError, ValueError):
+        parsed = 7
+    return max(1, min(parsed, 90))
+
+
 def sanitize_audit_record(record: dict[str, Any]) -> dict[str, Any]:
     allowed_fields = {
         "timestamp",
@@ -305,7 +316,7 @@ def sanitize_audit_record(record: dict[str, Any]) -> dict[str, Any]:
     return safe_record
 
 
-def read_audit_events(event: Optional[str] = None, limit: Any = 50) -> list[dict[str, Any]]:
+def load_audit_records(event: Optional[str] = None) -> list[dict[str, Any]]:
     log_path = getattr(settings, "audit_log_file", None)
     if log_path is None or not log_path.exists():
         return []
@@ -323,7 +334,67 @@ def read_audit_events(event: Optional[str] = None, limit: Any = 50) -> list[dict
             continue
         records.append(sanitize_audit_record(record))
 
+    return records
+
+
+def read_audit_events(event: Optional[str] = None, limit: Any = 50) -> list[dict[str, Any]]:
+    records = load_audit_records(event=event)
     return list(reversed(records[-normalize_audit_limit(limit):]))
+
+
+def _counter_items(counter: Counter, limit: int = 10) -> list[dict[str, Any]]:
+    return [
+        {"key": str(key), "count": int(count)}
+        for key, count in counter.most_common(limit)
+    ]
+
+
+def _safe_status_code(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def summarize_audit_events(window_days: Any = 7) -> dict[str, Any]:
+    normalized_window = normalize_audit_window_days(window_days)
+    cutoff = datetime.now() - timedelta(days=normalized_window)
+
+    records = []
+    for record in load_audit_records():
+        timestamp_text = str(record.get("timestamp", ""))
+        try:
+            timestamp = datetime.fromisoformat(timestamp_text)
+        except ValueError:
+            continue
+        if timestamp >= cutoff:
+            records.append(record)
+
+    event_counter = Counter(record.get("event", "unknown") for record in records)
+    status_counter = Counter(str(record.get("status_code", "none")) for record in records)
+    actor_counter = Counter(record.get("actor", "unknown") for record in records)
+    role_counter = Counter(record.get("role", "unknown") for record in records)
+    path_counter = Counter(record.get("path", "none") for record in records)
+    denied_counter = Counter(
+        record.get("event", "unknown")
+        for record in records
+        if record.get("event") in {"auth.failed", "rbac.denied", "download.denied"}
+        or _safe_status_code(record.get("status_code")) in {401, 403}
+    )
+    timestamps = [str(record.get("timestamp")) for record in records if record.get("timestamp")]
+
+    return {
+        "window_days": normalized_window,
+        "total_events": len(records),
+        "earliest_timestamp": min(timestamps) if timestamps else None,
+        "latest_timestamp": max(timestamps) if timestamps else None,
+        "by_event": _counter_items(event_counter),
+        "by_status_code": _counter_items(status_counter),
+        "by_actor": _counter_items(actor_counter),
+        "by_role": _counter_items(role_counter),
+        "top_paths": _counter_items(path_counter),
+        "denied_events": _counter_items(denied_counter),
+    }
 
 
 def cleanup_expired_audit_events(now: Optional[datetime] = None) -> int:

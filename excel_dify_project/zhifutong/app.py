@@ -38,12 +38,14 @@ from .security import (
     guess_content_type,
     is_public_output,
     normalize_audit_limit,
+    normalize_audit_window_days,
     public_error,
     read_audit_events,
     require_audit_reader,
     require_api_token,
     resolve_output_file,
     sanitize_dataframe_for_excel,
+    summarize_audit_events,
     safe_error_response,
     validate_upload_filename,
     validate_upload_size,
@@ -257,6 +259,28 @@ async def audit_events(
         "event_filter": event or "",
         "limit": normalized_limit,
         "events": events,
+    }
+
+
+@app.get("/audit/summary")
+async def audit_summary(
+    request: Request,
+    window_days: int = 7,
+    role: str = Depends(require_audit_reader),
+):
+    normalized_window = normalize_audit_window_days(window_days)
+    summary = summarize_audit_events(window_days=normalized_window)
+    audit_event(
+        "audit.summary.view",
+        request=request,
+        status_code=200,
+        window_days=normalized_window,
+        total_events=summary["total_events"],
+        role=role,
+    )
+    return {
+        "status": "success",
+        **summary,
     }
 
 

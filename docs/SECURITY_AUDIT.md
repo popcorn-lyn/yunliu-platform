@@ -1,6 +1,6 @@
 # 智服通审计日志基线
 
-本文档记录阶段 6 审计日志的安全基线、当前实现和后续验收建议。当前代码已接入基础 JSONL 审计日志、审计查询接口、审计日志留存清理和演示级 RBAC；后续生产级身份系统、资源范围授权和审计报表仍需继续完善。所有实现必须优先遵守 `docs/SECURITY_BASELINE.md` 的数据最小化和 LLM 安全要求。
+本文档记录阶段 6 审计日志的安全基线、当前实现和后续验收建议。当前代码已接入基础 JSONL 审计日志、审计查询接口、审计摘要报表、审计日志留存清理和演示级 RBAC；后续生产级身份系统和资源范围授权仍需继续完善。所有实现必须优先遵守 `docs/SECURITY_BASELINE.md` 的数据最小化和 LLM 安全要求。
 
 ## 1. 目标与边界
 
@@ -70,6 +70,7 @@
 | `outputs.cleanup` | 启动或定时清理过期输出 | `removed_count` | 不记录被清理文件的完整路径或原始敏感文件名 |
 | `audit.cleanup` | 启动时清理过期审计 JSONL 行 | `removed_count`、`retention_days` | 不记录被清理行的正文 |
 | `audit.events.list` | 审计员或管理员查询审计日志 | `event_filter`、`limit`、`returned_count` | 查询响应和查询事件均不得包含敏感原文 |
+| `audit.summary.view` | 审计员或管理员查看审计摘要报表 | `window_days`、`total_events` | 摘要只返回聚合计数，不返回审计 metadata 原文 |
 | `rbac.denied` | 角色不足，拒绝访问高风险接口 | `required_roles`、`role`、`resource` | 不记录 token 或用户输入正文 |
 
 后续如新增简报生成、通知生成、后台任务或更多管理接口，应沿用同一命名规则：动词结果清晰、字段稳定、默认不含敏感原文。
@@ -84,7 +85,7 @@
 - `consult_admin`：维护咨询知识库和查看咨询命中质量。
 - `auditor`：只读查看审计日志和安全报表。
 
-当前 `/audit/events` 仅允许 `admin` 和 `auditor`。权限拒绝时必须写入 `auth.failed` 或 `rbac.denied`，错误码优先使用 `AUTH_REQUIRED`、`AUTH_FORBIDDEN`、`AUDIT_LOG_QUERY_FORBIDDEN`、`RBAC_ROLE_REQUIRED` 或 `RBAC_SCOPE_DENIED`。
+当前 `/audit/events` 和 `/audit/summary` 仅允许 `admin` 和 `auditor`。权限拒绝时必须写入 `auth.failed` 或 `rbac.denied`，错误码优先使用 `AUTH_REQUIRED`、`AUTH_FORBIDDEN`、`AUDIT_LOG_QUERY_FORBIDDEN`、`RBAC_ROLE_REQUIRED` 或 `RBAC_SCOPE_DENIED`。
 
 ## 5. 验收清单
 
@@ -100,10 +101,11 @@
 - [x] 每条请求审计记录都有 `request_id`。
 - [x] 审计日志文件不进入 Git，默认受 `.gitignore` 和部署平台日志策略保护。
 - [x] `/audit/events` 只允许 `admin` 和 `auditor` 查询，支持 `event` 过滤和 `limit` 限制。
+- [x] `/audit/summary` 只允许 `admin` 和 `auditor` 查询，支持 `window_days` 窗口并返回事件、状态、actor、role、path 和拒绝类事件的聚合计数。
 - [x] 非审计角色访问 `/audit/events` 返回 403，并写入 `rbac.denied`。
 - [x] 审计查询响应会再次脱敏，不返回 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 默认留存，启动时清理过期 JSONL 行。
-- [ ] 生产级身份系统、学院/文件资源范围授权和审计报表仍待实现。
+- [ ] 生产级身份系统、学院/文件资源范围授权仍待实现。
 
 ## 6. 手工验证建议
 
@@ -118,5 +120,6 @@
 7. 启动服务触发过期输出清理，确认产生 `outputs.cleanup`。
 8. 用 `employment_admin` 访问 `/audit/events`，确认返回 403 并产生 `rbac.denied`。
 9. 用 `auditor` 或 `admin` 访问 `/audit/events?event=files.list&limit=50`，确认只返回脱敏事件。
-10. 构造超过 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 的旧审计行，确认启动清理后产生 `audit.cleanup`。
-11. 对审计日志执行敏感值扫描，确认没有原始 Excel 明细、咨询问题全文或个人标识。
+10. 用 `auditor` 或 `admin` 访问 `/audit/summary?window_days=7`，确认只返回聚合计数并产生 `audit.summary.view`。
+11. 构造超过 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 的旧审计行，确认启动清理后产生 `audit.cleanup`。
+12. 对审计日志执行敏感值扫描，确认没有原始 Excel 明细、咨询问题全文或个人标识。

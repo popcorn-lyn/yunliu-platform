@@ -34,7 +34,7 @@
 - CORS 默认只允许 `http://127.0.0.1:8010` 和 `http://localhost:8010`。
 - LLM Prompt 文案已要求不改变统计数字、不编造政策和流程。
 
-阶段 6 已接入基础审计日志、演示级 RBAC、审计查询和审计日志留存清理，见 `docs/SECURITY_AUDIT.md`。当前代码会记录上传、下载、文件列表、鉴权失败、权限拒绝、审计查询、咨询和样例下载等安全事件；生产级身份系统、学院/文件资源范围授权和审计报表仍待后续实现。
+阶段 6 已接入基础审计日志、演示级 RBAC、审计查询、审计摘要报表和审计日志留存清理，见 `docs/SECURITY_AUDIT.md`。当前代码会记录上传、下载、文件列表、鉴权失败、权限拒绝、审计查询、咨询和样例下载等安全事件；生产级身份系统、学院/文件资源范围授权仍待后续实现。
 
 ## 3. 必须保持的安全配置默认值
 
@@ -53,7 +53,7 @@
 | `ZHIFUTONG_AUDIT_LOG_PATH` | `logs/audit.log` | JSONL 审计日志路径，默认位于 Git 忽略目录 |
 | `ZHIFUTONG_AUDIT_RETENTION_DAYS` | `30` | 审计 JSONL 行默认保留 30 天，服务启动时清理过期行 |
 
-阶段 0/1 当前代码已经消费上传限制、调试错误、CORS、历史输出、API token、原始明细导出、输出 TTL、质量报告和公式注入转义等能力；阶段 3 已覆盖咨询问答进入外部 LLM 前的脱敏扫描；阶段 6 已接入基础 JSONL 审计日志、审计查询、审计留存清理和演示级 RBAC；生产级身份、资源范围授权和简报/通知等统一 LLM 出口脱敏仍是后续阶段工作。
+阶段 0/1 当前代码已经消费上传限制、调试错误、CORS、历史输出、API token、原始明细导出、输出 TTL、质量报告和公式注入转义等能力；阶段 3 已覆盖咨询问答进入外部 LLM 前的脱敏扫描；阶段 6 已接入基础 JSONL 审计日志、审计查询、审计摘要报表、审计留存清理和演示级 RBAC；生产级身份、资源范围授权和简报/通知等统一 LLM 出口脱敏仍是后续阶段工作。
 
 ## 4. P0 风险
 
@@ -128,6 +128,7 @@ Dify/LLM 节点必须遵守：
 - [ ] 公开演示或部署环境必须配置 `ZHIFUTONG_API_TOKEN`。
 - [x] 支持 `admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor` 等基础角色枚举。
 - [x] `/audit/events` 仅允许 `admin` 和 `auditor` 访问。
+- [x] `/audit/summary` 仅允许 `admin` 和 `auditor` 访问。
 - [ ] 生产级身份系统、角色签发和学院/文件资源范围授权仍待实现。
 
 ### 数据最小化
@@ -171,6 +172,7 @@ Dify/LLM 节点必须遵守：
 - [x] 审计日志不记录原始 Excel 明细、咨询问题全文、手机号、身份证号、学号、邮箱、姓名或家庭住址等敏感值。
 - [x] 文件名只记录安全摘要，不记录可能含姓名/学号的上传原名。
 - [x] `/audit/events` 通过 token 和 `admin`/`auditor` 角色保护，审计员只能查看脱敏后的必要字段。
+- [x] `/audit/summary` 通过 token 和 `admin`/`auditor` 角色保护，审计员只能查看聚合后的事件、状态、actor、role、path 和拒绝类计数。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 清理过期 JSONL 行。
 - [x] 每个请求有 `request_id`，并通过 `X-Request-ID` 响应头返回。
 - [ ] 生产默认关闭 debug traceback。

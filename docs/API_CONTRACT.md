@@ -10,7 +10,7 @@
 - 响应格式：JSON，下载接口除外。
 - 上传格式：`multipart/form-data`
 - JSON 请求：`Content-Type: application/json`
-- 当前认证：`ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后，上传、文件列表、下载和接口文档需要访问令牌。
+- 当前认证：`ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后，上传、文件列表、下载、接口文档和审计查询需要访问令牌。
 - 请求追踪：客户端可传 `X-Request-ID`；未传时服务端自动生成，并在响应头 `X-Request-ID` 返回。
 - 审计日志：开启 `ZHIFUTONG_AUDIT_LOG_ENABLED` 后，敏感操作写入 JSONL 审计事件；日志只记录计数、状态、文件哈希和脱敏类型，不记录原始学生明细、咨询问题全文或 token。
 
@@ -165,7 +165,65 @@ X-Zhifutong-Role: auditor
 - 文件名只允许以 `name_hash`、`suffix`、`name_length` 等安全摘要形式出现。
 - 非 `admin` / `auditor` 角色返回 403，并产生 `rbac.denied` 审计事件。
 
-## 4. GET /demo/status
+## 4. GET /audit/summary
+
+查询已脱敏审计日志的聚合摘要。该接口必须配置并通过 `ZHIFUTONG_API_TOKEN`；只有 `admin` 和 `auditor` 角色可以访问。
+
+### 请求
+
+```http
+GET /audit/summary?window_days=7
+Authorization: Bearer <token>
+X-Zhifutong-Role: auditor
+```
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `window_days` | number | 否 | 统计最近 N 天，范围 1-90，默认 7 |
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "window_days": 7,
+  "total_events": 3,
+  "earliest_timestamp": "2026-06-15T12:00:00",
+  "latest_timestamp": "2026-06-15T12:02:00",
+  "by_event": [
+    {"key": "files.list", "count": 1},
+    {"key": "consult.ask", "count": 1},
+    {"key": "auth.failed", "count": 1}
+  ],
+  "by_status_code": [
+    {"key": "200", "count": 2},
+    {"key": "401", "count": 1}
+  ],
+  "by_actor": [
+    {"key": "authenticated", "count": 2},
+    {"key": "token_invalid_or_missing", "count": 1}
+  ],
+  "by_role": [
+    {"key": "auditor", "count": 2},
+    {"key": "unknown", "count": 1}
+  ],
+  "top_paths": [
+    {"key": "/files", "count": 1}
+  ],
+  "denied_events": [
+    {"key": "auth.failed", "count": 1}
+  ]
+}
+```
+
+### 安全约束
+
+- 摘要只返回事件、状态码、actor、role、path 和拒绝类事件的计数，不返回任何审计 `metadata` 原文。
+- 返回内容不得包含 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
+- 非 `admin` / `auditor` 角色返回 403，并产生 `rbac.denied` 审计事件。
+- 成功查询产生 `audit.summary.view` 审计事件，只记录窗口天数和摘要总数。
+
+## 5. GET /demo/status
 
 用于阶段 4 工作台演示模式。该接口不读取学生数据，只返回演示步骤、脱敏样例地址和安全提示，方便前端或 Dify 做 5 分钟演示引导。
 
@@ -203,7 +261,7 @@ GET /demo/status
 - `steps[]`：演示模式导航顺序。
 - `privacy[]`：演示讲解时可展示的隐私保护提示。
 
-## 5. GET /sample-data/employment.xlsx
+## 6. GET /sample-data/employment.xlsx
 
 下载仓库内置脱敏就业样例数据，用于本地演示和测试。该文件为合成样例，不包含真实学生个人信息。
 
@@ -222,7 +280,7 @@ Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```
 
-## 6. POST /excel/analyze
+## 7. POST /excel/analyze
 
 上传就业 Excel，生成统计表、就业简报初稿和 Dify/LLM 可使用的结构化字段。
 
@@ -491,7 +549,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 
 后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_FILE_TOO_LARGE`。
 
-## 7. POST /consult/ask
+## 8. POST /consult/ask
 
 面向 Dify 的稳定契约名，用于学生咨询问答。
 
@@ -651,7 +709,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `llm_prompt`：咨询回答 LLM 节点输入。
 - `status=not_found`：必须走人工核实或资料补充分支，不允许 LLM 自行编造。
 
-## 8. POST /notice/generate
+## 9. POST /notice/generate
 
 面向 Dify 的稳定契约名，用于通知生成。
 
@@ -717,7 +775,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 }
 ```
 
-## 9. GET /files
+## 10. GET /files
 
 列出可下载的公开输出文件。
 
@@ -758,7 +816,7 @@ GET /files
 
 默认仅展示当前服务进程启动后生成的文件。只有显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。
 
-## 10. GET /download/{filename}
+## 11. GET /download/{filename}
 
 下载统计 Excel 或就业简报 DOCX。
 
@@ -810,7 +868,7 @@ GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
 
 Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。
 
-## 11. Dify Workflow 字段建议
+## 12. Dify Workflow 字段建议
 
 ### 就业数据分析智能体
 

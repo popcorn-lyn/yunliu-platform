@@ -33,13 +33,13 @@ def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def write_event(path: Path, event: str, timestamp: datetime, **metadata):
+def write_event(path: Path, event: str, timestamp: datetime, http_status: int = 200, **metadata):
     path.parent.mkdir(parents=True, exist_ok=True)
     record = {
         "timestamp": timestamp.isoformat(timespec="seconds"),
         "event": event,
         "request_id": f"seed-{event}",
-        "status_code": 200,
+        "status_code": http_status,
         "actor": "system",
         "role": "system",
         "method": "SYSTEM",
@@ -159,6 +159,86 @@ def test_admin_audit_query_supports_event_filter_and_limit(tmp_path, monkeypatch
     assert payload["event_filter"] == "files.list"
     assert payload["events"][0]["event"] == "files.list"
     assert payload["events"][0]["metadata"]["count"] == 2
+
+
+def count_by_key(items: list[dict], key: str) -> int:
+    for item in items:
+        if item["key"] == key:
+            return item["count"]
+    return 0
+
+
+def test_auditor_can_query_audit_summary_without_sensitive_values(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    now = datetime.now()
+    write_event(settings.audit_log_file, "files.list", now - timedelta(days=1), count=2)
+    write_event(
+        settings.audit_log_file,
+        "consult.ask",
+        now - timedelta(days=1),
+        question="学生张三，学号202612345678，手机号13800138000",
+        token="secret-token",
+        upload_file_name="张三-202612345678-就业数据.xlsx",
+        source_count=1,
+    )
+    write_event(settings.audit_log_file, "auth.failed", now - timedelta(days=1), http_status=401)
+    write_event(settings.audit_log_file, "old.event", now - timedelta(days=45), count=1)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/summary?window_days=30",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "auditor",
+            "X-Request-ID": "audit-summary-001",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    serialized = json.dumps(payload, ensure_ascii=False)
+
+    assert payload["status"] == "success"
+    assert payload["window_days"] == 30
+    assert payload["total_events"] == 3
+    assert count_by_key(payload["by_event"], "files.list") == 1
+    assert count_by_key(payload["by_event"], "consult.ask") == 1
+    assert count_by_key(payload["by_event"], "auth.failed") == 1
+    assert count_by_key(payload["denied_events"], "auth.failed") == 1
+    assert count_by_key(payload["by_status_code"], "401") == 1
+    assert "old.event" not in serialized
+    assert "secret-token" not in serialized
+    assert "13800138000" not in serialized
+    assert "202612345678" not in serialized
+    assert "张三" not in serialized
+    assert "张三-202612345678-就业数据.xlsx" not in serialized
+
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "audit.summary.view"
+    assert records[-1]["metadata"]["window_days"] == 30
+    assert records[-1]["metadata"]["total_events"] == 3
+
+
+def test_employment_admin_cannot_query_audit_summary(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/summary",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Request-ID": "audit-summary-denied-001",
+        },
+    )
+
+    assert response.status_code == 403
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "rbac.denied"
+    assert records[-1]["metadata"]["resource"] == "audit.summary"
 
 
 def test_cleanup_expired_audit_events_keeps_recent_valid_lines(tmp_path, monkeypatch):
