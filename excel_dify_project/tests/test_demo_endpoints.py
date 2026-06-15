@@ -23,6 +23,16 @@ def test_legacy_serves_static_workbench():
     assert 'src="/static/app.js"' in response.text
 
 
+def test_spa_app_served_from_build():
+    client = TestClient(app)
+
+    response = client.get("/app/")
+
+    assert response.status_code == 200
+    assert '<div id="app">' in response.text
+    assert "/app/assets/" in response.text
+
+
 def test_static_assets_are_served():
     client = TestClient(app)
 

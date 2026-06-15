@@ -40,3 +40,9 @@ jobs:
       - name: Run quality gates
         working-directory: excel_dify_project
         run: ./scripts/check.sh
+
+      - name: Build frontend (verify SPA compiles)
+        working-directory: excel_dify_project/frontend
+        run: |
+          npm ci
+          npm run build
