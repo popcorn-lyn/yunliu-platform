@@ -54,4 +54,12 @@
 11. `ad9b038` **衍生：学院跟进清单**（催办建议，按未落实数/落实率派生逐院行动，DOM 复核数字准确）
 12. `89c8d13` **衍生：数据速读**（一句话执行摘要，确定性生成）
 
-全部经构建 + puppeteer 截图/ DOM dump 双验证，0 运行时错误。后续衍生功能候选见对话（深色模式 / 一页纸汇报导出 / 图表钻取 / 指标动效 / 材料审核独立工具）。
+全部经构建 + puppeteer 截图/ DOM dump 双验证，0 运行时错误。
+
+### 续：智能体调通（接入 DeepSeek + RAG 接口 + 前端 AI 呈现，commit 13-17）
+- 复用本机「high blood pressure RAG」项目的 **DeepSeek 配置**（deepseek-v4-flash，已验证调通；OpenAI embedding key 已失效）。key 仅写入本地 `.env`（gitignore，未入库）。
+- 接入 DeepSeek：简报/通知**真润色**、咨询**真答题**(answer_llm，基于检索片段)、可插拔 embedding 接口(无 key 回退关键词)、`POST /consult/import`(工作人员导入知识库)；全程进 LLM 前脱敏、无 key 自动降级。
+- **润色改为按需**：analyze/notice 恢复秒回(0.09s)，新增 `/brief/polish`、`/notice/polish`；强化润色 prompt 保数字短语原样，审核稳定判定"数字已核对"。
+- 前端真 AI 呈现：简报"✨AI润色稿"按钮+审核徽章、咨询"AI智能答复"+检索模式、"知识库管理"上传页；指标 count-up。
+- pytest 106→**119**；真实 DeepSeek 冒烟 + 端到端截图均通过。
+- **待用户提供**：embedding key(千问/OpenAI，启用向量 RAG) + 官网政策来源清单(自动更新)；详见 `KNOWLEDGE_BASE_SETUP.md`。
