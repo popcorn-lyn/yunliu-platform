@@ -184,6 +184,7 @@ Dify/LLM 节点必须遵守：
 - [x] 已提供 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 和 `start.sh`，支撑容器化部署和 macOS/Linux 一键启动。
 - [x] Compose 启动要求设置 `ZHIFUTONG_API_TOKEN`，避免公开容器默认无鉴权。
 - [x] 部署说明集中记录在 `docs/DEPLOYMENT.md`。
+- [x] 已提供 GitHub Actions CI 和 `scripts/check.sh`，统一运行 pytest、compileall、前端 JS 语法、启动脚本语法和 Dify JSON 校验。
 
 ## 8. 安全验收结论模板
 

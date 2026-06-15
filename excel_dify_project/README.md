@@ -104,6 +104,7 @@ excel_dify_project/
   Dockerfile              # 容器部署入口
   docker-compose.yml      # 本地或演示环境 Compose 配置
   start.sh                # macOS/Linux 一键启动脚本
+  scripts/check.sh        # 本地与 CI 共用质量检查脚本
 ```
 
 ## 部署
@@ -150,3 +151,11 @@ ZHIFUTONG_AUDIT_RETENTION_DAYS=30
 pip install -r requirements-dev.txt
 python -m pytest
 ```
+
+推荐在提交前运行完整质量门禁：
+
+```bash
+./scripts/check.sh
+```
+
+GitHub Actions 会在 `main` 和 `lianghao` 分支 push 以及 PR 中运行同一套检查。

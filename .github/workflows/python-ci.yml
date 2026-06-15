@@ -1,4 +1,4 @@
-name: Python CI
+name: Zhifutong CI
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   test:
-    name: Test Zhifutong
+    name: Test and validate Zhifutong
     runs-on: ubuntu-latest
 
     steps:
@@ -20,6 +20,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: |
+            excel_dify_project/requirements.txt
+            excel_dify_project/requirements-dev.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
 
       - name: Install dependencies
         working-directory: excel_dify_project
@@ -28,6 +37,6 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install -r requirements-dev.txt
 
-      - name: Run tests
+      - name: Run quality gates
         working-directory: excel_dify_project
-        run: python -m pytest
+        run: ./scripts/check.sh

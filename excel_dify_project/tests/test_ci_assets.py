@@ -1,0 +1,33 @@
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+
+
+def test_local_check_script_runs_all_quality_gates():
+    script = PROJECT_ROOT / "scripts" / "check.sh"
+    content = script.read_text(encoding="utf-8")
+
+    assert script.exists()
+    assert "set -euo pipefail" in content
+    assert '"$PYTHON_BIN" -m pytest' in content
+    assert '"$PYTHON_BIN" -m compileall main.py mainback.py zhifutong' in content
+    assert "node --check static/app.js" in content
+    assert "bash -n start.sh" in content
+    assert "json.tool" in content
+    assert "workflow_blueprint.json" in content
+
+
+def test_github_actions_uses_shared_check_script_and_dependency_cache():
+    workflow = (REPO_ROOT / ".github" / "workflows" / "python-ci.yml").read_text(encoding="utf-8")
+
+    assert "name: Zhifutong CI" in workflow
+    assert "branches:" in workflow
+    assert "- lianghao" in workflow
+    assert "actions/setup-python@v5" in workflow
+    assert 'cache: "pip"' in workflow
+    assert "actions/setup-node@v4" in workflow
+    assert "node-version: \"20\"" in workflow
+    assert "python -m pip install -r requirements-dev.txt" in workflow
+    assert "run: ./scripts/check.sh" in workflow

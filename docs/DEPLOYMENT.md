@@ -87,6 +87,15 @@ env PYTHONPYCACHEPREFIX=/private/tmp/zhifutong_pycache .venv/bin/python -m compi
 node --check static/app.js
 ```
 
+也可以直接运行项目统一检查脚本：
+
+```bash
+cd excel_dify_project
+./scripts/check.sh
+```
+
+GitHub Actions 的 `Zhifutong CI` 会调用同一脚本，避免本地和 CI 检查口径不一致。
+
 如果本机安装了 Docker，可额外执行：
 
 ```bash

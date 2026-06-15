@@ -269,6 +269,7 @@
 - 新增 `docs/SECURITY_AUDIT.md`，并在 `.env.example`、README、安全基线和错误码表中补充审计配置与后续 RBAC 边界。
 - 新增演示级 RBAC、`/audit/events` 审计查询接口和 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 日志留存清理。
 - 新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、`start.sh` 和 `docs/DEPLOYMENT.md`，补齐容器化部署与 macOS/Linux 一键启动基线。
+- 升级 GitHub Actions CI，并新增 `scripts/check.sh`，统一本地与 CI 的 pytest、compileall、JS、启动脚本和 Dify JSON 校验。
 - 当前仍未实现生产级身份系统、角色签发、学院/文件资源范围授权和审计报表，后续阶段 6 需要继续推进。
 
 任务：
