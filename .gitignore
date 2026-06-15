@@ -24,6 +24,13 @@ excel_dify_project/logs/*
 .env.*
 !.env.example
 
+# Node / 前端工具链
+node_modules/
+.vite/
+npm-debug.log*
+# 注意：frontend/dist 为前端构建产物，刻意纳入版本库，
+# 以便演示机无需安装 node 即可由 FastAPI 直接挂载 /app。
+
 # OS / editor noise
 .DS_Store
 .idea/

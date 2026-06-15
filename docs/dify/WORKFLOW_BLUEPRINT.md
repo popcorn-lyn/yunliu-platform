@@ -107,6 +107,7 @@
 | `brief_quality_checks` | `brief_quality_checks` |
 | `brief_data_sources` | `brief_data_sources` |
 | `llm_brief_prompt` | `llm_brief_prompt` |
+| `llm_brief_prompt_redaction` | `brief_prompt_redaction` |
 | `download_url` | `statistics_download_url` |
 | `brief_download_url` | `brief_download_url` |
 | `raw_detail_exported` | `raw_detail_exported` |
@@ -210,7 +211,8 @@
 
 | 变量 | 用途 |
 | --- | --- |
-| `llm_brief_prompt` | 后端生成的受控提示词 |
+| `llm_brief_prompt` | 后端生成并已脱敏扫描的受控提示词 |
+| `brief_prompt_redaction` | 简报 Prompt 脱敏结果 |
 | `brief_text` | 确定性简报初稿 |
 | `brief_sections` | 结构化段落 |
 | `brief_data_sources` | 数据来源 |
@@ -339,7 +341,7 @@
 
 角色：通知材料润色智能体。
 
-输入变量：`notice_text`、`notice_llm_prompt`、`notice_topic_resolved`、`notice_audience_resolved`、`notice_deadline_resolved`、`notice_type_resolved`、`notice_template_name`。
+输入变量：`notice_text`、`notice_llm_prompt`、`notice_prompt_redaction`、`notice_topic_resolved`、`notice_audience_resolved`、`notice_deadline_resolved`、`notice_type_resolved`、`notice_template_name`。
 
 输出 JSON：
 

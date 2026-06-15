@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 from .config import settings
 from .documents import extract_document_text
-from .security import redact_or_block_llm_text, redact_sensitive_text
+from .security import guard_llm_prompt, redact_sensitive_text
 
 
 SUPPORTED_CONSULT_SUFFIXES = {".docx", ".pdf", ".txt", ".md", ".markdown"}
@@ -174,9 +174,8 @@ def _query_terms(question: str) -> List[str]:
 
 
 def answer_consult_question(question: str) -> Dict[str, Any]:
-    llm_guard = redact_or_block_llm_text(question)
-    safe_question = llm_guard["text"]
-    redaction = llm_guard["redaction"]
+    question_guard = guard_llm_prompt(question)
+    safe_question = question_guard["text"]
     knowledge = load_consult_knowledge()
     scored = []
 
@@ -199,6 +198,7 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
     ]
 
     if not top_items:
+        prompt_guard = guard_llm_prompt(build_consult_llm_prompt(question, [], redact=False))
         return {
             "status": "not_found",
             "retrieval_status": "not_found",
@@ -207,8 +207,8 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
             "sources_detail": [],
             "citations": [],
             "handoff_required": True,
-            "redaction": redaction,
-            "llm_prompt": build_consult_llm_prompt(safe_question, [])
+            "redaction": prompt_guard["redaction"],
+            "llm_prompt": prompt_guard["text"]
         }
 
     source_text = "\n\n".join(
@@ -221,6 +221,8 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
         "答复学生时建议提醒其以学校就业网当前页面和学生服务大厅最新要求为准；涉及个案权限、系统异常或材料缺失的，转学生文化中心220室或相关负责老师进一步核实。"
     )
 
+    prompt_guard = guard_llm_prompt(build_consult_llm_prompt(question, top_items, redact=False))
+
     return {
         "status": "success",
         "retrieval_status": "hit",
@@ -229,8 +231,8 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
         "sources_detail": sources_detail,
         "citations": [build_citation(detail) for detail in sources_detail],
         "handoff_required": False,
-        "redaction": redaction,
-        "llm_prompt": build_consult_llm_prompt(safe_question, top_items)
+        "redaction": prompt_guard["redaction"],
+        "llm_prompt": prompt_guard["text"]
     }
 
 
@@ -272,12 +274,16 @@ def make_snippet(content: str, max_chars: int = MAX_REFERENCE_CHARS) -> str:
     return normalized[:max_chars].rstrip() + "..."
 
 
-def build_consult_llm_prompt(question: str, references: List[Dict[str, str]]) -> str:
-    safe_question = redact_sensitive_text(question)
+def build_consult_llm_prompt(question: str, references: List[Dict[str, str]], redact: bool = True) -> str:
+    def safe_text(value: Any) -> str:
+        text = str(value or "")
+        return redact_sensitive_text(text) if redact else text
+
+    safe_question = safe_text(question)
     ref_text = "\n\n".join(
-        f"资料来源：{redact_sensitive_text(item['source'])}\n"
-        f"章节：{redact_sensitive_text(item.get('section', '未命名章节'))}\n"
-        f"引用片段：{make_snippet(redact_sensitive_text(item['content']))}"
+        f"资料来源：{safe_text(item['source'])}\n"
+        f"章节：{safe_text(item.get('section', '未命名章节'))}\n"
+        f"引用片段：{make_snippet(safe_text(item['content']))}"
         for item in references
     ) or "现有资料未命中，请提示需要人工核实。"
 

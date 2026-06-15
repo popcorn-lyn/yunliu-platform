@@ -265,7 +265,7 @@ GET /demo/status
   "privacy": [
     "样例数据为脱敏合成数据。",
     "默认不导出原始明细。",
-    "咨询 Prompt 会在进入外部 LLM 前脱敏。"
+    "简报、通知和咨询 Prompt 会在进入外部 LLM 前脱敏。"
   ]
 }
 ```
@@ -456,6 +456,11 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
   "brief_download_url": "http://127.0.0.1:8010/download/就业工作简报初稿_20260615_103000_ab12cd34.docx",
   "brief_filename": "就业工作简报初稿_20260615_103000_ab12cd34.docx",
   "llm_brief_prompt": "请依据下方统计数据和简报初稿进行润色...",
+  "llm_brief_prompt_redaction": {
+    "contains_sensitive_data": false,
+    "action": "none",
+    "redacted_fields": []
+  },
   "raw_detail_exported": false,
   "sheets": [
     "最终汇总报表",
@@ -534,7 +539,8 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `brief_sections`：结构化简报段落，供 Dify 分段审核、前端预览或局部重写。
 - `brief_quality_checks`：数字一致性、虚构同比、附件完整性等确定性检查结果。
 - `brief_data_sources`：简报可追溯的数据来源列表。
-- `llm_brief_prompt`：LLM 润色节点输入。
+- `llm_brief_prompt`：已做敏感信息扫描和脱敏的 LLM 润色节点输入。
+- `llm_brief_prompt_redaction`：简报 Prompt 脱敏结果，只返回是否命中、处理动作和敏感类型，不返回原始敏感值。
 - `download_url`、`brief_download_url`：最终材料下载链接。
 - `output_filename`、`brief_filename`：后续 `/download/{filename}` 或 `/files` 对账使用。
 - `data_scope`、`scope_limited`、`authorized_colleges`：判断当前结果是全量统计还是学院授权切片。
@@ -774,7 +780,12 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
     "generated_at": "2026-06-15T10:30:00"
   },
   "notice_text": "关于开展报送2026届毕业生就业进展数据核查工作的通知...",
-  "llm_prompt": "请将以下通知初稿润色为高校行政通知文风..."
+  "llm_prompt": "请将以下通知初稿润色为高校行政通知文风...",
+  "llm_prompt_redaction": {
+    "contains_sensitive_data": false,
+    "action": "none",
+    "redacted_fields": []
+  }
 }
 ```
 
@@ -783,7 +794,8 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `notice_text`：确定性通知初稿。
 - `notice_type`、`notice_template`：模板类型和元信息，用于 Dify 分支和前端展示。
 - `notice_metadata`：事项、对象、截止时间和生成时间，便于审核节点校验。
-- `llm_prompt`：通知润色 LLM 节点输入。
+- `llm_prompt`：已做敏感信息扫描和脱敏的通知润色 LLM 节点输入。
+- `llm_prompt_redaction`：通知 Prompt 脱敏结果，只返回是否命中、处理动作和敏感类型，不返回原始敏感值。
 
 ### 失败响应
 

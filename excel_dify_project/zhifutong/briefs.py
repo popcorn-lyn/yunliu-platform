@@ -10,7 +10,9 @@ from .prompt_templates import build_brief_polish_prompt
 
 BRIEF_TEMPLATE_NAME = "就业进展情况通报模板"
 BRIEF_ATTACHMENT_TITLE = "各学院（部）2026届毕业生签约进展表"
+BRIEF_REVIEW_AGENT_NAME = "审核校验智能体"
 FORBIDDEN_BASELINE_TERMS = ["同比", "去年同期", "较去年", "较上年", "比去年", "比上年"]
+
 
 def percent_to_float(value: Any) -> float:
     if value is None:
@@ -39,10 +41,26 @@ def build_brief_expected_fragments(
     final_summary_report: Optional[pd.DataFrame] = None,
 ) -> List[Dict[str, str]]:
     fragments = [
-        {"target": "毕业生总数", "fragment": f"共{stat['total_count']}人"},
-        {"target": "已落实人数", "fragment": f"已落实{stat['implemented_count']}人"},
-        {"target": "未落实人数", "fragment": f"待落实{stat['unimplemented_count']}人"},
-        {"target": "落实率", "fragment": str(stat["implementation_rate"])},
+        {
+            "target": "毕业生总数",
+            "fragment": f"共{stat['total_count']}人",
+            "value": str(stat["total_count"]),
+        },
+        {
+            "target": "已落实人数",
+            "fragment": f"已落实{stat['implemented_count']}人",
+            "value": str(stat["implemented_count"]),
+        },
+        {
+            "target": "未落实人数",
+            "fragment": f"待落实{stat['unimplemented_count']}人",
+            "value": str(stat["unimplemented_count"]),
+        },
+        {
+            "target": "落实率",
+            "fragment": str(stat["implementation_rate"]),
+            "value": str(stat["implementation_rate"]),
+        },
     ]
 
     if final_summary_report is None:
@@ -56,9 +74,17 @@ def build_brief_expected_fragments(
         if count:
             fragments.extend(
                 [
-                    {"target": f"{degree}人数", "fragment": f"{degree}{count}人"},
-                    {"target": f"{degree}落实人数", "fragment": f"已落实{done}人"},
-                    {"target": f"{degree}落实率", "fragment": rate},
+                    {
+                        "target": f"{degree}人数",
+                        "fragment": f"{degree}{count}人",
+                        "value": str(count),
+                    },
+                    {
+                        "target": f"{degree}落实人数",
+                        "fragment": f"已落实{done}人",
+                        "value": str(done),
+                    },
+                    {"target": f"{degree}落实率", "fragment": rate, "value": rate},
                 ]
             )
 
@@ -162,6 +188,71 @@ def render_brief_sections(sections: List[Dict[str, str]]) -> str:
     return "\n\n".join(section["content"] for section in sections) + "\n"
 
 
+def brief_quality_severity(check: str, status: str) -> str:
+    if status == "pass":
+        return "info"
+    if check in {"数字一致性", "虚构同比检查"}:
+        return "high"
+    if check == "附件完整性":
+        return "medium"
+    return "info"
+
+
+def build_brief_quality_check(
+    check: str,
+    target: str,
+    status: str,
+    message: str,
+    traced_value: str = "",
+) -> Dict[str, Any]:
+    return {
+        "check": check,
+        "target": target,
+        "status": status,
+        "message": message,
+        "severity": brief_quality_severity(check, status),
+        "traced_value": traced_value,
+        "agent": BRIEF_REVIEW_AGENT_NAME,
+    }
+
+
+def build_brief_review_summary(quality_checks: List[Dict[str, Any]]) -> Dict[str, Any]:
+    checked = len(quality_checks)
+    passed = sum(1 for item in quality_checks if item.get("status") == "pass")
+    failed = sum(1 for item in quality_checks if item.get("status") == "fail")
+    needs_revision = failed > 0
+
+    if needs_revision:
+        high_failed = sum(
+            1 for item in quality_checks
+            if item.get("status") == "fail" and item.get("severity") == "high"
+        )
+        medium_failed = sum(
+            1 for item in quality_checks
+            if item.get("status") == "fail" and item.get("severity") == "medium"
+        )
+        risk_parts = []
+        if high_failed:
+            risk_parts.append(f"{high_failed}项高风险")
+        if medium_failed:
+            risk_parts.append(f"{medium_failed}项中风险")
+        risk_text = f"（{'、'.join(risk_parts)}）" if risk_parts else ""
+        verdict = (
+            f"已追溯校验{checked}项关键数字与发布要件，"
+            f"发现{failed}项需修订{risk_text}，发布前需修正。"
+        )
+    else:
+        verdict = f"已追溯校验{checked}项关键数字，全部一致，未发现无依据同比表述。"
+
+    return {
+        "checked": checked,
+        "passed": passed,
+        "failed": failed,
+        "needs_revision": needs_revision,
+        "verdict": verdict,
+    }
+
+
 def check_brief_quality(
     brief_text: str,
     stat: Dict[str, Any],
@@ -175,36 +266,37 @@ def check_brief_quality(
         fragment = item["fragment"]
         passed = fragment in brief_text
         checks.append(
-            {
-                "check": "数字一致性",
-                "target": name,
-                "status": "pass" if passed else "fail",
-                "message": "关键数字已在简报中出现。" if passed else f"未找到可追溯数字：{fragment}",
-            }
+            build_brief_quality_check(
+                "数字一致性",
+                name,
+                "pass" if passed else "fail",
+                "关键数字已在简报中出现。" if passed else f"未找到可追溯数字：{fragment}",
+                traced_value=f"{name}={item.get('value', fragment)}（期望片段：{fragment}）",
+            )
         )
 
     found_forbidden = [term for term in FORBIDDEN_BASELINE_TERMS if term in brief_text]
     checks.append(
-        {
-            "check": "虚构同比检查",
-            "target": "同比/去年同期/增长下降",
-            "status": "fail" if found_forbidden else "pass",
-            "message": (
+        build_brief_quality_check(
+            "虚构同比检查",
+            "同比/去年同期/增长下降",
+            "fail" if found_forbidden else "pass",
+            (
                 f"发现未提供依据的对比词：{', '.join(found_forbidden)}。"
                 if found_forbidden
                 else "未发现未提供依据的同比或增长下降表述。"
             ),
-        }
+        )
     )
 
     has_attachment = "附件：" in brief_text and BRIEF_ATTACHMENT_TITLE in brief_text
     checks.append(
-        {
-            "check": "附件完整性",
-            "target": "学院签约进展表",
-            "status": "pass" if has_attachment else "fail",
-            "message": "已包含附件说明。" if has_attachment else f"缺少附件说明：{BRIEF_ATTACHMENT_TITLE}。",
-        }
+        build_brief_quality_check(
+            "附件完整性",
+            "学院签约进展表",
+            "pass" if has_attachment else "fail",
+            "已包含附件说明。" if has_attachment else f"缺少附件说明：{BRIEF_ATTACHMENT_TITLE}。",
+        )
     )
     return checks
 
@@ -217,11 +309,13 @@ def build_employment_brief_package(
 ) -> Dict[str, Any]:
     sections = build_brief_sections(stat, final_summary_report, issue_no, report_date)
     brief_text = render_brief_sections(sections)
+    quality_checks = check_brief_quality(brief_text, stat, final_summary_report)
     return {
         "template_name": BRIEF_TEMPLATE_NAME,
         "brief_text": brief_text,
         "sections": sections,
-        "quality_checks": check_brief_quality(brief_text, stat, final_summary_report),
+        "quality_checks": quality_checks,
+        "review_summary": build_brief_review_summary(quality_checks),
         "data_sources": [
             "overall_summary",
             "final_summary_report",

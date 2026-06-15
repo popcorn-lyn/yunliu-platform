@@ -38,6 +38,7 @@ from .security import (
     audit_event,
     audit_file_ref,
     cleanup_expired_outputs,
+    guard_llm_prompt,
     guess_content_type,
     is_public_output,
     normalize_audit_limit,
@@ -105,6 +106,10 @@ app.add_middleware(
 if settings.static_dir.is_dir():
     app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
 
+# 新版 Vue 工作台（构建产物存在时挂载在 /app，旧版静态工作台保留在 / 作为兜底）。
+if settings.frontend_dist.is_dir():
+    app.mount("/app", StaticFiles(directory=settings.frontend_dist, html=True), name="spa")
+
 
 @app.middleware("http")
 async def add_request_id(request: Request, call_next):
@@ -154,7 +159,7 @@ async def demo_status():
         "privacy": [
             "样例数据为脱敏合成数据。",
             "默认不导出原始明细。",
-            "咨询 Prompt 会在进入外部 LLM 前脱敏。",
+            "简报、通知和咨询 Prompt 会在进入外部 LLM 前脱敏。",
         ],
     }
 
@@ -488,6 +493,7 @@ async def analyze_excel(
             stat,
             quality_checks=brief_package["quality_checks"],
         )
+        guarded_brief_prompt = guard_llm_prompt(llm_brief_prompt)
         register_generated_file(request, output_filename, "statistics_workbook")
         register_generated_file(request, brief_filename, "employment_brief")
         audit_event(
@@ -503,6 +509,7 @@ async def analyze_excel(
             data_scope=scope_context["data_scope"],
             scoped_row_count=stat["included_rows"] if scope_context["scope_limited"] else 0,
             authorized_college_count=scope_context["authorized_college_count"],
+            llm_prompt_redaction=guarded_brief_prompt["redaction"],
             resource_scope=resolve_request_resource_scope(request),
             college_scope=",".join(resolve_request_college_scope(request)),
         )
@@ -545,10 +552,12 @@ async def analyze_excel(
             "brief_template": brief_package["template_name"],
             "brief_sections": brief_package["sections"],
             "brief_quality_checks": brief_package["quality_checks"],
+            "brief_review_summary": brief_package["review_summary"],
             "brief_data_sources": brief_package["data_sources"],
             "brief_download_url": brief_download_url,
             "brief_filename": brief_filename,
-            "llm_brief_prompt": llm_brief_prompt,
+            "llm_brief_prompt": guarded_brief_prompt["text"],
+            "llm_brief_prompt_redaction": guarded_brief_prompt["redaction"],
             "raw_detail_exported": settings.export_raw_detail,
             "sheets": [
                 "最终汇总报表",
@@ -591,6 +600,16 @@ async def generate_notice(request: Request):
         notice_type=data.get("notice_type", ""),
     )
     notice_text = notice_package["text"]
+    guarded_notice_prompt = guard_llm_prompt(build_notice_polish_prompt(notice_text, notice_package))
+    audit_event(
+        "notice.generate",
+        request=request,
+        status_code=200,
+        notice_type=notice_package["notice_type"],
+        template_id=notice_package["template"].get("id"),
+        template_fallback=notice_package["template"].get("fallback"),
+        llm_prompt_redaction=guarded_notice_prompt["redaction"],
+    )
 
     return {
         "status": "success",
@@ -598,7 +617,8 @@ async def generate_notice(request: Request):
         "notice_template": notice_package["template"],
         "notice_metadata": notice_package["metadata"],
         "notice_text": notice_text,
-        "llm_prompt": build_notice_polish_prompt(notice_text, notice_package),
+        "llm_prompt": guarded_notice_prompt["text"],
+        "llm_prompt_redaction": guarded_notice_prompt["redaction"],
     }
 
 

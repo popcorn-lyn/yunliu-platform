@@ -289,6 +289,7 @@
         "brief_quality_checks": "brief_quality_checks",
         "brief_data_sources": "brief_data_sources",
         "llm_brief_prompt": "llm_brief_prompt",
+        "llm_brief_prompt_redaction": "brief_prompt_redaction",
         "download_url": "statistics_download_url",
         "brief_download_url": "brief_download_url",
         "raw_detail_exported": "raw_detail_exported"
@@ -663,7 +664,8 @@
         "notice_metadata.deadline": "notice_deadline_resolved",
         "notice_metadata.generated_at": "notice_generated_at",
         "notice_text": "notice_text",
-        "llm_prompt": "notice_llm_prompt"
+        "llm_prompt": "notice_llm_prompt",
+        "llm_prompt_redaction": "notice_prompt_redaction"
       },
       "on_error": "fail_api_unavailable"
     },
@@ -706,6 +708,7 @@
       "inputs": [
         "notice_text",
         "notice_llm_prompt",
+        "notice_prompt_redaction",
         "notice_topic_resolved",
         "notice_audience_resolved",
         "notice_deadline_resolved",

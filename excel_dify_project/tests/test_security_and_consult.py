@@ -1,4 +1,6 @@
+import json
 import os
+from io import BytesIO
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -7,7 +9,7 @@ import pandas as pd
 import pytest
 
 import zhifutong.app as app_module
-from zhifutong import security
+from zhifutong import consult, security
 from zhifutong.app import app
 from zhifutong.employment import build_detail_export
 from zhifutong.security import (
@@ -19,16 +21,58 @@ from zhifutong.security import (
 )
 
 
+SENSITIVE_VALUES = {
+    "phone": "13800138000",
+    "student_id": "202612345678",
+    "id_card": "110105200001011234",
+    "email": "student@example.edu.cn",
+}
+
+
 class DummySettings:
     def __init__(self, output_dir: Path):
         self.output_dir = output_dir
         self.api_token = ""
         self.output_ttl_hours = 24
         self.allow_historical_outputs = False
+        self.export_raw_detail = False
+        self.max_upload_size_mb = 20
+        self.debug_errors = False
+        self.default_role = "employment_admin"
+        self.audit_log_enabled = True
+        self.audit_log_file = output_dir / "logs" / "audit.log"
+        self.audit_retention_days = 30
 
     @property
     def api_auth_enabled(self):
         return bool(self.api_token)
+
+    @property
+    def max_upload_size_bytes(self):
+        return self.max_upload_size_mb * 1024 * 1024
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def latest_audit_event(path: Path, event: str) -> dict:
+    records = [record for record in read_jsonl(path) if record["event"] == event]
+    assert records
+    return records[-1]
+
+
+def assert_prompt_redacted(prompt: str, redaction: dict):
+    for raw_value in SENSITIVE_VALUES.values():
+        assert raw_value not in prompt
+
+    expected_fields = set(SENSITIVE_VALUES)
+    assert redaction["contains_sensitive_data"] is True
+    assert redaction["action"] == "redacted"
+    assert expected_fields <= set(redaction["redacted_fields"])
+    assert expected_fields <= set(redaction["types"])
 
 
 def test_resolve_output_file_rejects_historical_download_by_default(tmp_path, monkeypatch):
@@ -56,6 +100,123 @@ def test_consult_empty_question_returns_public_400():
 
     assert response.status_code == 400
     assert response.json() == {"status": "error", "message": "请先输入学生问题。"}
+
+
+def test_notice_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    client = TestClient(app)
+    sensitive_text = (
+        f"学生张三手机号{SENSITIVE_VALUES['phone']}、学号{SENSITIVE_VALUES['student_id']}、"
+        f"身份证{SENSITIVE_VALUES['id_card']}、邮箱{SENSITIVE_VALUES['email']}推荐表补办"
+    )
+
+    response = client.post(
+        "/notice/generate",
+        json={
+            "topic": sensitive_text,
+            "audience": "各学院",
+            "deadline": "6月20日",
+            "notice_type": "核查通知",
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert_prompt_redacted(payload["llm_prompt"], payload["llm_prompt_redaction"])
+    assert "138****8000" in payload["llm_prompt"]
+    audit_record = latest_audit_event(settings.audit_log_file, "notice.generate")
+    audit_types = set(audit_record["metadata"]["llm_prompt_redaction"]["types"])
+    assert set(SENSITIVE_VALUES) <= audit_types
+
+
+def test_brief_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    sensitive_college = (
+        f"敏感学院-手机号{SENSITIVE_VALUES['phone']}-学号{SENSITIVE_VALUES['student_id']}"
+        f"-身份证{SENSITIVE_VALUES['id_card']}-邮箱{SENSITIVE_VALUES['email']}"
+    )
+    workbook = pd.DataFrame(
+        [
+            {
+                "学院": sensitive_college,
+                "培养层次": "本科生毕业",
+                "就业去向": "待就业",
+            }
+        ]
+    )
+    buffer = BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        workbook.to_excel(writer, index=False)
+    buffer.seek(0)
+
+    client = TestClient(app)
+    response = client.post(
+        "/excel/analyze",
+        files={
+            "excel_file": (
+                "sensitive-college.xlsx",
+                buffer,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    output_path = settings.output_dir / payload["output_filename"]
+    brief_path = settings.output_dir / payload["brief_filename"]
+    try:
+        assert_prompt_redacted(
+            payload["llm_brief_prompt"],
+            payload["llm_brief_prompt_redaction"],
+        )
+        assert "138****8000" in payload["llm_brief_prompt"]
+        audit_record = latest_audit_event(settings.audit_log_file, "excel.analyze.success")
+        audit_types = set(audit_record["metadata"]["llm_prompt_redaction"]["types"])
+        assert set(SENSITIVE_VALUES) <= audit_types
+    finally:
+        if output_path.exists():
+            output_path.unlink()
+        if brief_path.exists():
+            brief_path.unlink()
+        app_module.GENERATED_FILES.clear()
+
+
+def test_consult_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    monkeypatch.setattr(
+        consult,
+        "load_consult_knowledge",
+        lambda: [
+            {
+                "source": "推荐表补办.md",
+                "section": "推荐表补办",
+                "content": "推荐表遗失后，可在就业网提交补办申请，学院审核后按当前要求自助打印并办理盖章。",
+            }
+        ],
+    )
+    client = TestClient(app)
+
+    question = (
+        f"学生张三，手机号{SENSITIVE_VALUES['phone']}，学号{SENSITIVE_VALUES['student_id']}，"
+        f"身份证号{SENSITIVE_VALUES['id_card']}，邮箱{SENSITIVE_VALUES['email']}，想问推荐表怎么补办。"
+    )
+    response = client.post("/consult/ask", json={"question": question})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert_prompt_redacted(payload["llm_prompt"], payload["redaction"])
+    assert "138****8000" in payload["llm_prompt"]
+    audit_record = latest_audit_event(settings.audit_log_file, "consult.ask")
+    audit_types = set(audit_record["metadata"]["redaction"]["types"])
+    assert set(SENSITIVE_VALUES) <= audit_types
 
 
 def test_sensitive_files_require_token_when_configured(tmp_path, monkeypatch):

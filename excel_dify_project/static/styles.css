@@ -598,3 +598,327 @@ textarea {
     flex-direction: column;
   }
 }
+
+/* ===== 就业可视化看板 ===== */
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.chart-tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.chart-tile__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.chart-tile__body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.donut {
+  width: 124px;
+  height: 124px;
+  flex: none;
+  animation: chartPop 0.5s ease both;
+}
+
+.donut__value {
+  font-size: 22px;
+  font-weight: 800;
+  fill: var(--ink);
+}
+
+.donut__label {
+  font-size: 9px;
+  fill: var(--muted);
+}
+
+.donut__seg {
+  transition: stroke-dashoffset 0.8s ease;
+}
+
+.chart-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 120px;
+  font-size: 13px;
+}
+
+.chart-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chart-legend__item i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.chart-legend__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chart-legend__item b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chart-stats div {
+  text-align: center;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.chart-stats b {
+  display: block;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.chart-stats span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(60px, 92px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.bar-row__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.bar-row__track {
+  height: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.bar-row__fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 7px;
+  animation: barGrow 0.7s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.bar-row__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 46px;
+  text-align: right;
+}
+
+.chart-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@keyframes barGrow {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes chartPop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donut,
+  .bar-row__fill {
+    animation: none;
+  }
+}
+
+/* ===== 简报审核智能体面板 ===== */
+.review-summary {
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.review-summary.is-pass {
+  border-color: #b7dec6;
+  background: var(--green-soft);
+}
+
+.review-summary.is-warn {
+  border-color: #ecd28b;
+  background: var(--amber-soft);
+}
+
+.review-summary__verdict {
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.review-summary__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.review-summary__stats b {
+  font-size: 16px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-summary__stats .ok b {
+  color: var(--green);
+}
+
+.review-summary__stats .bad b {
+  color: var(--red);
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 300px;
+  overflow: auto;
+}
+
+.review-list:empty {
+  display: none;
+}
+
+.review-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.review-item.pass {
+  border-left-color: var(--green);
+}
+
+.review-item.warn {
+  border-left-color: var(--amber);
+}
+
+.review-item.fail {
+  border-left-color: var(--red);
+}
+
+.review-item__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  margin-top: 1px;
+}
+
+.review-item.pass .review-item__icon {
+  background: var(--green);
+}
+
+.review-item.warn .review-item__icon {
+  background: var(--amber);
+}
+
+.review-item.fail .review-item__icon {
+  background: var(--red);
+}
+
+.review-item__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.review-item__body strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.review-item__body span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.review-item__traced {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--blue-soft);
+  overflow-wrap: anywhere;
+}

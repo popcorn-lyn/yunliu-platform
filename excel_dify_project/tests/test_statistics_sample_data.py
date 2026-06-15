@@ -109,6 +109,9 @@ def test_excel_analyze_returns_stage1_quality_fields_and_workbook_sheets():
     assert "quality_report_summary" in payload
     assert "chart_data" in payload
     assert payload["methodology_sheet"] == "统计口径说明"
+    assert "brief_review_summary" in payload
+    assert payload["brief_review_summary"]["checked"] == len(payload["brief_quality_checks"])
+    assert payload["brief_review_summary"]["needs_revision"] is False
 
     output_path = settings.output_dir / payload["output_filename"]
     brief_path = settings.output_dir / payload["brief_filename"]

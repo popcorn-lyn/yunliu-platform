@@ -203,6 +203,7 @@
       renderMetrics(data);
       renderDownloads(data);
       renderBrief(data);
+      renderBriefReview(data);
       renderQualityPreview(data);
       renderChartPreview(data.chart_data || {});
       setDemoStep(1, false);
@@ -335,6 +336,71 @@
     $("#briefTemplateText").textContent = data.brief_template || "已生成";
   }
 
+  function renderBriefReview(data) {
+    const summaryEl = $("#briefReviewSummary");
+    const listEl = $("#briefReviewChecks");
+    const pill = $("#briefReviewVerdictPill");
+    if (!summaryEl || !listEl) return;
+
+    const summary = data.brief_review_summary || null;
+    const checks = Array.isArray(data.brief_quality_checks) ? data.brief_quality_checks : [];
+
+    if (!summary && !checks.length) {
+      summaryEl.className = "review-summary empty-state";
+      summaryEl.textContent = "生成简报后，审核校验智能体会在这里逐一追溯关键数字、核对一致性并给出裁决。";
+      listEl.innerHTML = "";
+      if (pill) pill.textContent = "等待生成";
+      return;
+    }
+
+    if (summary) {
+      const needsRevision = Boolean(summary.needs_revision);
+      if (pill) pill.textContent = needsRevision ? `需修订 ${displayValue(summary.failed)} 项` : "审核通过";
+      summaryEl.className = `review-summary ${needsRevision ? "is-warn" : "is-pass"}`;
+      summaryEl.innerHTML =
+        `<div class="review-summary__verdict">${escapeHtml(summary.verdict || "审核校验智能体已完成核对。")}</div>` +
+        `<div class="review-summary__stats">` +
+        `<span>校验 <b>${escapeHtml(displayValue(summary.checked))}</b></span>` +
+        `<span class="ok">通过 <b>${escapeHtml(displayValue(summary.passed))}</b></span>` +
+        `<span class="bad">未过 <b>${escapeHtml(displayValue(summary.failed))}</b></span>` +
+        `</div>`;
+    } else {
+      summaryEl.className = "review-summary";
+      summaryEl.textContent = "审核校验智能体已逐项核对关键数字。";
+      if (pill) pill.textContent = "已审核";
+    }
+
+    // 失败/警告项优先排在前面，凸显审核智能体发现的问题。
+    const toneOf = (check) => {
+      if (check.status === "pass") return "pass";
+      return check.severity === "medium" ? "warn" : "fail";
+    };
+    const iconOf = (tone) => (tone === "pass" ? "✓" : tone === "warn" ? "!" : "✕");
+    const weight = { fail: 0, warn: 1, pass: 2 };
+    const sorted = checks
+      .map((check) => ({ check, tone: toneOf(check) }))
+      .sort((a, b) => weight[a.tone] - weight[b.tone]);
+
+    listEl.className = "review-list";
+    listEl.innerHTML = sorted
+      .map(({ check, tone }) => {
+        const traced = check.traced_value
+          ? `<span class="review-item__traced">追溯：${escapeHtml(check.traced_value)}</span>`
+          : "";
+        return (
+          `<div class="review-item ${tone}">
+            <span class="review-item__icon" aria-hidden="true">${iconOf(tone)}</span>
+            <div class="review-item__body">
+              <strong>${escapeHtml(check.check || "校验")} · ${escapeHtml(check.target || "")}</strong>
+              <span>${escapeHtml(check.message || "")}</span>
+              ${traced}
+            </div>
+          </div>`
+        );
+      })
+      .join("");
+  }
+
   function renderQualityPreview(data) {
     const summary = data.quality_report_summary || {};
     const warnings = Array.isArray(data.warnings) ? data.warnings : [];
@@ -346,6 +412,21 @@
       title: `数据质量分：${displayValue(data.data_quality_score || summary.score || "待评估")}`,
       text: `问题 ${displayValue(summary.total_issues || 0)} 项，高风险 ${displayValue(summary.blocking_issues || 0)} 项，提醒 ${displayValue(summary.warning_issues || 0)} 项。`,
       tone: Number(summary.blocking_issues || 0) > 0 ? "high" : "pass",
+    });
+
+    // 异常检测：突出展示落实率异常等学院级问题（演示中的"抓异常"环节）。
+    const abnormal = Array.isArray(data.abnormal_data) ? data.abnormal_data : [];
+    abnormal.forEach((item) => {
+      const dimension = item.dimension || item.metric || "异常项";
+      const type = item.anomaly_type || "异常检测";
+      const detail = [item.message, item.suggestion ? `建议：${item.suggestion}` : ""]
+        .filter(Boolean)
+        .join(" ");
+      items.push({
+        title: `异常检测 · ${dimension}（${type}）`,
+        text: detail || "检测到异常，请人工复核。",
+        tone: item.severity === "high" ? "high" : "warn",
+      });
     });
 
     if (issueTypes.length) {
@@ -390,22 +471,31 @@
   }
 
   function renderChartPreview(chartData) {
+    const container = $("#chartDataPreview");
+    if (!container) return;
+
+    // 优先使用零依赖 SVG 图表模块渲染可视化看板。
+    if (window.ZhifutongCharts && typeof window.ZhifutongCharts.renderEmploymentCharts === "function") {
+      window.ZhifutongCharts.renderEmploymentCharts(container, chartData || {});
+      return;
+    }
+
+    // 兜底：图表模块未加载时退回到精简数据表，保证功能可用。
     const chartNames = {
       overall: "总体落实概览",
       college_ranking: "学院落实率",
       degree_distribution: "学历分布",
       top_unimplemented: "未落实 Top N",
     };
-
-    const groups = Object.entries(chartData).filter(([, rows]) => Array.isArray(rows) && rows.length);
+    const groups = Object.entries(chartData || {}).filter(([, rows]) => Array.isArray(rows) && rows.length);
     if (!groups.length) {
-      $("#chartDataPreview").className = "empty-state";
-      $("#chartDataPreview").textContent = "未返回图表数据。";
+      container.className = "empty-state";
+      container.textContent = "未返回图表数据。";
       return;
     }
 
-    $("#chartDataPreview").className = "chart-list";
-    $("#chartDataPreview").innerHTML = groups
+    container.className = "chart-list";
+    container.innerHTML = groups
       .map(([name, rows]) => {
         const previewRows = rows.slice(0, 5);
         return (

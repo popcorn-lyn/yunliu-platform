@@ -86,7 +86,7 @@ Excel 分析模块读取 `.xlsx` 或 `.xls`，识别学院、学历、毕业去�
 
 ### 简报 / 通知
 
-简报模块基于 Excel 统计结果生成就业工作简报初稿，并输出 `llm_brief_prompt` 给 Dify 或 LLM 润色。
+简报模块基于 Excel 统计结果生成就业工作简报初稿，并输出已脱敏扫描的 `llm_brief_prompt` 给 Dify 或 LLM 润色。
 
 阶段 2 已将简报生成升级为“结构化数据 + 模板段落 + 质量检查 + 可选 LLM 润色”的两段式流程：
 
@@ -94,7 +94,7 @@ Excel 分析模块读取 `.xlsx` 或 `.xls`，识别学院、学历、毕业去�
 - `brief_quality_checks` 校验关键数字是否来自统计结果、是否出现无依据同比表述、是否遗漏附件说明。
 - `brief_data_sources` 记录简报使用的统计来源，便于 Dify 审核节点追溯。
 
-通知模块基于 `topic`、`audience`、`deadline` 和 `notice_type` 生成正式材料初稿，并输出 `llm_prompt`。阶段 2 已支持 `催报通知`、`会议通知`、`核查通知`、`情况通报`、`工作总结` 五类模板。
+通知模块基于 `topic`、`audience`、`deadline` 和 `notice_type` 生成正式材料初稿，并输出已脱敏扫描的 `llm_prompt`。阶段 2 已支持 `催报通知`、`会议通知`、`核查通知`、`情况通报`、`工作总结` 五类模板。
 
 Prompt 文案集中在 `zhifutong/prompt_templates.py`，避免简报和通知润色要求散落在路由函数中。
 
@@ -104,7 +104,7 @@ Dify 在当前架构中不直接处理原始 Excel 文件和本地输出治理�
 
 - 调用 FastAPI 获取结构化字段。
 - 使用 `brief_text`、`notice_text`、`answer` 作为确定性初稿。
-- 使用 `llm_brief_prompt`、`llm_prompt` 作为 LLM 节点输入。
+- 使用 `llm_brief_prompt`、`llm_prompt` 作为 LLM 节点输入，并使用对应 redaction 字段判断是否提示“已脱敏处理”。
 - 将生成结果交由审核节点检查数字一致性、敏感信息和资料依据。
 
 所有 LLM 节点必须遵守：
@@ -169,7 +169,7 @@ Dify 在当前架构中不直接处理原始 Excel 文件和本地输出治理�
 - API token 保护已经可配置；公开演示或部署时必须设置 `ZHIFUTONG_API_TOKEN`。
 - 输出文件 TTL 清理已经接入；历史 `outputs/` 仍需人工确认后迁移或清理。
 - 原始明细默认不导出；如显式设置 `ZHIFUTONG_EXPORT_RAW_DETAIL=1`，仍需额外审批和脱敏复核。
-- LLM 出口尚无统一脱敏扫描。
+- 简报、通知和咨询 Prompt 出口已做统一脱敏扫描；后续新增 LLM 节点需要继续复用同一出口守卫。
 - 基础审计日志、`/audit/events` 查询、审计留存清理和演示级 RBAC 已接入；生产级身份系统、角色签发、学院/文件资源范围授权和审计报表仍需在后续阶段完成。
 
 这些风险的验收清单见 `docs/SECURITY_BASELINE.md`。

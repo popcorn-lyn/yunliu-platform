@@ -3,6 +3,7 @@ import pandas as pd
 from zhifutong.briefs import (
     BRIEF_ATTACHMENT_TITLE,
     build_brief_expected_fragments,
+    build_brief_review_summary,
     build_employment_brief_package,
     check_brief_quality,
 )
@@ -78,6 +79,20 @@ def test_brief_numbers_are_traceable_to_stat_and_final_summary_report():
     assert "其他学历1人，已落实1人，毕业去向落实率100.00%" in brief_text
     assert failed_checks(package["quality_checks"]) == []
 
+    numeric_checks = [
+        item for item in package["quality_checks"]
+        if item["check"] == "数字一致性"
+    ]
+    assert all(item["severity"] == "info" for item in numeric_checks)
+    assert all(item["traced_value"] for item in numeric_checks)
+    assert all(item["agent"] == "审核校验智能体" for item in package["quality_checks"])
+
+    review_summary = package["review_summary"]
+    assert review_summary["checked"] == len(package["quality_checks"])
+    assert review_summary["passed"] == len(package["quality_checks"])
+    assert review_summary["failed"] == 0
+    assert review_summary["needs_revision"] is False
+
 
 def test_quality_check_finds_missing_key_numbers_from_final_summary_report():
     stat, final_summary_report = build_synthetic_brief_inputs()
@@ -96,6 +111,31 @@ def test_quality_check_finds_missing_key_numbers_from_final_summary_report():
         if item["check"] == "数字一致性" and item["status"] == "fail"
     ]
     assert any(item["target"] == "本科人数" for item in missing)
+
+
+def test_quality_check_marks_tampered_key_number_high_severity_and_summary_needs_revision():
+    stat, final_summary_report = build_synthetic_brief_inputs()
+    package = build_employment_brief_package(
+        stat,
+        final_summary_report,
+        issue_no="2609",
+        report_date="2026年06月15日",
+    )
+    broken_text = package["brief_text"].replace("共7人", "共9人")
+
+    checks = check_brief_quality(broken_text, stat, final_summary_report)
+
+    total_check = next(
+        item for item in checks
+        if item["check"] == "数字一致性" and item["target"] == "毕业生总数"
+    )
+    assert total_check["status"] == "fail"
+    assert total_check["severity"] == "high"
+    assert total_check["traced_value"] == "毕业生总数=7（期望片段：共7人）"
+
+    review_summary = build_brief_review_summary(checks)
+    assert review_summary["needs_revision"] is True
+    assert review_summary["failed"] == 1
 
 
 def test_quality_check_finds_unsupported_year_over_year_claims():

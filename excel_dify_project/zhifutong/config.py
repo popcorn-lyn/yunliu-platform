@@ -64,6 +64,10 @@ class Settings:
         return self.base_dir / "static"
 
     @property
+    def frontend_dist(self) -> Path:
+        return self.base_dir / "frontend" / "dist"
+
+    @property
     def sample_data_dir(self) -> Path:
         return self.base_dir / "sample_data"
 

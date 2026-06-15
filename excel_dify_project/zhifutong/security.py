@@ -51,7 +51,9 @@ SENSITIVE_FIELD_KEYWORDS = (
 
 PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
 ID_CARD_RE = re.compile(r"(?<!\d)\d{6}(?:18|19|20)\d{2}\d{7}[\dXx](?!\d)")
-EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
+EMAIL_RE = re.compile(
+    r"(?i)(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9._%+-])"
+)
 STUDENT_ID_RE = re.compile(r"(?<!\d)(?:20\d{8,12}|SYN\d{3,})(?!\d)")
 FORMULA_PREFIXES = ("=", "+", "-", "@")
 
@@ -731,9 +733,20 @@ def redact_or_block_llm_text(text: str) -> dict[str, Any]:
             "redacted_fields": fields,
             "types": fields,
             "message": (
-                "已在进入外部 LLM 前对问题中的个人敏感信息做脱敏处理。"
+                "已在进入外部 LLM 前对文本中的个人敏感信息做脱敏处理。"
                 if contains_sensitive_data
                 else ""
             ),
         },
+    }
+
+
+def guard_llm_prompt(prompt: str) -> dict[str, Any]:
+    """Prepare generated prompt text for external LLM nodes."""
+
+    guarded = redact_or_block_llm_text(prompt)
+    return {
+        "text": guarded["text"],
+        "redaction": guarded["redaction"],
+        "status": guarded["status"],
     }

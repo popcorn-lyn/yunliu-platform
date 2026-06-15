@@ -70,7 +70,8 @@ Dify 节点必须遵守以下规则：
 | `brief_sections` | `brief_sections` | array | 结构化简报段落 |
 | `brief_quality_checks` | `brief_quality_checks` | array | 简报质量检查 |
 | `brief_data_sources` | `brief_data_sources` | array | 简报数据来源 |
-| `llm_brief_prompt` | `llm_brief_prompt` | string | 简报润色 LLM 输入 |
+| `llm_brief_prompt` | `llm_brief_prompt` | string | 已脱敏扫描的简报润色 LLM 输入 |
+| `llm_brief_prompt_redaction` | `brief_prompt_redaction` | object | 简报 Prompt 脱敏结果 |
 | `download_url` | `statistics_download_url` | string | 统计 Excel 下载链接 |
 | `brief_download_url` | `brief_download_url` | string | 简报 Word 下载链接 |
 | `output_filename` | `statistics_filename` | string | 统计 Excel 文件名 |
@@ -141,7 +142,8 @@ Dify 节点必须遵守以下规则：
 | `notice_metadata.deadline` | `notice_deadline_resolved` | string | 实际截止时间 |
 | `notice_metadata.generated_at` | `notice_generated_at` | string | 生成时间 |
 | `notice_text` | `notice_text` | string | 通知确定性初稿 |
-| `llm_prompt` | `notice_llm_prompt` | string | 通知润色 LLM 输入 |
+| `llm_prompt` | `notice_llm_prompt` | string | 已脱敏扫描的通知润色 LLM 输入 |
+| `llm_prompt_redaction` | `notice_prompt_redaction` | object | 通知 Prompt 脱敏结果 |
 
 ### 4. 推荐分支
 
