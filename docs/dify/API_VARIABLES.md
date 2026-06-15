@@ -29,7 +29,7 @@ Dify 节点必须遵守以下规则：
 
 请求类型：`multipart/form-data`
 
-权限要求：公开部署或启用 token 时，该 HTTP 节点应使用 `admin` 或 `employment_admin` 角色调用；不要用 `college_operator` 生成全量就业分析。
+权限要求：公开部署或启用 token 时，主流程 HTTP 节点应使用 `admin` 或 `employment_admin` 角色调用；不要用 `college_operator` 生成全量就业分析。学院经办人场景需额外传 `college_scope` 查询参数，且只返回授权学院切片。
 
 推荐字段：
 

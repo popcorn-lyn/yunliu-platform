@@ -43,15 +43,16 @@ X-Zhifutong-Role: auditor
 
 ### 资源范围方式
 
-阶段 6 已加入文件级资源范围雏形。可信网关或本地演示可传入：
+阶段 6 已加入学院行级分析授权和文件级资源范围雏形。可信网关或本地演示可传入：
 
 ```http
 X-Zhifutong-Resource-Scope: college:computer:2026
-X-Zhifutong-College-Scope: 计算机学院
 ```
 
 - `admin` 和 `employment_admin` 可查看和下载当前服务进程内的全部授权输出文件。
+- `college_operator` 可在提供授权学院范围后调用 `/excel/analyze`，后端只统计授权学院行。
 - `college_operator` 只能查看和下载与 `X-Zhifutong-Resource-Scope` 匹配的当前会话文件。
+- 中文学院名建议通过 `?college_scope=计算机学院` 查询参数传入；header 更适合 ASCII 范围标识。
 - 资源范围原文不会写入审计日志；审计只保留范围哈希、长度和是否存在。
 - 公开部署时角色和资源范围都应由可信身份层注入，不能直接信任公网用户自填 header。
 
@@ -300,7 +301,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 
 兼容路径：`POST /excel/daily-dispatch`。
 
-权限要求：配置 token 后仅 `admin` 和 `employment_admin` 可调用。`college_operator` 不允许生成全量就业分析；学院经办人后续应使用受资源范围约束的统计查看或下载能力。
+权限要求：配置 token 后，`admin` 和 `employment_admin` 可生成全量就业分析；`college_operator` 必须提供授权学院范围，例如 `college_scope=计算机学院`，后端只统计授权学院行，并返回 `data_scope=college_scope`。
 
 ### 请求
 
@@ -321,6 +322,10 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
   "received_field": "excel_file",
   "received_fields": ["excel_file"],
   "original_filename": "就业数据样例.xlsx",
+  "data_scope": "all",
+  "scope_limited": false,
+  "authorized_colleges": [],
+  "authorized_college_count": 0,
   "original_rows": 1200,
   "included_rows": 1198,
   "college_count": 28,
@@ -532,6 +537,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `llm_brief_prompt`：LLM 润色节点输入。
 - `download_url`、`brief_download_url`：最终材料下载链接。
 - `output_filename`、`brief_filename`：后续 `/download/{filename}` 或 `/files` 对账使用。
+- `data_scope`、`scope_limited`、`authorized_colleges`：判断当前结果是全量统计还是学院授权切片。
 - `raw_detail_exported`：判断输出 Excel 是否包含原始明细；安全默认值为 `false`。
 
 ### 失败响应

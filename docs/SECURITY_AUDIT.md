@@ -77,15 +77,15 @@
 
 ## 4. RBAC 与审计建议
 
-阶段 6 已接入演示级 RBAC 和文件级资源范围授权雏形。当前角色来源为可信配置 `ZHIFUTONG_DEFAULT_ROLE` 或本地演示/可信网关注入的 `X-Zhifutong-Role`；文件范围来源为 `X-Zhifutong-Resource-Scope`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，并由后端或网关注入角色和资源范围，不能直接信任公网用户自填 header。
+阶段 6 已接入演示级 RBAC、学院行级分析授权和文件级资源范围授权雏形。当前角色来源为可信配置 `ZHIFUTONG_DEFAULT_ROLE` 或本地演示/可信网关注入的 `X-Zhifutong-Role`；文件范围来源为 `X-Zhifutong-Resource-Scope`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，并由后端或网关注入角色和资源范围，不能直接信任公网用户自填 header。
 
 - `admin`：系统配置、角色管理和高风险操作。
 - `employment_admin`：上传就业 Excel、下载统计输出、处理历史输出。
-- `college_operator`：查看与资源范围匹配的当前会话文件，下载授权输出。
+- `college_operator`：仅分析授权学院行，查看与资源范围匹配的当前会话文件，下载授权输出。
 - `consult_admin`：维护咨询知识库和查看咨询命中质量。
 - `auditor`：只读查看审计日志和安全报表。
 
-当前 `/excel/analyze` 仅允许 `admin` 和 `employment_admin`；`/files` 与 `/download/{filename}` 对 `college_operator` 执行资源范围匹配；`/audit/events` 和 `/audit/summary` 仅允许 `admin` 和 `auditor`。权限拒绝时必须写入 `auth.failed` 或 `rbac.denied`，错误码优先使用 `AUTH_REQUIRED`、`AUTH_FORBIDDEN`、`AUDIT_LOG_QUERY_FORBIDDEN`、`RBAC_ROLE_REQUIRED` 或 `RBAC_SCOPE_DENIED`。
+当前 `/excel/analyze` 允许 `admin` 和 `employment_admin` 全量分析；`college_operator` 必须提供学院范围，且只统计授权学院行；`/files` 与 `/download/{filename}` 对 `college_operator` 执行资源范围匹配；`/audit/events` 和 `/audit/summary` 仅允许 `admin` 和 `auditor`。权限拒绝时必须写入 `auth.failed` 或 `rbac.denied`，错误码优先使用 `AUTH_REQUIRED`、`AUTH_FORBIDDEN`、`AUDIT_LOG_QUERY_FORBIDDEN`、`RBAC_ROLE_REQUIRED` 或 `RBAC_SCOPE_DENIED`。
 
 ## 5. 验收清单
 
@@ -100,14 +100,14 @@
 - [x] 审计日志中不出现 `Authorization`、`Cookie`、`.env`、traceback 或本地绝对敏感路径。
 - [x] 每条请求审计记录都有 `request_id`。
 - [x] 审计日志文件不进入 Git，默认受 `.gitignore` 和部署平台日志策略保护。
-- [x] `college_operator` 无法调用 `/excel/analyze` 生成全量就业分析，拒绝时写入 `rbac.denied`。
+- [x] `college_operator` 无法生成全量就业分析；提供学院范围时只统计授权学院行，拒绝时写入 `rbac.denied`。
 - [x] `college_operator` 只能列出和下载匹配 `X-Zhifutong-Resource-Scope` 的当前会话文件，跨 scope 下载拒绝时写入 `rbac.denied`。
 - [x] `/audit/events` 只允许 `admin` 和 `auditor` 查询，支持 `event` 过滤和 `limit` 限制。
 - [x] `/audit/summary` 只允许 `admin` 和 `auditor` 查询，支持 `window_days` 窗口并返回事件、状态、actor、role、path 和拒绝类事件的聚合计数。
 - [x] 非审计角色访问 `/audit/events` 返回 403，并写入 `rbac.denied`。
 - [x] 审计查询响应会再次脱敏，不返回 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 默认留存，启动时清理过期 JSONL 行。
-- [ ] 生产级身份系统、角色签发和学院数据行级授权仍待实现。
+- [ ] 生产级身份系统、角色签发和持久化资源授权策略仍待实现。
 
 ## 6. 手工验证建议
 

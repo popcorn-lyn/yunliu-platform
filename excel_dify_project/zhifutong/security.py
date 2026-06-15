@@ -228,26 +228,33 @@ async def require_audit_reader(request: Request) -> str:
     return role
 
 
-async def require_employment_manager(request: Request) -> str:
+def can_analyze_scoped_colleges(role: str) -> bool:
+    return normalize_role(role) in SCOPED_FILE_ROLES
+
+
+async def require_employment_analysis_access(request: Request) -> str:
     await require_api_token(request)
     role = getattr(request.state, "role", None) or resolve_request_role(request)
     request.state.role = role
 
-    if role not in EMPLOYMENT_MANAGER_ROLES:
-        audit_event(
-            "rbac.denied",
-            request=request,
-            status_code=status.HTTP_403_FORBIDDEN,
-            required_roles=sorted(EMPLOYMENT_MANAGER_ROLES),
-            role=role,
-            resource="excel.analyze",
-        )
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="当前角色无权生成全量就业分析。",
-        )
+    if role in EMPLOYMENT_MANAGER_ROLES:
+        return role
 
-    return role
+    if can_analyze_scoped_colleges(role) and resolve_request_college_scope(request):
+        return role
+
+    audit_event(
+        "rbac.denied",
+        request=request,
+        status_code=status.HTTP_403_FORBIDDEN,
+        required_roles=sorted(EMPLOYMENT_MANAGER_ROLES | {"college_operator_with_college_scope"}),
+        role=role,
+        resource="excel.analyze",
+    )
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="当前角色无权生成全量就业分析，请使用授权学院范围。",
+    )
 
 
 def audit_file_ref(filename: Any) -> dict[str, Any]:

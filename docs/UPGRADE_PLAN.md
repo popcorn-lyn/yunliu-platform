@@ -272,8 +272,8 @@
 - 升级 GitHub Actions CI，并新增 `scripts/check.sh`，统一本地与 CI 的 pytest、compileall、JS、启动脚本和 Dify JSON 校验。
 - 新增 `docs/PITCH_DECK_OUTLINE.md`、`docs/DEFENSE_SCRIPT.md`、`docs/FINAL_DELIVERY_CHECKLIST.md` 和 `docs/COMPETITION_PACKAGE.md`，补齐 PPT 大纲、8 分钟答辩稿、最终交付检查清单和评审材料入口。
 - 新增 `/audit/summary` 审计摘要报表接口，按窗口期聚合事件、状态、actor、role、path 和拒绝类事件计数，且只允许 `admin` / `auditor` 查询。
-- 新增文件级资源范围授权雏形：`/excel/analyze` 限定 `admin` / `employment_admin`，`college_operator` 只能列出和下载匹配 `X-Zhifutong-Resource-Scope` 的当前会话文件。
-- 当前仍未实现生产级身份系统、角色签发、学院数据行级授权和审计异常告警，后续阶段 6 需要继续推进。
+- 新增学院行级分析授权和文件级资源范围授权雏形：`college_operator` 调用 `/excel/analyze` 时必须提供学院范围，后端只统计授权学院行；下载文件仍需匹配 `X-Zhifutong-Resource-Scope`。
+- 当前仍未实现生产级身份系统、角色签发、持久化资源授权策略和审计异常告警，后续阶段 6 需要继续推进。
 
 任务：
 

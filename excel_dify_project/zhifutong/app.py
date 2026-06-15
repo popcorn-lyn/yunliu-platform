@@ -26,6 +26,7 @@ from .employment import (
     build_college_degree_destination_report,
     build_final_summary_report,
     build_statistics,
+    prepare_dataframe,
 )
 from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
@@ -44,7 +45,7 @@ from .security import (
     public_error,
     read_audit_events,
     require_audit_reader,
-    require_employment_manager,
+    require_employment_analysis_access,
     require_api_token,
     resolve_output_file,
     resolve_request_college_scope,
@@ -225,6 +226,33 @@ def file_listing_scope_label(request: Request, allow_historical: bool) -> str:
     return "resource_scope"
 
 
+def scope_dataframe_for_analysis(request: Request, df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    role = current_request_role(request)
+    if can_manage_all_files(role):
+        return df, {
+            "data_scope": "all",
+            "scope_limited": False,
+            "authorized_colleges": [],
+            "authorized_college_count": 0,
+        }
+
+    college_scope = resolve_request_college_scope(request)
+    if not college_scope:
+        raise PublicError("当前角色需要提供授权学院范围。")
+
+    prepared_df = prepare_dataframe(df)
+    scoped_df = prepared_df[prepared_df["学院名称"].isin(college_scope)].copy()
+    if scoped_df.empty:
+        raise PublicError("授权学院范围内没有可分析数据。")
+
+    return scoped_df, {
+        "data_scope": "college_scope",
+        "scope_limited": True,
+        "authorized_colleges": list(college_scope),
+        "authorized_college_count": len(college_scope),
+    }
+
+
 def write_excel_sheet(writer: pd.ExcelWriter, df: pd.DataFrame, sheet_name: str) -> None:
     sanitize_dataframe_for_excel(df).to_excel(writer, sheet_name=sheet_name, index=False)
 
@@ -387,7 +415,7 @@ async def analyze_excel(
     request: Request,
     excel_file: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
-    _: str = Depends(require_employment_manager),
+    _: str = Depends(require_employment_analysis_access),
 ):
     audit_metadata = {}
     try:
@@ -417,6 +445,7 @@ async def analyze_excel(
         suffix = Path(filename).suffix.lower()
         engine = "xlrd" if suffix == ".xls" else "openpyxl"
         df = pd.read_excel(BytesIO(file_bytes), engine=engine)
+        df, scope_context = scope_dataframe_for_analysis(request, df)
 
         stat = build_statistics(df)
         quality_result = analyze_data_quality(df)
@@ -471,6 +500,9 @@ async def analyze_excel(
             output_file=audit_file_ref(output_filename),
             brief_file=audit_file_ref(brief_filename),
             raw_detail_exported=settings.export_raw_detail,
+            data_scope=scope_context["data_scope"],
+            scoped_row_count=stat["included_rows"] if scope_context["scope_limited"] else 0,
+            authorized_college_count=scope_context["authorized_college_count"],
             resource_scope=resolve_request_resource_scope(request),
             college_scope=",".join(resolve_request_college_scope(request)),
         )
@@ -485,6 +517,7 @@ async def analyze_excel(
             "received_field": used_field_name,
             "received_fields": received_fields,
             "original_filename": Path(filename).name,
+            **scope_context,
             "original_rows": stat["original_rows"],
             "included_rows": stat["included_rows"],
             "college_count": stat["college_count"],

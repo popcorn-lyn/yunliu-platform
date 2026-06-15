@@ -21,8 +21,8 @@
 - 上传文件默认限制为 20 MB，可通过 `ZHIFUTONG_MAX_UPLOAD_MB` 调整。
 - 上传文件扩展名仅允许 `.xlsx` 和 `.xls`。
 - 配置 `ZHIFUTONG_API_TOKEN` 后，上传、文件列表、下载、接口文档和审计查询需要访问令牌。
-- 配置 token 后，`/excel/analyze` 仅允许 `admin` 和 `employment_admin` 生成全量就业分析。
-- `college_operator` 只能查看或下载与 `X-Zhifutong-Resource-Scope` 匹配的当前会话文件。
+- 配置 token 后，`/excel/analyze` 仅允许 `admin` 和 `employment_admin` 生成全量就业分析；`college_operator` 必须提供学院范围，且只统计授权学院行。
+- `college_operator` 只能分析授权学院行，并只能查看或下载与 `X-Zhifutong-Resource-Scope` 匹配的当前会话文件。
 - `/files` 默认只展示当前服务进程生成的公开输出文件。
 - `/download/{filename}` 默认只允许下载当前服务进程生成的 `.xlsx` 和 `.docx` 文件。
 - 输出文件默认按 `ZHIFUTONG_OUTPUT_TTL_HOURS=24` 在服务启动时清理过期公开产物。
@@ -36,7 +36,7 @@
 - CORS 默认只允许 `http://127.0.0.1:8010` 和 `http://localhost:8010`。
 - LLM Prompt 文案已要求不改变统计数字、不编造政策和流程。
 
-阶段 6 已接入基础审计日志、演示级 RBAC、文件级资源范围授权雏形、审计查询、审计摘要报表和审计日志留存清理，见 `docs/SECURITY_AUDIT.md`。当前代码会记录上传、下载、文件列表、鉴权失败、权限拒绝、审计查询、咨询和样例下载等安全事件；生产级身份系统、角色签发和学院数据行级授权仍待后续实现。
+阶段 6 已接入基础审计日志、演示级 RBAC、学院行级分析授权、文件级资源范围授权雏形、审计查询、审计摘要报表和审计日志留存清理，见 `docs/SECURITY_AUDIT.md`。当前代码会记录上传、下载、文件列表、鉴权失败、权限拒绝、审计查询、咨询和样例下载等安全事件；生产级身份系统、角色签发和持久化资源授权策略仍待后续实现。
 
 ## 3. 必须保持的安全配置默认值
 
@@ -55,7 +55,7 @@
 | `ZHIFUTONG_AUDIT_LOG_PATH` | `logs/audit.log` | JSONL 审计日志路径，默认位于 Git 忽略目录 |
 | `ZHIFUTONG_AUDIT_RETENTION_DAYS` | `30` | 审计 JSONL 行默认保留 30 天，服务启动时清理过期行 |
 
-阶段 0/1 当前代码已经消费上传限制、调试错误、CORS、历史输出、API token、原始明细导出、输出 TTL、质量报告和公式注入转义等能力；阶段 3 已覆盖咨询问答进入外部 LLM 前的脱敏扫描；阶段 6 已接入基础 JSONL 审计日志、审计查询、审计摘要报表、审计留存清理、演示级 RBAC 和文件级资源范围授权雏形；生产级身份、学院数据行级授权和简报/通知等统一 LLM 出口脱敏仍是后续阶段工作。
+阶段 0/1 当前代码已经消费上传限制、调试错误、CORS、历史输出、API token、原始明细导出、输出 TTL、质量报告和公式注入转义等能力；阶段 3 已覆盖咨询问答进入外部 LLM 前的脱敏扫描；阶段 6 已接入基础 JSONL 审计日志、审计查询、审计摘要报表、审计留存清理、演示级 RBAC、学院行级分析授权和文件级资源范围授权雏形；生产级身份、持久化资源授权策略和简报/通知等统一 LLM 出口脱敏仍是后续阶段工作。
 
 ## 4. P0 风险
 
@@ -69,7 +69,7 @@
 | 历史 `outputs/` 人工治理未完成 | 需人工确认 | 旧文件可能含真实学生数据 | 阶段 0 立即提醒 |
 | LLM 出口无统一脱敏扫描 | 咨询问答已接入，简报/通知仍需统一出口 | 姓名、学号、手机号等可能进入外部模型 | 阶段 3/6 |
 | 咨询引用片段可能夹带个案信息 | 已对咨询引用片段和 Prompt 接入脱敏扫描 | 引用片段进入前端或 Dify 后可能泄露个人信息 | 阶段 3 已缓解 |
-| 无 RBAC | 演示级 RBAC 已接入，`admin`/`auditor` 可查审计；`college_operator` 下载文件需匹配资源范围 | 学院经办人、管理员、审计员已有基础区分，但仍缺少真实用户体系和学院行级授权 | 阶段 6 已部分缓解 |
+| 无 RBAC | 演示级 RBAC 已接入，`admin`/`auditor` 可查审计；`college_operator` 分析需匹配学院范围、下载需匹配资源范围 | 学院经办人、管理员、审计员已有基础区分，但仍缺少真实用户体系和持久化授权策略 | 阶段 6 已部分缓解 |
 | 无审计日志 | 基础 JSONL 审计、查询接口和 30 天留存清理已接入 | 可追踪上传、下载、文件列表访问、鉴权失败、权限拒绝、审计查询、咨询脱敏和过期清理 | 阶段 6 已缓解 |
 | 文件内容未做深度校验 | 当前仅校验扩展名和大小 | 损坏文件或伪装文件可能触发异常 | 阶段 1/6 |
 | Excel 公式注入 | 已在导出前统一转义，并在质量报告中记录风险类型 | 后续仍需覆盖更多文件内容校验场景 | 阶段 1 已缓解 |
@@ -129,11 +129,11 @@ Dify/LLM 节点必须遵守：
 - [x] `/docs`、`/redoc`、`/openapi.json` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
 - [ ] 公开演示或部署环境必须配置 `ZHIFUTONG_API_TOKEN`。
 - [x] 支持 `admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor` 等基础角色枚举。
-- [x] `/excel/analyze` 配置 token 后仅允许 `admin` 和 `employment_admin` 调用。
+- [x] `/excel/analyze` 配置 token 后允许 `admin` 和 `employment_admin` 全量分析，允许 `college_operator` 仅分析授权学院行。
 - [x] `/files` 和 `/download/{filename}` 对 `college_operator` 执行 `X-Zhifutong-Resource-Scope` 文件级范围匹配。
 - [x] `/audit/events` 仅允许 `admin` 和 `auditor` 访问。
 - [x] `/audit/summary` 仅允许 `admin` 和 `auditor` 访问。
-- [ ] 生产级身份系统、角色签发和学院数据行级授权仍待实现。
+- [ ] 生产级身份系统、角色签发和持久化资源授权策略仍待实现。
 
 ### 数据最小化
 

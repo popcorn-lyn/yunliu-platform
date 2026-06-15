@@ -1,7 +1,9 @@
 import json
+from io import BytesIO
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pandas as pd
 from fastapi.testclient import TestClient
 
 import zhifutong.app as app_module
@@ -21,10 +23,16 @@ class RbacSettings:
         self.api_token = "expected-token"
         self.default_role = "employment_admin"
         self.export_raw_detail = False
+        self.max_upload_size_mb = 20
+        self.debug_errors = False
 
     @property
     def api_auth_enabled(self):
         return bool(self.api_token)
+
+    @property
+    def max_upload_size_bytes(self):
+        return self.max_upload_size_mb * 1024 * 1024
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -178,6 +186,21 @@ def register_demo_output(settings: RbacSettings, filename: str, resource_scope: 
         "college_scope": ("计算机学院",),
     }
     return output_file
+
+
+def build_scope_test_workbook() -> bytes:
+    data = pd.DataFrame(
+        [
+            {"学院": "计算机学院", "培养层次": "本科生毕业", "就业去向": "签就业协议形式就业"},
+            {"学院": "计算机学院", "培养层次": "本科生毕业", "就业去向": "待就业"},
+            {"学院": "法学院", "培养层次": "硕士研究生", "就业去向": "录取研究生"},
+        ]
+    )
+    buffer = BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        data.to_excel(writer, index=False)
+    buffer.seek(0)
+    return buffer.read()
 
 
 def test_auditor_can_query_audit_summary_without_sensitive_values(tmp_path, monkeypatch):
@@ -338,6 +361,83 @@ def test_college_operator_file_access_requires_matching_resource_scope(tmp_path,
     assert denied_record["metadata"]["resource"] == "download.file"
     assert "college:law:2026" not in serialized
     assert denied_record["metadata"]["request_resource_scope"]["present"] is True
+
+
+def test_college_operator_analyze_filters_rows_to_authorized_college_scope(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+
+    client = TestClient(app)
+    response = client.post(
+        "/excel/analyze",
+        params={"college_scope": "计算机学院"},
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "college_operator",
+            "X-Zhifutong-Resource-Scope": "college:computer:2026",
+            "X-Request-ID": "college-scope-analyze-001",
+        },
+        files={
+            "excel_file": (
+                "scoped-employment.xlsx",
+                BytesIO(build_scope_test_workbook()),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    output_path = settings.output_dir / payload["output_filename"]
+    brief_path = settings.output_dir / payload["brief_filename"]
+    try:
+        assert payload["data_scope"] == "college_scope"
+        assert payload["scope_limited"] is True
+        assert payload["authorized_colleges"] == ["计算机学院"]
+        assert payload["original_rows"] == 2
+        assert payload["included_rows"] == 2
+        assert payload["college_count"] == 1
+        assert payload["total_count"] == 2
+        assert {row["学院名称"] for row in payload["top_unimplemented"]} == {"计算机学院"}
+
+        generated_metadata = app_module.GENERATED_FILES[payload["output_filename"]]
+        assert generated_metadata["resource_scope"] == "college:computer:2026"
+        assert generated_metadata["college_scope"] == ("计算机学院",)
+
+        college_summary = pd.read_excel(output_path, sheet_name="学院汇总")
+        detail = pd.read_excel(output_path, sheet_name="脱敏明细_含分类")
+        assert set(college_summary["学院名称"]) == {"计算机学院"}
+        assert set(detail["学院名称"]) == {"计算机学院"}
+
+        download = client.get(
+            f"/download/{payload['output_filename']}",
+            headers={
+                "Authorization": "Bearer expected-token",
+                "X-Zhifutong-Role": "college_operator",
+                "X-Zhifutong-Resource-Scope": "college:computer:2026",
+            },
+        )
+        assert download.status_code == 200
+    finally:
+        if output_path.exists():
+            output_path.unlink()
+        if brief_path.exists():
+            brief_path.unlink()
+        app_module.GENERATED_FILES.clear()
+
+    records = read_jsonl(settings.audit_log_file)
+    success_record = next(
+        record for record in records
+        if record.get("request_id") == "college-scope-analyze-001"
+        and record.get("event") == "excel.analyze.success"
+    )
+    serialized = json.dumps(success_record, ensure_ascii=False)
+    assert success_record["metadata"]["data_scope"] == "college_scope"
+    assert success_record["metadata"]["scoped_row_count"] == 2
+    assert success_record["metadata"]["authorized_college_count"] == 1
+    assert "college:computer:2026" not in serialized
 
 
 def test_cleanup_expired_audit_events_keeps_recent_valid_lines(tmp_path, monkeypatch):
