@@ -5,6 +5,7 @@ import {
   Promotion,
   ChatDotRound,
   Folder,
+  Collection,
   ArrowRight,
   ArrowLeft,
   VideoPlay,
@@ -14,12 +15,14 @@ import AnalysisView from './views/AnalysisView.vue'
 import NoticeView from './views/NoticeView.vue'
 import ConsultView from './views/ConsultView.vue'
 import FilesView from './views/FilesView.vue'
+import KbView from './views/KbView.vue'
 import { demo, DEMO_STEPS, startDemo, stopDemo, nextStep, prevStep } from './demoStore'
 
 const menus = [
   { key: 'analysis', label: '就业数据分析', icon: DataLine, comp: AnalysisView },
   { key: 'notice', label: '通知生成', icon: Promotion, comp: NoticeView },
   { key: 'consult', label: '学生咨询问答', icon: ChatDotRound, comp: ConsultView },
+  { key: 'kb', label: '知识库管理', icon: Collection, comp: KbView },
   { key: 'files', label: '文件管理', icon: Folder, comp: FilesView },
 ]
 

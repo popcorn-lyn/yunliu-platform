@@ -1,8 +1,11 @@
 """LLM 接入相关测试（全部 mock，不触外网）。
 
 覆盖：
-1. LLM 禁用时 analyze/notice/consult 行为=原确定性逻辑，新增字段兼容（空/降级）。
-2. polish 被 mock 时 brief_polished 出现，且 brief_polished_review 标记关键数字一致。
+1. analyze/notice 不再同步调润色：不含 polished 字段；consult 行为=原确定性逻辑。
+2. 润色已迁到按需端点 /brief/polish 与 /notice/polish（polish_text 被 monkeypatch）：
+   - mock 返回润色文本时 /brief/polish 返回 polished 且 review 数字一致；
+   - fragment 被篡改 → review fail/high/needs_revision；
+   - LLM 禁用时两个端点返回 status=unavailable、polished=""。
 3. /consult/import 上传一个小 txt 后 chunk_count>0。
 """
 
@@ -44,10 +47,10 @@ def _cleanup_generated(payload, output_dir: Path):
 
 
 # ---------------------------------------------------------------------------
-# 1. LLM 禁用（conftest 已强制客户端不可用）时，新增字段兼容、行为=确定性
+# 1. analyze/notice 恢复快速：不再同步调润色，响应中不含 polished 字段
 # ---------------------------------------------------------------------------
 
-def test_analyze_when_llm_disabled_keeps_deterministic_and_appends_empty_fields():
+def test_analyze_keeps_deterministic_and_drops_polished_fields():
     app_module.GENERATED_FILES.clear()
     client = TestClient(app)
     response = client.post(
@@ -68,17 +71,17 @@ def test_analyze_when_llm_disabled_keeps_deterministic_and_appends_empty_fields(
         assert payload["status"] == "success"
         assert payload["brief_text"]
         assert payload["llm_brief_prompt"]
-        # 新增字段：LLM 关闭 -> 空串 + 未润色复核
-        assert payload["brief_polished"] == ""
-        review = payload["brief_polished_review"]
-        assert review["polished"] is False
-        assert review["needs_revision"] is False
-        assert review["quality_checks"] == []
+        assert payload["brief_expected_fragments"]
+        assert payload["brief_quality_checks"]
+        assert payload["brief_review_summary"]
+        # 润色已迁出 -> analyze 不再返回 polished 字段
+        assert "brief_polished" not in payload
+        assert "brief_polished_review" not in payload
     finally:
         _cleanup_generated(payload, app_module.settings.output_dir)
 
 
-def test_notice_when_llm_disabled_appends_empty_polished_field():
+def test_notice_keeps_text_and_drops_polished_field():
     client = TestClient(app)
     response = client.post(
         "/notice/generate",
@@ -89,7 +92,9 @@ def test_notice_when_llm_disabled_appends_empty_polished_field():
     payload = response.json()
     assert payload["status"] == "success"
     assert payload["notice_text"]
-    assert payload["notice_polished"] == ""
+    assert payload["llm_prompt"]
+    # 润色已迁出 -> notice/generate 不再返回 polished 字段
+    assert "notice_polished" not in payload
 
 
 def test_consult_when_llm_disabled_keeps_original_answer_and_empty_answer_llm(monkeypatch):
@@ -143,11 +148,32 @@ def test_consult_not_found_still_routes_to_human_with_new_fields(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 2. polish 被 mock：brief_polished 出现，复核标记关键数字一致
+# 2. 润色迁到按需端点 /brief/polish 与 /notice/polish
 # ---------------------------------------------------------------------------
 
-def test_analyze_with_mocked_polish_appends_polished_and_consistent_review(monkeypatch):
+def _analyze_for_polish_inputs(client) -> dict:
+    """跑一次 analyze 拿到前端会透传给 /brief/polish 的 prompt 与 expected_fragments。"""
+
+    response = client.post(
+        "/excel/analyze",
+        files={
+            "excel_file": (
+                "demo.xlsx",
+                BytesIO(make_workbook_bytes()),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    _cleanup_generated(payload, app_module.settings.output_dir)
+    return payload
+
+
+def test_brief_polish_returns_polished_and_consistent_review(monkeypatch):
     app_module.GENERATED_FILES.clear()
+    client = TestClient(app)
+    analyze_payload = _analyze_for_polish_inputs(client)
 
     captured = {}
 
@@ -160,43 +186,38 @@ def test_analyze_with_mocked_polish_appends_polished_and_consistent_review(monke
         return "【润色稿】\n" + body
 
     monkeypatch.setattr(app_module, "polish_text", fake_polish)
-    client = TestClient(app)
 
     response = client.post(
-        "/excel/analyze",
-        files={
-            "excel_file": (
-                "demo.xlsx",
-                BytesIO(make_workbook_bytes()),
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            )
+        "/brief/polish",
+        json={
+            "prompt": analyze_payload["llm_brief_prompt"],
+            "expected_fragments": analyze_payload["brief_expected_fragments"],
         },
     )
 
     assert response.status_code == 200
     payload = response.json()
-    try:
-        assert "prompt" in captured  # polish 确实被调用
-        assert payload["brief_polished"].startswith("【润色稿】")
-        review = payload["brief_polished_review"]
-        assert review["polished"] is True
-        # 关键数字一致：数字一致性检查无 fail
-        assert review["failed"] == 0
-        assert review["needs_revision"] is False
-        numeric_fail = [
-            item for item in review["quality_checks"]
-            if item["check"] == "数字一致性" and item["status"] == "fail"
-        ]
-        assert numeric_fail == []
-        assert review["checked"] == len(review["quality_checks"])
-    finally:
-        _cleanup_generated(payload, app_module.settings.output_dir)
+    assert "prompt" in captured  # polish 确实被调用
+    assert payload["status"] == "success"
+    assert payload["polished"].startswith("【润色稿】")
+    review = payload["review"]
+    # 关键数字一致：数字一致性检查无 fail
+    assert review["failed"] == 0
+    assert review["needs_revision"] is False
+    numeric_fail = [
+        item for item in review["quality_checks"]
+        if item["check"] == "数字一致性" and item["status"] == "fail"
+    ]
+    assert numeric_fail == []
+    assert review["checked"] == len(review["quality_checks"])
 
 
-def test_analyze_polished_review_flags_tampered_number(monkeypatch):
+def test_brief_polish_flags_tampered_number(monkeypatch):
     """若润色稿篡改了关键数字，复核应标记为需修订（验证复核真的在查数字）。"""
 
     app_module.GENERATED_FILES.clear()
+    client = TestClient(app)
+    analyze_payload = _analyze_for_polish_inputs(client)
 
     def tampering_polish(prompt: str):
         # 取简报正文并把总人数 3 改成 9，制造数字不一致。
@@ -204,47 +225,75 @@ def test_analyze_polished_review_flags_tampered_number(monkeypatch):
         return body.replace("共3人", "共9人")
 
     monkeypatch.setattr(app_module, "polish_text", tampering_polish)
-    client = TestClient(app)
 
     response = client.post(
-        "/excel/analyze",
-        files={
-            "excel_file": (
-                "demo.xlsx",
-                BytesIO(make_workbook_bytes()),
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            )
+        "/brief/polish",
+        json={
+            "prompt": analyze_payload["llm_brief_prompt"],
+            "expected_fragments": analyze_payload["brief_expected_fragments"],
         },
     )
 
     assert response.status_code == 200
     payload = response.json()
-    try:
-        review = payload["brief_polished_review"]
-        assert review["polished"] is True
-        assert review["needs_revision"] is True
-        total_check = next(
-            item for item in review["quality_checks"]
-            if item["check"] == "数字一致性" and item["target"] == "毕业生总数"
-        )
-        assert total_check["status"] == "fail"
-        assert total_check["severity"] == "high"
-    finally:
-        _cleanup_generated(payload, app_module.settings.output_dir)
+    assert payload["status"] == "success"
+    review = payload["review"]
+    assert review["needs_revision"] is True
+    total_check = next(
+        item for item in review["quality_checks"]
+        if item["check"] == "数字一致性" and item["target"] == "毕业生总数"
+    )
+    assert total_check["status"] == "fail"
+    assert total_check["severity"] == "high"
 
 
-def test_notice_with_mocked_polish_appends_polished(monkeypatch):
-    monkeypatch.setattr(app_module, "polish_text", lambda prompt: "【正式通知】已润色")
+def test_brief_polish_unavailable_when_llm_disabled():
+    """conftest 已强制 LLM 不可用 -> /brief/polish 返回 unavailable，不报错。"""
+
     client = TestClient(app)
-
     response = client.post(
-        "/notice/generate",
-        json={"topic": "就业数据报送", "audience": "各学院", "deadline": "6月20日"},
+        "/brief/polish",
+        json={
+            "prompt": "请润色：共3人，已落实2人。",
+            "expected_fragments": [{"target": "毕业生总数", "fragment": "共3人"}],
+        },
     )
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["notice_polished"] == "【正式通知】已润色"
+    assert payload["status"] == "unavailable"
+    assert payload["polished"] == ""
+    assert payload["review"] is None
+
+
+def test_notice_polish_returns_polished(monkeypatch):
+    monkeypatch.setattr(app_module, "polish_text", lambda prompt: "【正式通知】已润色")
+    client = TestClient(app)
+
+    response = client.post(
+        "/notice/polish",
+        json={"prompt": "请将以下通知初稿润色：就业数据报送，截止6月20日。"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "success"
+    assert payload["polished"] == "【正式通知】已润色"
+
+
+def test_notice_polish_unavailable_when_llm_disabled():
+    """conftest 已强制 LLM 不可用 -> /notice/polish 返回 unavailable，不报错。"""
+
+    client = TestClient(app)
+    response = client.post(
+        "/notice/polish",
+        json={"prompt": "请将以下通知初稿润色：就业数据报送，截止6月20日。"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "unavailable"
+    assert payload["polished"] == ""
 
 
 def test_consult_with_mocked_llm_appends_answer_llm(monkeypatch):

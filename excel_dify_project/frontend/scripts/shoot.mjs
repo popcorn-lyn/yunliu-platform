@@ -42,7 +42,7 @@ try {
   let fullPage = true
   if (MODE === 'sample' || MODE === 'tamper') {
     await clickByText(page, '一键载入脱敏样例')
-    await sleep(4500)
+    await sleep(Number(process.env.SHOOT_WAIT || 4500))
   }
   if (MODE === 'tamper') {
     await clickByText(page, '模拟数字误改')

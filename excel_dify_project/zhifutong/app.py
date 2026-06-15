@@ -522,28 +522,8 @@ async def analyze_excel(
         )
         guarded_brief_prompt = guard_llm_prompt(llm_brief_prompt)
 
-        # 对已脱敏的简报 Prompt 调 DeepSeek 润色（追加字段）。LLM 不可用/异常 → None → 空串。
-        # 复用审核校验智能体复核润色结果，确认关键数字未被改动（追加 brief_polished_review）。
-        brief_polished = polish_text(guarded_brief_prompt["text"]) or ""
-        if brief_polished:
-            brief_polished_checks = check_brief_quality_against_fragments(
-                brief_polished, brief_expected_fragments
-            )
-            brief_polished_review = {
-                "polished": True,
-                **build_brief_review_summary(brief_polished_checks),
-                "quality_checks": brief_polished_checks,
-            }
-        else:
-            brief_polished_review = {
-                "polished": False,
-                "checked": 0,
-                "passed": 0,
-                "failed": 0,
-                "needs_revision": False,
-                "verdict": "未启用或未返回 LLM 润色结果，沿用确定性简报初稿。",
-                "quality_checks": [],
-            }
+        # 简报润色已迁移到按需端点 POST /brief/polish（前端透传 llm_brief_prompt 与
+        # brief_expected_fragments）。analyze 不再同步调 DeepSeek，恢复秒级响应。
 
         register_generated_file(request, output_filename, "statistics_workbook")
         register_generated_file(request, brief_filename, "employment_brief")
@@ -610,8 +590,6 @@ async def analyze_excel(
             "brief_filename": brief_filename,
             "llm_brief_prompt": guarded_brief_prompt["text"],
             "llm_brief_prompt_redaction": guarded_brief_prompt["redaction"],
-            "brief_polished": brief_polished,
-            "brief_polished_review": brief_polished_review,
             "raw_detail_exported": settings.export_raw_detail,
             "sheets": [
                 "最终汇总报表",
@@ -686,6 +664,77 @@ async def review_brief(request: Request):
     }
 
 
+@app.post("/brief/polish")
+async def polish_brief(request: Request):
+    """按需对就业简报 Prompt 调 DeepSeek 润色（从 analyze 迁出）。
+
+    请求体透传 analyze 返回的 llm_brief_prompt 与 brief_expected_fragments：
+    ``{"prompt": str, "expected_fragments": [{"target":..., "fragment":...}]}``。
+    流程：guard_llm_prompt 脱敏 → polish_text → 若得到润色文本则用
+    check_brief_quality_against_fragments 复核关键数字。LLM 不可用/失败/超时 →
+    status=unavailable、polished=""、review=null（不报错）。
+    """
+
+    try:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+
+        prompt = data.get("prompt")
+        expected_fragments = data.get("expected_fragments", [])
+
+        if not isinstance(prompt, str) or not prompt.strip():
+            audit_event("brief.polish.invalid", request=request, status_code=400)
+            return public_error("请提供需要润色的简报 Prompt。", status_code=400)
+
+        if not isinstance(expected_fragments, list):
+            audit_event("brief.polish.invalid", request=request, status_code=400)
+            return public_error("expected_fragments 必须是期望片段列表。", status_code=400)
+
+        normalized_fragments = [item for item in expected_fragments if isinstance(item, dict)]
+
+        # 进 LLM 前必经脱敏。
+        guarded_prompt = guard_llm_prompt(prompt)
+        polished = polish_text(guarded_prompt["text"]) or ""
+
+        if not polished:
+            audit_event(
+                "brief.polish.unavailable",
+                request=request,
+                status_code=200,
+                fragment_count=len(normalized_fragments),
+                llm_prompt_redaction=guarded_prompt["redaction"],
+            )
+            return {"status": "unavailable", "polished": "", "review": None}
+
+        quality_checks = check_brief_quality_against_fragments(polished, normalized_fragments)
+        review = {
+            **build_brief_review_summary(quality_checks),
+            "quality_checks": quality_checks,
+        }
+        audit_event(
+            "brief.polish.success",
+            request=request,
+            status_code=200,
+            fragment_count=len(normalized_fragments),
+            checked=review["checked"],
+            failed=review["failed"],
+            needs_revision=review["needs_revision"],
+            llm_prompt_redaction=guarded_prompt["redaction"],
+        )
+        return {"status": "success", "polished": polished, "review": review}
+    except Exception as exc:
+        audit_event(
+            "brief.polish.error",
+            request=request,
+            status_code=400,
+            error_type=type(exc).__name__,
+            message=str(exc) if isinstance(exc, PublicError) else "简报润色失败，请稍后重试。",
+        )
+        return safe_error_response(exc, traceback.format_exc())
+
+
 @app.post("/notice/generate")
 async def generate_notice(request: Request):
     try:
@@ -701,8 +750,8 @@ async def generate_notice(request: Request):
     )
     notice_text = notice_package["text"]
     guarded_notice_prompt = guard_llm_prompt(build_notice_polish_prompt(notice_text, notice_package))
-    # 对已脱敏的通知 Prompt 调 DeepSeek 润色（追加字段）。LLM 不可用/异常 → None → 空串。
-    notice_polished = polish_text(guarded_notice_prompt["text"]) or ""
+    # 通知润色已迁移到按需端点 POST /notice/polish（前端透传 llm_prompt）。
+    # notice/generate 不再同步调 DeepSeek，恢复秒级响应。
     audit_event(
         "notice.generate",
         request=request,
@@ -719,10 +768,60 @@ async def generate_notice(request: Request):
         "notice_template": notice_package["template"],
         "notice_metadata": notice_package["metadata"],
         "notice_text": notice_text,
-        "notice_polished": notice_polished,
         "llm_prompt": guarded_notice_prompt["text"],
         "llm_prompt_redaction": guarded_notice_prompt["redaction"],
     }
+
+
+@app.post("/notice/polish")
+async def polish_notice(request: Request):
+    """按需对通知 Prompt 调 DeepSeek 润色（从 notice/generate 迁出）。
+
+    请求体透传 notice/generate 返回的 llm_prompt：``{"prompt": str}``。
+    流程：guard_llm_prompt 脱敏 → polish_text → status=success/polished。
+    LLM 不可用/失败/超时 → status=unavailable、polished=""（不报错）。
+    """
+
+    try:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+
+        prompt = data.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            audit_event("notice.polish.invalid", request=request, status_code=400)
+            return public_error("请提供需要润色的通知 Prompt。", status_code=400)
+
+        # 进 LLM 前必经脱敏。
+        guarded_prompt = guard_llm_prompt(prompt)
+        polished = polish_text(guarded_prompt["text"]) or ""
+
+        if not polished:
+            audit_event(
+                "notice.polish.unavailable",
+                request=request,
+                status_code=200,
+                llm_prompt_redaction=guarded_prompt["redaction"],
+            )
+            return {"status": "unavailable", "polished": ""}
+
+        audit_event(
+            "notice.polish.success",
+            request=request,
+            status_code=200,
+            llm_prompt_redaction=guarded_prompt["redaction"],
+        )
+        return {"status": "success", "polished": polished}
+    except Exception as exc:
+        audit_event(
+            "notice.polish.error",
+            request=request,
+            status_code=400,
+            error_type=type(exc).__name__,
+            message=str(exc) if isinstance(exc, PublicError) else "通知润色失败，请稍后重试。",
+        )
+        return safe_error_response(exc, traceback.format_exc())
 
 
 @app.post("/consult/ask")

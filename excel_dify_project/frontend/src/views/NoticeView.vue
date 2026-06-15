@@ -2,7 +2,7 @@
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Document, MagicStick } from '@element-plus/icons-vue'
-import { generateNotice, errMessage } from '../api'
+import { generateNotice, polishNotice, errMessage } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 
 const NOTICE_TYPES = ['催报通知', '会议通知', '核查通知', '情况通报', '工作总结']
@@ -10,6 +10,27 @@ const NOTICE_TYPES = ['催报通知', '会议通知', '核查通知', '情况通
 const busy = ref(false)
 const result = ref(null)
 const activeTab = ref('notice')
+const noticePolish = ref(null)
+const noticePolishing = ref(false)
+
+async function doPolishNotice() {
+  const d = result.value
+  if (!d) return
+  noticePolishing.value = true
+  try {
+    const data = await polishNotice(d.llm_prompt)
+    if (data.status === 'unavailable' || !data.polished) {
+      ElMessage.warning('AI 润色暂未启用或调用失败，已保留确定性初稿。')
+      return
+    }
+    noticePolish.value = data
+    ElMessage.success('AI 润色完成。')
+  } catch (e) {
+    ElMessage.error(errMessage(e))
+  } finally {
+    noticePolishing.value = false
+  }
+}
 
 const form = reactive({
   notice_type: '催报通知',
@@ -36,6 +57,7 @@ async function run() {
     })
     if (data.status !== 'success') throw new Error(data.message || '生成失败。')
     result.value = data
+    noticePolish.value = null
     activeTab.value = 'notice'
     ElMessage.success('通知初稿已生成。')
   } catch (e) {
@@ -124,6 +146,16 @@ onMounted(runDemoStep)
       </el-descriptions>
 
       <el-tabs v-model="activeTab" class="notice-tabs">
+        <el-tab-pane name="polished">
+          <template #label><el-icon class="tab-ico"><MagicStick /></el-icon>AI 润色稿</template>
+          <div v-if="!noticePolish" class="polish-cta">
+            <el-button type="primary" :icon="MagicStick" :loading="noticePolishing" @click="doPolishNotice">
+              ✨ 生成 AI 润色稿（DeepSeek）
+            </el-button>
+            <p class="muted">点击后由 DeepSeek 润色公文文风；时间、对象、事项等关键信息不被改动。</p>
+          </div>
+          <pre v-else class="doc">{{ noticePolish.polished }}</pre>
+        </el-tab-pane>
         <el-tab-pane label="通知初稿" name="notice">
           <pre class="doc">{{ result.notice_text || '未返回通知文本。' }}</pre>
         </el-tab-pane>
@@ -172,6 +204,14 @@ onMounted(runDemoStep)
 .tab-ico {
   margin-right: 4px;
   vertical-align: -2px;
+}
+.polish-cta {
+  padding: 10px 0;
+}
+.polish-cta .muted {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--brand-muted);
 }
 .prompt-tip {
   margin-bottom: 12px;

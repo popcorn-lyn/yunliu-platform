@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled, Download, MagicStick, RefreshLeft } from '@element-plus/icons-vue'
-import { analyzeExcel, fetchSampleFile, reviewBrief, errMessage } from '../api'
+import { analyzeExcel, fetchSampleFile, reviewBrief, polishBrief, errMessage } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 import EChart from '../components/EChart.vue'
 
@@ -34,6 +34,8 @@ async function run(file) {
     result.value = data
     reviewOverride.value = null
     tamperInfo.value = null
+    briefPolish.value = null
+    activeBriefTab.value = 'brief'
     ElMessage.success(data.message || '分析完成。')
   } catch (e) {
     ElMessage.error(errMessage(e))
@@ -326,6 +328,30 @@ function checkStatusText(row) {
   return row.severity === 'medium' ? '提醒' : '未过'
 }
 
+// 按需 AI 润色：briefPolish = /brief/polish 结果 {polished, review}
+const briefPolish = ref(null)
+const briefPolishing = ref(false)
+const briefPolishedReview = computed(() => briefPolish.value?.review || null)
+
+async function doPolishBrief() {
+  const d = result.value
+  if (!d) return
+  briefPolishing.value = true
+  try {
+    const data = await polishBrief(d.llm_brief_prompt, d.brief_expected_fragments)
+    if (data.status === 'unavailable' || !data.polished) {
+      ElMessage.warning('AI 润色暂未启用或调用失败，已保留确定性初稿。')
+      return
+    }
+    briefPolish.value = data
+    ElMessage.success('AI 润色完成，审核校验智能体已核对关键数字。')
+  } catch (e) {
+    ElMessage.error(errMessage(e))
+  } finally {
+    briefPolishing.value = false
+  }
+}
+
 const downloads = computed(() => {
   const d = result.value
   if (!d) return []
@@ -511,7 +537,15 @@ const downloads = computed(() => {
       <el-card shadow="never">
         <template #header>
           <div class="card-head">
-            <h3 class="card-title">就业简报</h3>
+            <div class="title-with-tag">
+              <h3 class="card-title">就业简报</h3>
+              <el-tag
+                v-if="briefPolishedReview"
+                :type="briefPolishedReview.needs_revision ? 'warning' : 'success'"
+                size="small"
+                effect="light"
+              >{{ briefPolishedReview.needs_revision ? 'AI润色·待复核' : 'AI润色·数字已核对' }}</el-tag>
+            </div>
             <div class="dl-row">
               <el-button
                 v-for="d in downloads"
@@ -529,6 +563,26 @@ const downloads = computed(() => {
           </div>
         </template>
         <el-tabs v-model="activeBriefTab">
+          <el-tab-pane name="polished">
+            <template #label><el-icon class="tab-ico"><MagicStick /></el-icon>AI 润色稿</template>
+            <div v-if="!briefPolish" class="polish-cta">
+              <el-button type="primary" :icon="MagicStick" :loading="briefPolishing" @click="doPolishBrief">
+                ✨ 生成 AI 润色稿（DeepSeek）
+              </el-button>
+              <p class="muted">点击后由 DeepSeek 润色文风；审核校验智能体随即核对关键数字未被改动。</p>
+            </div>
+            <template v-else>
+              <el-alert
+                v-if="briefPolishedReview"
+                :type="briefPolishedReview.needs_revision ? 'warning' : 'success'"
+                :closable="false"
+                show-icon
+                class="tamper-tip"
+                :title="`审核校验智能体已复核 AI 润色稿：${briefPolishedReview.verdict || '关键数字一致'}`"
+              />
+              <pre class="doc">{{ briefPolish.polished }}</pre>
+            </template>
+          </el-tab-pane>
           <el-tab-pane label="简报初稿" name="brief">
             <pre class="doc">{{ result.brief_text || '未返回简报内容。' }}</pre>
           </el-tab-pane>
@@ -548,6 +602,18 @@ const downloads = computed(() => {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+.title-with-tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.polish-cta {
+  padding: 10px 0;
+}
+.polish-cta .muted {
+  margin: 10px 0 0;
+  font-size: 13px;
 }
 .card-title {
   margin: 0;

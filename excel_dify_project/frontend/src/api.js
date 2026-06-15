@@ -32,6 +32,20 @@ export async function reviewBrief(briefText, expectedFragments) {
   return data
 }
 
+// 按需 AI 润色（DeepSeek）：analyze/notice 保持秒回，润色由用户点击触发。
+export async function polishBrief(prompt, expectedFragments) {
+  const { data } = await http.post('/brief/polish', {
+    prompt,
+    expected_fragments: expectedFragments || [],
+  })
+  return data
+}
+
+export async function polishNotice(prompt) {
+  const { data } = await http.post('/notice/polish', { prompt })
+  return data
+}
+
 export async function generateNotice(payload) {
   const { data } = await http.post('/notice/generate', payload)
   return data
@@ -44,6 +58,16 @@ export async function askConsult(question) {
 
 export async function listFiles() {
   const { data } = await http.get('/files')
+  return data
+}
+
+// 工作人员导入知识库文件（需知识管理员/管理员角色；本地演示用角色头放行）。
+export async function importConsultFile(file) {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await http.post('/consult/import', form, {
+    headers: { 'X-Zhifutong-Role': 'consult_admin' },
+  })
   return data
 }
 

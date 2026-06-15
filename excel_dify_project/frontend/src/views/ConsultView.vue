@@ -32,6 +32,13 @@ const sources = computed(() => {
   return []
 })
 
+const aiAnswered = computed(() => Boolean(result.value?.answer_llm))
+const answerText = computed(() => result.value?.answer_llm || result.value?.answer || '')
+const retrievalModeLabel = computed(() => {
+  const m = result.value?.retrieval_mode
+  return m === 'vector' ? '向量检索' : m === 'keyword' ? '关键词检索' : ''
+})
+
 function pick(text) {
   question.value = text
   run()
@@ -126,10 +133,18 @@ onMounted(runDemoStep)
       />
 
       <el-card shadow="never">
-        <template #header><h3 class="card-title">参考答案</h3></template>
-        <pre class="doc">{{ result.answer || '未返回参考答案。' }}</pre>
+        <template #header>
+          <div class="card-head">
+            <h3 class="card-title">{{ aiAnswered ? 'AI 智能答复' : '参考答案' }}</h3>
+            <div class="ans-tags">
+              <el-tag v-if="aiAnswered" type="primary" size="small" effect="dark">DeepSeek 生成</el-tag>
+              <el-tag v-if="retrievalModeLabel" type="info" size="small" effect="plain">{{ retrievalModeLabel }}</el-tag>
+            </div>
+          </div>
+        </template>
+        <pre class="doc">{{ answerText || '未返回参考答案。' }}</pre>
         <p class="muted answer-note">
-          回答仅供参考，请以学校就业网当前页面和学生服务大厅最新要求为准。
+          回答由系统基于检索到的业务资料生成，仅供参考；请以学校就业网当前页面和学生服务大厅最新要求为准。
         </p>
       </el-card>
 
@@ -192,6 +207,11 @@ onMounted(runDemoStep)
   margin: 0;
   font-size: 16px;
   font-weight: 700;
+}
+.ans-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .quick-row {
   display: flex;
