@@ -19,10 +19,17 @@ excel_dify_project/logs/*
 *.log
 *.err
 
-# Local configuration
+# Local configuration / API 密钥 —— 绝不上传 GitHub（DeepSeek、千问/OpenAI embedding 等）
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.key
+*.pem
+secrets.*
+secrets/
 
 # Node / 前端工具链
 node_modules/
