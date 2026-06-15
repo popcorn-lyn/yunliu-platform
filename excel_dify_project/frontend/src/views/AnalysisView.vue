@@ -183,6 +183,42 @@ const qualitySummary = computed(() => result.value?.quality_report_summary || {}
 const abnormal = computed(() => result.value?.abnormal_data || [])
 const warnings = computed(() => result.value?.warnings || [])
 
+// 衍生：学院跟进清单 —— 由落实率排名 + 未落实 Top N + 异常检测派生出可执行催办建议。
+const followUps = computed(() => {
+  const ranking = chart.value.college_ranking || []
+  const unimplMap = Object.fromEntries((chart.value.top_unimplemented || []).map((r) => [r.category, num(r.value)]))
+  const highAbnormal = new Set((result.value?.abnormal_data || []).filter((a) => a.severity === 'high').map((a) => a.dimension))
+  return ranking
+    .map((r) => {
+      const rate = num(r.value)
+      const college = r.category
+      const unimplemented = unimplMap[college] || 0
+      let level
+      let action
+      if (highAbnormal.has(college) || rate < 0.6) {
+        level = 'high'
+        action = '优先联系学院核查未落实与未登记学生'
+      } else if (rate < 0.85) {
+        level = 'warn'
+        action = '提醒学院加快推进重点学生'
+      } else {
+        level = 'pass'
+        action = '进展良好，保持跟进'
+      }
+      return {
+        college,
+        rateDisplay: r.value_display || `${(rate * 100).toFixed(2)}%`,
+        rate,
+        unimplemented,
+        level,
+        action,
+      }
+    })
+    .sort((a, b) => b.unimplemented - a.unimplemented || a.rate - b.rate)
+})
+const followUpTagType = (lvl) => (lvl === 'high' ? 'danger' : lvl === 'warn' ? 'warning' : 'success')
+const followUpLabel = (lvl) => (lvl === 'high' ? '重点跟进' : lvl === 'warn' ? '需关注' : '良好')
+
 // ===== 简报审核 =====
 // 演示"数字误改→审核拦截"：reviewOverride 非空时优先展示复核结果。
 const reviewOverride = ref(null)
@@ -349,6 +385,27 @@ const downloads = computed(() => {
         </template>
 
         <el-empty v-if="!abnormal.length && !warnings.length" description="未发现需要提醒的质量问题。" :image-size="60" />
+      </el-card>
+
+      <el-card v-if="followUps.length" shadow="never">
+        <template #header>
+          <div class="card-head">
+            <h3 class="card-title">学院跟进清单 · 催办建议</h3>
+            <span class="muted">按未落实人数与落实率自动排序，指导逐院跟进</span>
+          </div>
+        </template>
+        <el-table :data="followUps" size="small" stripe :max-height="360">
+          <el-table-column type="index" label="#" width="50" />
+          <el-table-column prop="college" label="学院" min-width="150" show-overflow-tooltip />
+          <el-table-column prop="rateDisplay" label="去向落实率" width="112" align="right" />
+          <el-table-column prop="unimplemented" label="未落实人数" width="108" align="right" />
+          <el-table-column label="状态" width="96">
+            <template #default="{ row }">
+              <el-tag :type="followUpTagType(row.level)" size="small" effect="light">{{ followUpLabel(row.level) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="action" label="建议动作" min-width="220" show-overflow-tooltip />
+        </el-table>
       </el-card>
 
       <el-card shadow="never">

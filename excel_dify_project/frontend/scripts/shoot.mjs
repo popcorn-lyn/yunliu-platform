@@ -63,11 +63,23 @@ try {
     }
     fullPage = false
   }
+  if (process.env.SHOOT_SCROLL_TO) {
+    await page.evaluate((t) => {
+      const el = [...document.querySelectorAll('.card-title')].find((x) => x.textContent.includes(t))
+      if (el) el.scrollIntoView({ block: 'start' })
+    }, process.env.SHOOT_SCROLL_TO)
+    await sleep(500)
+    fullPage = false
+  }
   if (process.env.SHOOT_DUMP === '1') {
     const info = await page.evaluate(() => ({
       warns: [...document.querySelectorAll('.warn-list li')].map((li) => li.textContent.trim()).slice(0, 4),
       tamperTip: document.querySelector('.tamper-tip') ? document.querySelector('.tamper-tip').textContent.trim() : null,
       failTags: [...document.querySelectorAll('.review-table .el-tag')].filter((t) => t.textContent.includes('未过')).length,
+      followUps: [...document.querySelectorAll('.el-table__row')]
+        .map((tr) => [...tr.querySelectorAll('.cell')].map((c) => c.textContent.trim()).join(' | '))
+        .filter((s) => s.includes('学院'))
+        .slice(0, 5),
     }))
     console.log('DUMP', JSON.stringify(info))
   }
