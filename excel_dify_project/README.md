@@ -35,6 +35,12 @@ python -m venv .venv
 start.bat
 ```
 
+macOS / Linux 可运行：
+
+```bash
+./start.sh
+```
+
 3. 打开浏览器访问：
 
 ```text
@@ -60,7 +66,7 @@ pip install -r requirements.txt
 3. 查看统计指标、数据质量提醒、异常检测、图表数据和就业简报初稿。
 4. 下载统计表和就业简报 Word，并查看大模型润色提示词。
 5. 进入“通知生成”，输入事项、对象、截止时间和通知类型并生成通知。
-6. 进入“学生咨询问答”，输入网签、三方、档案、解约等问题查看参考答案、来源引用和未命中转人工提示。
+ 6. 进入“学生咨询问答”，输入网签、三方、档案、解约等问题查看参考答案、来源引用和未命中转人工提示。
 
 可直接下载脱敏样例：
 
@@ -94,7 +100,15 @@ excel_dify_project/
   咨询/                   # 咨询知识资料
   简报/                   # 简报参考材料
   outputs/                # 本地运行产物，默认不进入 Git
+  logs/                   # 本地审计日志，默认不进入 Git
+  Dockerfile              # 容器部署入口
+  docker-compose.yml      # 本地或演示环境 Compose 配置
+  start.sh                # macOS/Linux 一键启动脚本
 ```
+
+## 部署
+
+部署说明见 `../docs/DEPLOYMENT.md`。公开部署必须设置 `ZHIFUTONG_API_TOKEN`，并将 `ZHIFUTONG_ALLOWED_ORIGINS` 改为明确域名。
 
 ## 安全与隐私默认值
 

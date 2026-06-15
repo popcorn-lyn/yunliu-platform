@@ -1,0 +1,95 @@
+# 智服通部署说明
+
+本文档记录本地演示、Docker Compose 和公开部署前检查。所有公开部署都必须使用脱敏样例或经过授权的数据，并配置 `ZHIFUTONG_API_TOKEN`。
+
+## 1. 本地演示启动
+
+Windows：
+
+```bat
+cd excel_dify_project
+start.bat
+```
+
+macOS / Linux：
+
+```bash
+cd excel_dify_project
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+./start.sh
+```
+
+服务默认监听：
+
+```text
+http://127.0.0.1:8010
+```
+
+## 2. Docker Compose 部署
+
+进入项目目录：
+
+```bash
+cd excel_dify_project
+```
+
+设置必要环境变量：
+
+```bash
+export ZHIFUTONG_API_TOKEN="replace-with-a-real-secret"
+export ZHIFUTONG_ALLOWED_ORIGINS="https://your-demo-domain.example"
+```
+
+启动：
+
+```bash
+docker compose up --build
+```
+
+Compose 默认行为：
+
+- 容器监听 `0.0.0.0:8010`，宿主机端口可用 `ZHIFUTONG_PORT` 调整。
+- `outputs/` 和 `logs/` 使用 Docker named volume，避免运行产物进入 Git。
+- 审计日志默认写入 `logs/audit.log`，保留 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 天。
+- 未设置 `ZHIFUTONG_API_TOKEN` 时 Compose 会拒绝启动。
+
+## 3. 关键环境变量
+
+| 变量 | 默认值 | 公开部署建议 |
+| --- | --- | --- |
+| `ZHIFUTONG_API_TOKEN` | 空 | 必须设置真实随机密钥 |
+| `ZHIFUTONG_ALLOWED_ORIGINS` | 本地地址 | 改为明确 HTTPS 域名 |
+| `ZHIFUTONG_DEFAULT_ROLE` | `employment_admin` | 由可信网关或后端注入角色 |
+| `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS` | `0` | 保持关闭 |
+| `ZHIFUTONG_EXPORT_RAW_DETAIL` | `0` | 保持关闭，确需开启时走审批 |
+| `ZHIFUTONG_OUTPUT_TTL_HOURS` | `24` | 按演示或部署要求设置短期留存 |
+| `ZHIFUTONG_AUDIT_LOG_ENABLED` | `1` | 保持开启 |
+| `ZHIFUTONG_AUDIT_RETENTION_DAYS` | `30` | 按学校或比赛要求设置 |
+
+## 4. 上线前检查
+
+- `.env` 不进入 Git，真实 token 只保存在本地或部署平台密钥管理。
+- 公开环境必须设置 `ZHIFUTONG_API_TOKEN`。
+- CORS 不使用 `*`，只允许演示域名或内网域名。
+- `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
+- `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0`，默认不展示历史输出。
+- `outputs/` 和 `logs/` 不挂载到公开静态目录。
+- `/audit/events` 只允许 `admin` 或 `auditor` 角色访问。
+- 演示前先用脱敏样例跑通 `/api/status`、`/demo/status`、`/sample-data/employment.xlsx`、`/files`。
+
+## 5. 验证命令
+
+```bash
+cd excel_dify_project
+.venv/bin/python -m pytest
+env PYTHONPYCACHEPREFIX=/private/tmp/zhifutong_pycache .venv/bin/python -m compileall main.py mainback.py zhifutong
+node --check static/app.js
+```
+
+如果本机安装了 Docker，可额外执行：
+
+```bash
+cd excel_dify_project
+ZHIFUTONG_API_TOKEN=replace-with-a-real-secret docker compose config
+```
