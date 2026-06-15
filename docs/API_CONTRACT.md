@@ -1,0 +1,486 @@
+# 智服通 API 契约
+
+本文档固化阶段 0 的核心接口契约，供前端、Dify Workflow、测试和后续 worker 使用。字段名应保持向后兼容；新增字段可以追加，但不应随意改名或删除。
+
+## 1. 通用约定
+
+### 基础信息
+
+- 默认本地地址：`http://127.0.0.1:8010`
+- 响应格式：JSON，下载接口除外。
+- 上传格式：`multipart/form-data`
+- JSON 请求：`Content-Type: application/json`
+- 当前认证：`ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后，上传、文件列表、下载和接口文档需要访问令牌。
+
+### 认证方式
+
+配置 `ZHIFUTONG_API_TOKEN` 后，可任选一种方式传入：
+
+```http
+Authorization: Bearer <token>
+X-API-Token: <token>
+```
+
+也支持本地演示用查询参数：
+
+```text
+?api_token=<token>
+```
+
+公开部署时不建议把 token 放入 URL。
+
+### 通用成功响应
+
+```json
+{
+  "status": "success"
+}
+```
+
+部分状态接口使用：
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### 通用错误响应
+
+当前实现的公开错误响应：
+
+```json
+{
+  "status": "error",
+  "message": "可展示给用户的错误说明"
+}
+```
+
+阶段 0 后续测试和 Dify 节点应兼容扩展后的稳定错误响应：
+
+```json
+{
+  "status": "error",
+  "error_code": "UPLOAD_UNSUPPORTED_FILE_TYPE",
+  "message": "文件格式不支持，请上传 .xlsx 或 .xls 文件。",
+  "request_id": "可选，后续审计日志使用"
+}
+```
+
+错误码定义见 `docs/ERROR_CODES.md`。
+
+## 2. GET /api/status
+
+用于健康检查、Dify HTTP 节点连通性测试和演示页启动检查。
+
+### 请求
+
+```http
+GET /api/status
+```
+
+### 成功响应
+
+```json
+{
+  "status": "ok",
+  "message": "智服通学生服务中心智能办公系统已启动",
+  "version": "3.1.0",
+  "docs": "/docs",
+  "upload_api": "/excel/analyze",
+  "files_api": "/files",
+  "max_upload_size_mb": 20
+}
+```
+
+### Dify 使用字段
+
+- `status`：判断服务是否可用。
+- `version`：记录演示或工作流运行的后端版本。
+- `max_upload_size_mb`：用于提示用户上传限制。
+
+### 失败样例
+
+服务不可达时由 Dify HTTP 节点捕获网络错误，不进入 FastAPI JSON 响应。
+
+## 3. POST /excel/analyze
+
+上传就业 Excel，生成统计表、就业简报初稿和 Dify/LLM 可使用的结构化字段。
+
+兼容路径：`POST /excel/daily-dispatch`。
+
+### 请求
+
+`multipart/form-data`，推荐字段名：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `excel_file` | file | 是 | 就业数据 Excel，支持 `.xlsx`、`.xls` |
+
+兼容上传字段名：`file`、`upload_file`、`excel`、`data`、`document`。为了 Dify 稳定接入，推荐固定使用 `excel_file`。
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "message": "毕业去向统计与就业简报初稿生成完成",
+  "received_field": "excel_file",
+  "received_fields": ["excel_file"],
+  "original_filename": "就业数据样例.xlsx",
+  "original_rows": 1200,
+  "included_rows": 1198,
+  "college_count": 28,
+  "degree_count": 3,
+  "total_count": 1198,
+  "employed_count": 720,
+  "further_study_count": 260,
+  "abroad_count": 40,
+  "waiting_count": 150,
+  "unregistered_count": 28,
+  "implemented_count": 1020,
+  "unimplemented_count": 178,
+  "implementation_rate": "85.14%",
+  "degree_summary": [
+    {
+      "学历": "本科",
+      "就业": 320,
+      "升学": 150,
+      "出国出境": 30,
+      "待就业": 80,
+      "未登记": 20,
+      "小计": 600,
+      "去向落实人数": 500,
+      "未落实人数": 100,
+      "去向落实率": "83.33%"
+    }
+  ],
+  "top_unimplemented": [
+    {
+      "学院名称": "示例学院",
+      "未落实人数": 20,
+      "去向落实率": "80.00%"
+    }
+  ],
+  "download_url": "http://127.0.0.1:8010/download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
+  "output_filename": "毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
+  "brief_text": "就业工作简报初稿正文",
+  "brief_download_url": "http://127.0.0.1:8010/download/就业工作简报初稿_20260615_103000_ab12cd34.docx",
+  "brief_filename": "就业工作简报初稿_20260615_103000_ab12cd34.docx",
+  "llm_brief_prompt": "请依据下方统计数据和简报初稿进行润色...",
+  "raw_detail_exported": false,
+  "sheets": [
+    "最终汇总报表",
+    "学院学历去向统计",
+    "总体汇总",
+    "学历汇总",
+    "学院汇总",
+    "未落实提醒",
+    "脱敏明细_含分类"
+  ]
+}
+```
+
+### Dify 使用字段
+
+- `total_count`、`implemented_count`、`unimplemented_count`、`implementation_rate`：简报、播报和审核节点的核心数字。
+- `degree_summary`：分学历分析节点输入。
+- `top_unimplemented`：学院跟进建议节点输入。
+- `brief_text`：确定性简报初稿，可直接展示给用户。
+- `llm_brief_prompt`：LLM 润色节点输入。
+- `download_url`、`brief_download_url`：最终材料下载链接。
+- `output_filename`、`brief_filename`：后续 `/download/{filename}` 或 `/files` 对账使用。
+- `raw_detail_exported`：判断输出 Excel 是否包含原始明细；安全默认值为 `false`。
+
+### 失败响应
+
+未上传文件：
+
+```json
+{
+  "status": "error",
+  "message": "未收到上传文件。后端实际收到的字段名为：[]。请检查请求 Body 是否为 multipart/form-data，文件字段是否正确传入。"
+}
+```
+
+文件类型不支持：
+
+```json
+{
+  "status": "error",
+  "message": "文件格式不支持：students.csv。请上传 .xlsx 或 .xls 文件。"
+}
+```
+
+文件过大：
+
+```json
+{
+  "status": "error",
+  "message": "上传文件过大，当前限制为 20 MB。"
+}
+```
+
+后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_FILE_TOO_LARGE`。
+
+## 4. POST /consult
+
+面向 Dify 的稳定契约名，用于学生咨询问答。
+
+当前实现路径：`POST /consult/ask`。阶段 0 接入时可直接调用 `/consult/ask`；后续如新增 `/consult` 应保持本文档字段兼容。
+
+### 请求
+
+```json
+{
+  "question": "学生网签后还能申请纸质三方吗？"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `question` | string | 是 | 学生咨询问题，不应包含姓名、学号、手机号等敏感个人信息 |
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "answer": "根据现有业务资料，可按以下口径答复...",
+  "sources": ["20250407-值班常见问题及业务流程.docx"],
+  "llm_prompt": "你是高校学生服务中心咨询助手。请只依据下面的业务资料回答学生问题..."
+}
+```
+
+### 未命中响应
+
+```json
+{
+  "status": "not_found",
+  "answer": "暂未在现有咨询资料中检索到足够匹配的内容。建议补充对应办事指南，或转人工确认后再答复学生。",
+  "sources": [],
+  "llm_prompt": "你是高校学生服务中心咨询助手..."
+}
+```
+
+### 失败响应
+
+```json
+{
+  "status": "error",
+  "message": "请先输入学生问题。"
+}
+```
+
+### Dify 使用字段
+
+- `answer`：可直接展示的规则检索答案。
+- `sources`：展示引用资料，后续 RAG 必须扩展为来源文件、章节、片段。
+- `llm_prompt`：咨询回答 LLM 节点输入。
+- `status=not_found`：必须走人工核实或资料补充分支，不允许 LLM 自行编造。
+
+## 5. POST /notice
+
+面向 Dify 的稳定契约名，用于通知生成。
+
+当前实现路径：`POST /notice/generate`。阶段 0 接入时可直接调用 `/notice/generate`；后续如新增 `/notice` 应保持本文档字段兼容。
+
+### 请求
+
+```json
+{
+  "topic": "报送2026届毕业生就业进展数据",
+  "audience": "各学部、学院",
+  "deadline": "2026年6月20日17:00前"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `topic` | string | 否 | 通知事项，空值时使用默认事项 |
+| `audience` | string | 否 | 通知对象，空值时默认为“各学部、学院” |
+| `deadline` | string | 否 | 截止时间，空值时默认为“规定时间前” |
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "notice_text": "关于报送2026届毕业生就业进展数据的通知...",
+  "llm_prompt": "请将以下通知初稿润色为高校行政通知文风..."
+}
+```
+
+### Dify 使用字段
+
+- `notice_text`：确定性通知初稿。
+- `llm_prompt`：通知润色 LLM 节点输入。
+
+### 失败响应
+
+当前实现对非法 JSON 会回退为空对象并生成默认通知。后续如果启用严格校验，建议返回：
+
+```json
+{
+  "status": "error",
+  "error_code": "REQUEST_INVALID_JSON",
+  "message": "请求体不是合法 JSON。"
+}
+```
+
+## 6. GET /files
+
+列出可下载的公开输出文件。
+
+### 请求
+
+```http
+GET /files
+```
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "count": 2,
+  "files": [
+    {
+      "filename": "毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
+      "size_kb": 42.5,
+      "download_url": "http://127.0.0.1:8010/download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx"
+    },
+    {
+      "filename": "就业工作简报初稿_20260615_103000_ab12cd34.docx",
+      "size_kb": 18.2,
+      "download_url": "http://127.0.0.1:8010/download/就业工作简报初稿_20260615_103000_ab12cd34.docx"
+    }
+  ]
+}
+```
+
+### Dify 使用字段
+
+- `files[].filename`：用于下载节点传参。
+- `files[].download_url`：用于直接返回给用户。
+- `count`：判断本次会话是否已有可下载文件。
+
+### 安全默认
+
+默认仅展示当前服务进程启动后生成的文件。只有显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。
+
+## 7. GET /download/{filename}
+
+下载统计 Excel 或就业简报 DOCX。
+
+### 请求
+
+```http
+GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
+```
+
+### 成功响应
+
+返回二进制文件流。
+
+允许的公开输出类型：
+
+- `.xlsx`
+- `.docx`
+
+### 失败响应
+
+文件不存在或已清理：
+
+```json
+{
+  "status": "error",
+  "message": "文件不存在或已被清理。"
+}
+```
+
+不允许下载：
+
+```json
+{
+  "status": "error",
+  "message": "只允许下载本次服务会话生成的文件。"
+}
+```
+
+非法路径或类型：
+
+```json
+{
+  "status": "error",
+  "message": "文件路径不合法。"
+}
+```
+
+### Dify 使用字段
+
+Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。
+
+## 8. Dify Workflow 字段建议
+
+### 就业数据分析智能体
+
+输入：
+
+- `excel_file`
+
+HTTP 输出变量：
+
+- `total_count`
+- `implemented_count`
+- `unimplemented_count`
+- `implementation_rate`
+- `degree_summary`
+- `top_unimplemented`
+- `brief_text`
+- `llm_brief_prompt`
+- `download_url`
+- `brief_download_url`
+
+LLM 节点约束：
+
+- 只能使用上述数字。
+- 不得虚构同比、历史趋势、招聘活动、学院访谈或政策变化。
+- 若需要补充判断，使用“建议人工确认”。
+
+### 咨询问答智能体
+
+输入：
+
+- `question`
+
+HTTP 输出变量：
+
+- `status`
+- `answer`
+- `sources`
+- `llm_prompt`
+
+分支：
+
+- `status == "success"`：进入 LLM 润色或直接返回。
+- `status == "not_found"`：转人工或提示补充知识库。
+- `status == "error"`：提示用户补充问题。
+
+### 通知公文智能体
+
+输入：
+
+- `topic`
+- `audience`
+- `deadline`
+
+HTTP 输出变量：
+
+- `notice_text`
+- `llm_prompt`
+
+LLM 节点约束：
+
+- 不改变截止时间、通知对象和报送事项。
+- 不补充未给出的电话、地点、附件名或联系人。

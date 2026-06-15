@@ -8,6 +8,8 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from .security import redact_dataframe
+
 def classify_destination(value: Any) -> str:
     """
     将“毕业去向简称”归并为五类：
@@ -668,6 +670,20 @@ def build_college_degree_destination_report(df: pd.DataFrame) -> pd.DataFrame:
     ]
 
     return pivot
+
+
+def build_detail_export(detail: pd.DataFrame, include_raw_detail: bool = False) -> pd.DataFrame:
+    if include_raw_detail:
+        return detail.copy()
+
+    minimal_columns = [
+        "学院名称",
+        "学历",
+        "毕业去向简称",
+        "去向分类",
+        "是否落实",
+    ]
+    return redact_dataframe(detail, allowed_columns=minimal_columns)
 
 
 # =========================================================

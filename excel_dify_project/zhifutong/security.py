@@ -1,9 +1,14 @@
 """Small security helpers for upload and output-file handling."""
 
+import re
+import secrets
 import mimetypes
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
+import pandas as pd
+from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from .config import settings
@@ -15,6 +20,35 @@ GENERATED_PREFIXES = (
     "毕业去向正式统计_",
     "就业工作简报初稿_",
 )
+KEEP_OUTPUT_NAMES = {".gitkeep"}
+
+SENSITIVE_FIELD_KEYWORDS = (
+    "姓名",
+    "学生姓名",
+    "学号",
+    "身份证",
+    "证件号",
+    "手机号",
+    "手机",
+    "联系电话",
+    "电话",
+    "邮箱",
+    "email",
+    "QQ",
+    "微信",
+    "地址",
+    "家庭住址",
+    "生源地",
+    "户籍",
+    "档案",
+    "单位名称",
+    "签约单位",
+    "就业单位",
+)
+
+PHONE_RE = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
+ID_CARD_RE = re.compile(r"(?<!\d)\d{6}(?:18|19|20)\d{2}\d{7}[\dXx](?!\d)")
+EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 
 CONTENT_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -25,6 +59,27 @@ CONTENT_TYPES = {
 
 class PublicError(Exception):
     """Error whose message is safe to return to API clients."""
+
+
+async def require_api_token(request: Request) -> None:
+    if not settings.api_auth_enabled:
+        return
+
+    auth_header = request.headers.get("authorization", "").strip()
+    token = request.headers.get("x-api-token", "").strip()
+
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+
+    if not token:
+        token = (request.query_params.get("api_token") or "").strip()
+
+    if not secrets.compare_digest(token, settings.api_token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="未授权访问，请提供有效 API token。",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 def public_error(message: str, status_code: int = 400) -> JSONResponse:
@@ -74,6 +129,8 @@ def resolve_output_file(
 
 
 def is_public_output(path: Path, prefixes: Iterable[str] = GENERATED_PREFIXES) -> bool:
+    if path.name in KEEP_OUTPUT_NAMES:
+        return False
     if not path.is_file():
         return False
     if path.suffix.lower() not in PUBLIC_OUTPUT_SUFFIXES:
@@ -98,3 +155,75 @@ def safe_error_response(exc: Exception, error_detail: Optional[str] = None) -> J
         content["error_detail"] = error_detail
 
     return JSONResponse(status_code=400, content=content)
+
+
+def cleanup_expired_outputs(now: Optional[datetime] = None) -> int:
+    ttl_hours = settings.output_ttl_hours
+    if ttl_hours <= 0:
+        return 0
+
+    cutoff = (now or datetime.now()) - timedelta(hours=ttl_hours)
+    removed = 0
+
+    for path in settings.output_dir.iterdir():
+        if path.name in KEEP_OUTPUT_NAMES or not is_public_output(path):
+            continue
+        try:
+            modified_at = datetime.fromtimestamp(path.stat().st_mtime)
+            if modified_at < cutoff:
+                path.unlink()
+                removed += 1
+        except OSError:
+            continue
+
+    return removed
+
+
+def is_sensitive_field(field_name: Any) -> bool:
+    text = str(field_name or "").strip().lower()
+    if not text:
+        return False
+    return any(keyword.lower() in text for keyword in SENSITIVE_FIELD_KEYWORDS)
+
+
+def mask_sensitive_value(value: Any) -> Any:
+    if pd.isna(value):
+        return value
+
+    text = str(value)
+    if not text:
+        return text
+
+    text = ID_CARD_RE.sub(lambda match: match.group(0)[:4] + "*" * 10 + match.group(0)[-4:], text)
+    text = PHONE_RE.sub(lambda match: match.group(0)[:3] + "****" + match.group(0)[-4:], text)
+    text = EMAIL_RE.sub(lambda match: _mask_email(match.group(0)), text)
+    return text
+
+
+def _mask_email(value: str) -> str:
+    name, domain = value.split("@", 1)
+    if len(name) <= 2:
+        return f"{name[:1]}*@{domain}"
+    return f"{name[:2]}***@{domain}"
+
+
+def redact_dataframe(
+    df: pd.DataFrame,
+    allowed_columns: Optional[Iterable[str]] = None,
+) -> pd.DataFrame:
+    result = df.copy()
+
+    if allowed_columns is not None:
+        wanted = [column for column in allowed_columns if column in result.columns]
+        result = result[wanted]
+
+    for column in result.columns:
+        if is_sensitive_field(column):
+            result[column] = result[column].apply(mask_sensitive_value)
+
+    object_columns = result.select_dtypes(include=["object"]).columns
+    for column in object_columns:
+        if not is_sensitive_field(column):
+            result[column] = result[column].apply(mask_sensitive_value)
+
+    return result

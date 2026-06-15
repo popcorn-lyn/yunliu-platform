@@ -90,8 +90,11 @@ excel_dify_project/
 ## 安全与隐私默认值
 
 - `outputs/`、日志、缓存和虚拟环境已加入 `.gitignore`，避免把运行产物和可能含学生数据的文件提交到仓库。
+- `ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后会保护上传、文件列表、下载和接口文档。
 - `/files` 默认只展示当前服务进程启动后生成的文件，不展示历史输出。
 - `/download/{filename}` 默认只允许下载当前服务进程生成的 `.xlsx` 和 `.docx` 文件。
+- 输出文件默认按 `ZHIFUTONG_OUTPUT_TTL_HOURS=24` 在服务启动时清理过期公开产物。
+- 统计 Excel 默认不导出原始明细，只导出最小字段的脱敏明细。
 - 上传文件默认限制为 20 MB，只接受 `.xlsx` 和 `.xls`。
 - 接口异常默认不返回 Python traceback；如需本地调试，可设置 `ZHIFUTONG_DEBUG_ERRORS=1`。
 - CORS 默认只允许 `http://127.0.0.1:8010` 和 `http://localhost:8010`。
@@ -103,4 +106,14 @@ ZHIFUTONG_MAX_UPLOAD_MB=20
 ZHIFUTONG_DEBUG_ERRORS=0
 ZHIFUTONG_ALLOWED_ORIGINS=http://127.0.0.1:8010,http://localhost:8010
 ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0
+ZHIFUTONG_API_TOKEN=
+ZHIFUTONG_OUTPUT_TTL_HOURS=24
+ZHIFUTONG_EXPORT_RAW_DETAIL=0
+```
+
+## 测试
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```

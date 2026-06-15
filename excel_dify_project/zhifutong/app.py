@@ -2,12 +2,15 @@
 
 import traceback
 import uuid
+from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 import pandas as pd
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Request, UploadFile
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
@@ -17,6 +20,7 @@ from .consult import answer_consult_question
 from .documents import make_simple_docx
 from .employment import (
     beautify_excel,
+    build_detail_export,
     build_college_degree_destination_report,
     build_final_summary_report,
     build_statistics,
@@ -24,9 +28,11 @@ from .employment import (
 from .notice import build_notice_text
 from .security import (
     PublicError,
+    cleanup_expired_outputs,
     guess_content_type,
     is_public_output,
     public_error,
+    require_api_token,
     resolve_output_file,
     safe_error_response,
     validate_upload_filename,
@@ -37,10 +43,21 @@ from .templates import HOME_PAGE
 
 GENERATED_FILES: set[str] = set()
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    cleanup_expired_outputs()
+    yield
+
+
 app = FastAPI(
     title=settings.app_name,
     description="面向学生服务中心的就业数据分析、简报生成、通知生成与咨询问答服务",
     version=settings.app_version,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -48,13 +65,42 @@ app.add_middleware(
     allow_origins=list(settings.allowed_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-API-Token"],
 )
 
 
 @app.get("/", response_class=HTMLResponse)
 async def root():
     return HOME_PAGE
+
+
+@app.get("/docs", include_in_schema=False)
+async def swagger_docs(request: Request, _: None = Depends(require_api_token)):
+    return get_swagger_ui_html(
+        openapi_url=_with_query_token("/openapi.json", request),
+        title=f"{settings.app_name} - API Docs",
+    )
+
+
+@app.get("/redoc", include_in_schema=False)
+async def redoc_docs(request: Request, _: None = Depends(require_api_token)):
+    return get_redoc_html(
+        openapi_url=_with_query_token("/openapi.json", request),
+        title=f"{settings.app_name} - ReDoc",
+    )
+
+
+@app.get("/openapi.json", include_in_schema=False)
+async def openapi_json(_: None = Depends(require_api_token)):
+    return JSONResponse(app.openapi())
+
+
+def _with_query_token(url: str, request: Request) -> str:
+    token = request.query_params.get("api_token")
+    if not token:
+        return url
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}api_token={quote(token)}"
 
 
 @app.get("/api/status")
@@ -67,6 +113,10 @@ async def api_status():
         "upload_api": "/excel/analyze",
         "files_api": "/files",
         "max_upload_size_mb": settings.max_upload_size_mb,
+        "api_auth_enabled": settings.api_auth_enabled,
+        "historical_outputs_exposed": settings.allow_historical_outputs,
+        "output_ttl_hours": settings.output_ttl_hours,
+        "raw_detail_export_enabled": settings.export_raw_detail,
     }
 
 
@@ -121,6 +171,7 @@ async def analyze_excel(
     request: Request,
     excel_file: Optional[UploadFile] = File(None),
     file: Optional[UploadFile] = File(None),
+    _: None = Depends(require_api_token),
 ):
     try:
         if excel_file is not None:
@@ -160,7 +211,12 @@ async def analyze_excel(
             stat["degree_summary"].to_excel(writer, sheet_name="学历汇总", index=False)
             stat["college_summary"].to_excel(writer, sheet_name="学院汇总", index=False)
             stat["unimplemented_summary"].to_excel(writer, sheet_name="未落实提醒", index=False)
-            stat["detail"].to_excel(writer, sheet_name="原始明细_含分类", index=False)
+            detail_export = build_detail_export(
+                stat["detail"],
+                include_raw_detail=settings.export_raw_detail,
+            )
+            detail_sheet_name = "原始明细_含分类" if settings.export_raw_detail else "脱敏明细_含分类"
+            detail_export.to_excel(writer, sheet_name=detail_sheet_name, index=False)
 
         beautify_excel(output_path)
 
@@ -172,8 +228,8 @@ async def analyze_excel(
         GENERATED_FILES.update({output_filename, brief_filename})
 
         base_url = str(request.base_url).rstrip("/")
-        download_url = f"{base_url}/download/{output_filename}"
-        brief_download_url = f"{base_url}/download/{brief_filename}"
+        download_url = _with_query_token(f"{base_url}/download/{output_filename}", request)
+        brief_download_url = _with_query_token(f"{base_url}/download/{brief_filename}", request)
 
         return {
             "status": "success",
@@ -202,6 +258,7 @@ async def analyze_excel(
             "brief_download_url": brief_download_url,
             "brief_filename": brief_filename,
             "llm_brief_prompt": llm_brief_prompt,
+            "raw_detail_exported": settings.export_raw_detail,
             "sheets": [
                 "最终汇总报表",
                 "学院学历去向统计",
@@ -209,7 +266,7 @@ async def analyze_excel(
                 "学历汇总",
                 "学院汇总",
                 "未落实提醒",
-                "原始明细_含分类",
+                detail_sheet_name,
             ],
         }
 
@@ -257,7 +314,7 @@ async def consult_ask(request: Request):
 
 
 @app.get("/download/{filename}")
-async def download_file(filename: str):
+async def download_file(filename: str, _: None = Depends(require_api_token)):
     try:
         file_path = resolve_output_file(
             filename,
@@ -277,7 +334,7 @@ async def download_file(filename: str):
 
 
 @app.get("/files")
-async def list_files(request: Request):
+async def list_files(request: Request, _: None = Depends(require_api_token)):
     base_url = str(request.base_url).rstrip("/")
     files = []
 
@@ -288,7 +345,7 @@ async def list_files(request: Request):
                 {
                     "filename": path.name,
                     "size_kb": round(path.stat().st_size / 1024, 2),
-                    "download_url": f"{base_url}/download/{path.name}",
+                    "download_url": _with_query_token(f"{base_url}/download/{path.name}", request),
                 }
             )
 
@@ -297,5 +354,7 @@ async def list_files(request: Request):
     return {
         "status": "success",
         "count": len(files),
+        "scope": "historical" if settings.allow_historical_outputs else "current_session",
+        "historical_outputs_exposed": settings.allow_historical_outputs,
         "files": files,
     }
