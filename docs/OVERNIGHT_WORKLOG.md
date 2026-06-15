@@ -63,3 +63,9 @@
 - 前端真 AI 呈现：简报"✨AI润色稿"按钮+审核徽章、咨询"AI智能答复"+检索模式、"知识库管理"上传页；指标 count-up。
 - pytest 106→**119**；真实 DeepSeek 冒烟 + 端到端截图均通过。
 - **待用户提供**：embedding key(千问/OpenAI，启用向量 RAG) + 官网政策来源清单(自动更新)；详见 `KNOWLEDGE_BASE_SETUP.md`。
+
+### 续：RAG 从可用到好用（commit 19-20）
+- 安全加固：`.gitignore` 增 `**/.env`、`*.key`、`secrets.*`；核验 `.env` 从未入库（密钥绝不上 GitHub）→ commit `…`。
+- RAG 攻坚：分块重构(76→45，去重23、去噪声0、docx 表格纳入)；**本地 fastembed `BAAI/bge-small-zh-v1.5`**（onnx 无 torch、**无需 key**、本地跑、隐私最佳，3层缓存增量）；`select_relevant_chunks` 改 **RRF 混合检索**（关键词精准 + 向量召回），retrieval_mode=hybrid；conftest 修复(在 consult 使用处给 provider 打桩，测试离线不受 .env 影响)；新增 eval_rag.py(诚实对比)。
+- 已在本地 `.env` 启用（RAG_ENABLED=1, provider=local）。pytest 119 离线全绿；实测：in-vocab 精准 + 改写问题("网签后想换工作")语义命中。
+- **embedding 已无需等 key**（本地 bge 即用）；如需云端千问，配 key 即自动切换。仅剩官网政策自动更新待来源清单。
