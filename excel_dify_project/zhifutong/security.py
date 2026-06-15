@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from .config import settings
 
 ALLOWED_UPLOAD_SUFFIXES = {".xlsx", ".xls"}
+ALLOWED_CONSULT_UPLOAD_SUFFIXES = {".docx", ".pdf", ".txt", ".md", ".markdown"}
 PUBLIC_OUTPUT_SUFFIXES = {".xlsx", ".docx"}
 
 GENERATED_PREFIXES = (
@@ -72,6 +73,7 @@ VALID_ROLES = {
 }
 AUDIT_READER_ROLES = {"admin", "auditor"}
 EMPLOYMENT_MANAGER_ROLES = {"admin", "employment_admin"}
+CONSULT_MANAGER_ROLES = {"admin", "consult_admin"}
 SCOPED_FILE_ROLES = {"college_operator"}
 SENSITIVE_AUDIT_KEYS = {
     "authorization",
@@ -256,6 +258,28 @@ async def require_employment_analysis_access(request: Request) -> str:
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="当前角色无权生成全量就业分析，请使用授权学院范围。",
+    )
+
+
+async def require_consult_manager(request: Request) -> str:
+    await require_api_token(request)
+    role = getattr(request.state, "role", None) or resolve_request_role(request)
+    request.state.role = role
+
+    if role in CONSULT_MANAGER_ROLES:
+        return role
+
+    audit_event(
+        "rbac.denied",
+        request=request,
+        status_code=status.HTTP_403_FORBIDDEN,
+        required_roles=sorted(CONSULT_MANAGER_ROLES),
+        role=role,
+        resource="consult.import",
+    )
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="当前角色无权导入咨询知识库，请使用知识管理员或管理员角色。",
     )
 
 
@@ -536,6 +560,18 @@ def validate_upload_filename(filename: str) -> None:
     suffix = Path(filename).suffix.lower()
     if suffix not in ALLOWED_UPLOAD_SUFFIXES:
         raise PublicError(f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。")
+
+
+def validate_consult_upload_filename(filename: str) -> str:
+    """校验咨询知识库上传文件名后缀，返回安全文件名（去除路径分量）。"""
+
+    safe_name = Path(filename or "").name
+    suffix = Path(safe_name).suffix.lower()
+    if not safe_name or suffix not in ALLOWED_CONSULT_UPLOAD_SUFFIXES:
+        raise PublicError(
+            f"文件格式不支持：{filename}。请上传 .docx/.pdf/.txt/.md 文件。"
+        )
+    return safe_name
 
 
 def validate_upload_size(file_bytes: bytes) -> None:

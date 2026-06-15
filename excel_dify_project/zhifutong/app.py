@@ -24,9 +24,14 @@ from .briefs import (
     check_brief_quality_against_fragments,
 )
 from .config import settings
-from .consult import answer_consult_question
+from .consult import (
+    answer_consult_question,
+    clear_consult_cache,
+    load_consult_knowledge,
+)
 from .data_quality import analyze_data_quality
 from .documents import make_simple_docx
+from .llm import polish_text
 from .employment import (
     beautify_excel,
     build_detail_export,
@@ -53,9 +58,11 @@ from .security import (
     public_error,
     read_audit_events,
     require_audit_reader,
+    require_consult_manager,
     require_employment_analysis_access,
     require_api_token,
     resolve_output_file,
+    validate_consult_upload_filename,
     resolve_request_college_scope,
     resolve_request_resource_scope,
     resolve_request_role,
@@ -514,6 +521,30 @@ async def analyze_excel(
             quality_checks=brief_package["quality_checks"],
         )
         guarded_brief_prompt = guard_llm_prompt(llm_brief_prompt)
+
+        # 对已脱敏的简报 Prompt 调 DeepSeek 润色（追加字段）。LLM 不可用/异常 → None → 空串。
+        # 复用审核校验智能体复核润色结果，确认关键数字未被改动（追加 brief_polished_review）。
+        brief_polished = polish_text(guarded_brief_prompt["text"]) or ""
+        if brief_polished:
+            brief_polished_checks = check_brief_quality_against_fragments(
+                brief_polished, brief_expected_fragments
+            )
+            brief_polished_review = {
+                "polished": True,
+                **build_brief_review_summary(brief_polished_checks),
+                "quality_checks": brief_polished_checks,
+            }
+        else:
+            brief_polished_review = {
+                "polished": False,
+                "checked": 0,
+                "passed": 0,
+                "failed": 0,
+                "needs_revision": False,
+                "verdict": "未启用或未返回 LLM 润色结果，沿用确定性简报初稿。",
+                "quality_checks": [],
+            }
+
         register_generated_file(request, output_filename, "statistics_workbook")
         register_generated_file(request, brief_filename, "employment_brief")
         audit_event(
@@ -579,6 +610,8 @@ async def analyze_excel(
             "brief_filename": brief_filename,
             "llm_brief_prompt": guarded_brief_prompt["text"],
             "llm_brief_prompt_redaction": guarded_brief_prompt["redaction"],
+            "brief_polished": brief_polished,
+            "brief_polished_review": brief_polished_review,
             "raw_detail_exported": settings.export_raw_detail,
             "sheets": [
                 "最终汇总报表",
@@ -668,6 +701,8 @@ async def generate_notice(request: Request):
     )
     notice_text = notice_package["text"]
     guarded_notice_prompt = guard_llm_prompt(build_notice_polish_prompt(notice_text, notice_package))
+    # 对已脱敏的通知 Prompt 调 DeepSeek 润色（追加字段）。LLM 不可用/异常 → None → 空串。
+    notice_polished = polish_text(guarded_notice_prompt["text"]) or ""
     audit_event(
         "notice.generate",
         request=request,
@@ -684,6 +719,7 @@ async def generate_notice(request: Request):
         "notice_template": notice_package["template"],
         "notice_metadata": notice_package["metadata"],
         "notice_text": notice_text,
+        "notice_polished": notice_polished,
         "llm_prompt": guarded_notice_prompt["text"],
         "llm_prompt_redaction": guarded_notice_prompt["redaction"],
     }
@@ -709,11 +745,67 @@ async def consult_ask(request: Request):
         status_code=200,
         status=result.get("status"),
         retrieval_status=result.get("retrieval_status"),
+        retrieval_mode=result.get("retrieval_mode"),
         handoff_required=result.get("handoff_required"),
         redaction=result.get("redaction", {}),
         source_count=len(result.get("sources", [])),
     )
     return result
+
+
+@app.post("/consult/import")
+async def consult_import(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    _: str = Depends(require_consult_manager),
+):
+    """手动导入咨询知识库文档（docx/pdf/txt/md），保存到咨询目录并清空知识缓存重载。"""
+
+    audit_metadata: dict[str, Any] = {}
+    try:
+        upload_file = file
+        if upload_file is None:
+            upload_file, _used_field, _received = await get_upload_file_from_request(request)
+
+        filename = upload_file.filename or ""
+        audit_metadata = {"upload_file": audit_file_ref(filename)}
+        safe_name = validate_consult_upload_filename(filename)
+
+        file_bytes = await upload_file.read()
+        audit_metadata["size_bytes"] = len(file_bytes)
+        validate_upload_size(file_bytes)
+
+        settings.consult_dir.mkdir(parents=True, exist_ok=True)
+        target_path = settings.consult_dir / safe_name
+        target_path.write_bytes(file_bytes)
+
+        # 清空缓存并重载，统计本次文件实际拆分出的知识片段数量。
+        clear_consult_cache()
+        knowledge = load_consult_knowledge()
+        chunk_count = sum(1 for item in knowledge if item.get("source") == safe_name)
+
+        audit_event(
+            "consult.import.success",
+            request=request,
+            status_code=200,
+            **audit_metadata,
+            chunk_count=chunk_count,
+        )
+        return {
+            "status": "success",
+            "filename": safe_name,
+            "chunk_count": chunk_count,
+        }
+    except Exception as exc:
+        audit_event(
+            "consult.import.error",
+            request=request,
+            status_code=400,
+            **audit_metadata,
+            error_type=type(exc).__name__,
+            message=str(exc) if isinstance(exc, PublicError) else "咨询知识导入失败，请检查文件格式或稍后重试。",
+        )
+        return safe_error_response(exc, traceback.format_exc())
 
 
 @app.get("/download/{filename}")

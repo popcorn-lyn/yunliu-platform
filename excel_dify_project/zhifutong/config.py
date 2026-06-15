@@ -5,6 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Tuple
 
+try:  # 启动时加载本地 .env（override=False：不覆盖已存在的真实环境变量）。
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+except Exception:  # python-dotenv 缺失或读取失败时静默跳过，保持纯环境变量运行。
+    pass
+
 
 def _int_env(name: str, default: int) -> int:
     value = os.getenv(name)
@@ -47,6 +54,31 @@ class Settings:
         "ZHIFUTONG_ALLOWED_ORIGINS",
         "http://127.0.0.1:8010,http://localhost:8010",
     )
+
+    # 大模型（DeepSeek，OpenAI 兼容接口）。未配置或异常时一律降级到确定性逻辑。
+    llm_enabled: bool = _bool_env("ZHIFUTONG_LLM_ENABLED")
+    llm_api_key: str = os.getenv("ZHIFUTONG_LLM_API_KEY", "").strip()
+    llm_base_url: str = os.getenv("ZHIFUTONG_LLM_BASE_URL", "https://api.deepseek.com").strip()
+    llm_model: str = os.getenv("ZHIFUTONG_LLM_MODEL", "deepseek-chat").strip()
+    llm_timeout_sec: int = _int_env("ZHIFUTONG_LLM_TIMEOUT_SEC", 30)
+
+    # 可插拔 Embedding（OpenAI 兼容）。无 key 或 RAG 未开启时回退关键词检索。
+    rag_enabled: bool = _bool_env("ZHIFUTONG_RAG_ENABLED")
+    embed_api_key: str = os.getenv("ZHIFUTONG_EMBED_API_KEY", "").strip()
+    embed_base_url: str = os.getenv(
+        "ZHIFUTONG_EMBED_BASE_URL",
+        "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    ).strip()
+    embed_model: str = os.getenv("ZHIFUTONG_EMBED_MODEL", "text-embedding-v3").strip()
+    embed_timeout_sec: int = _int_env("ZHIFUTONG_EMBED_TIMEOUT_SEC", 30)
+
+    @property
+    def llm_ready(self) -> bool:
+        return bool(self.llm_enabled and self.llm_api_key and self.llm_base_url and self.llm_model)
+
+    @property
+    def rag_ready(self) -> bool:
+        return bool(self.rag_enabled and self.embed_api_key and self.embed_base_url and self.embed_model)
 
     @property
     def output_dir(self) -> Path:

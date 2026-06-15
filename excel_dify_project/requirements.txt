@@ -5,3 +5,6 @@ openpyxl
 python-multipart
 xlrd
 pypdf
+openai
+numpy
+python-dotenv

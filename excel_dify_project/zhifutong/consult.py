@@ -4,10 +4,12 @@ import re
 from hashlib import sha1
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from .config import settings
 from .documents import extract_document_text
+from .embeddings import cosine_similarity, get_default_embedding_provider
+from .llm import answer_with_context
 from .security import guard_llm_prompt, redact_sensitive_text
 
 
@@ -15,6 +17,7 @@ SUPPORTED_CONSULT_SUFFIXES = {".docx", ".pdf", ".txt", ".md", ".markdown"}
 MIN_RELEVANCE_SCORE = 12
 MAX_REFERENCE_CHARS = 700
 MAX_SECTION_CHARS = 900
+TOP_K = 3
 
 
 def _consult_signature() -> tuple:
@@ -45,6 +48,12 @@ def _load_consult_knowledge_cached(signature: tuple) -> tuple:
 
 def load_consult_knowledge() -> List[Dict[str, str]]:
     return [dict(item) for item in _load_consult_knowledge_cached(_consult_signature())]
+
+
+def clear_consult_cache() -> None:
+    """清空咨询知识缓存，使下次检索按目录最新内容重新加载。"""
+
+    _load_consult_knowledge_cached.cache_clear()
 
 
 def extract_consult_text(file_path: Path) -> str:
@@ -173,24 +182,76 @@ def _query_terms(question: str) -> List[str]:
     return list(dict.fromkeys(term for term in terms if len(term) >= 2))
 
 
+MIN_VECTOR_SCORE = 0.30
+
+
+def _keyword_select(safe_question: str, knowledge: List[Dict[str, str]]) -> List[Tuple[int, Dict[str, str]]]:
+    scored: List[Tuple[int, Dict[str, str]]] = []
+    for normalized_item in knowledge:
+        score = score_chunk(safe_question, normalized_item["content"], normalized_item["section"])
+        if score >= MIN_RELEVANCE_SCORE:
+            scored.append((score, normalized_item))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return scored[:TOP_K]
+
+
+def _vector_select(
+    safe_question: str,
+    knowledge: List[Dict[str, str]],
+    provider,
+) -> Optional[List[Tuple[int, Dict[str, str]]]]:
+    """向量余弦 top-k 检索。provider 不可用/异常时返回 None，触发关键词兜底。"""
+
+    if not knowledge:
+        return None
+
+    try:
+        texts = [f"{item['section']}\n{item['content']}".strip() for item in knowledge]
+        vectors = provider.embed([safe_question] + texts)
+        if not vectors or len(vectors) != len(texts) + 1:
+            return None
+
+        query_vec = vectors[0]
+        scored: List[Tuple[int, Dict[str, str]]] = []
+        for item, vec in zip(knowledge, vectors[1:]):
+            similarity = cosine_similarity(query_vec, vec)
+            if similarity >= MIN_VECTOR_SCORE:
+                # 归一化为整数分值，复用既有 citation/score 字段契约。
+                scored.append((int(round(similarity * 100)), item))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return scored[:TOP_K]
+    except Exception:
+        return None
+
+
+def select_relevant_chunks(
+    safe_question: str,
+    knowledge: List[Dict[str, str]],
+) -> Tuple[List[Tuple[int, Dict[str, str]]], str]:
+    """RAG 可用则向量余弦 top-k；否则关键词检索兜底。返回 (top_scored, retrieval_mode)。"""
+
+    provider = get_default_embedding_provider()
+    if provider is not None:
+        vector_scored = _vector_select(safe_question, knowledge, provider)
+        if vector_scored is not None:
+            return vector_scored, "vector"
+
+    return _keyword_select(safe_question, knowledge), "keyword"
+
+
 def answer_consult_question(question: str) -> Dict[str, Any]:
     question_guard = guard_llm_prompt(question)
     safe_question = question_guard["text"]
-    knowledge = load_consult_knowledge()
-    scored = []
-
-    for item in knowledge:
-        normalized_item = {
+    knowledge = [
+        {
             "source": item.get("source", "未知来源"),
             "section": item.get("section", "未命名章节"),
             "content": item.get("content", ""),
         }
-        score = score_chunk(safe_question, normalized_item["content"], normalized_item["section"])
-        if score >= MIN_RELEVANCE_SCORE:
-            scored.append((score, normalized_item))
+        for item in load_consult_knowledge()
+    ]
 
-    scored.sort(key=lambda x: x[0], reverse=True)
-    top_scored = scored[:3]
+    top_scored, retrieval_mode = select_relevant_chunks(safe_question, knowledge)
     top_items = [item for _, item in top_scored]
     sources_detail = [
         build_source_detail(item, score)
@@ -202,7 +263,9 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
         return {
             "status": "not_found",
             "retrieval_status": "not_found",
+            "retrieval_mode": retrieval_mode,
             "answer": "暂未在现有咨询资料中检索到足够匹配的内容。建议补充对应办事指南，或转人工确认后再答复学生。",
+            "answer_llm": "",
             "sources": [],
             "sources_detail": [],
             "citations": [],
@@ -223,10 +286,20 @@ def answer_consult_question(question: str) -> Dict[str, Any]:
 
     prompt_guard = guard_llm_prompt(build_consult_llm_prompt(question, top_items, redact=False))
 
+    # 调 DeepSeek 基于命中片段生成更口语化的答复（追加字段，保留原 answer 兼容）。
+    # question 与 contexts 均已脱敏（safe_question / sources_detail.snippet）。
+    llm_contexts = [
+        f"{detail['source']} / {detail['section']}\n{detail['snippet']}"
+        for detail in sources_detail
+    ]
+    answer_llm = answer_with_context(safe_question, llm_contexts) or ""
+
     return {
         "status": "success",
         "retrieval_status": "hit",
+        "retrieval_mode": retrieval_mode,
         "answer": answer,
+        "answer_llm": answer_llm,
         "sources": list(dict.fromkeys(item["source"] for item in top_items)),
         "sources_detail": sources_detail,
         "citations": [build_citation(detail) for detail in sources_detail],
