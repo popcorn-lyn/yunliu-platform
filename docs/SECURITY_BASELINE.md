@@ -126,6 +126,8 @@ Dify/LLM 节点必须遵守：
 ### 鉴权与权限
 
 - [x] `/excel/analyze` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
+- [x] `/notice/generate` 和 `/consult/ask` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
+- [x] `/brief/review`、`/brief/polish` 和 `/notice/polish` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
 - [x] `/files` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
 - [x] `/download/{filename}` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
 - [x] `/docs`、`/redoc`、`/openapi.json` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。

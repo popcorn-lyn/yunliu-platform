@@ -129,7 +129,7 @@ npm run build    # 构建到 frontend/dist（已纳入版本库，演示机无�
 ## 安全与隐私默认值
 
 - `outputs/`、日志、缓存和虚拟环境已加入 `.gitignore`，避免把运行产物和可能含学生数据的文件提交到仓库。
-- `ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后会保护上传、文件列表、下载和接口文档。
+- `ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后会保护平台插件接口、Prompt 处理接口、上传、文件列表、下载和接口文档。
 - 基础 RBAC 已接入，`admin` 和 `auditor` 可以访问 `/audit/events`；公开部署时必须配置 API token，并由可信网关或后端设置角色。启用 API token 后，默认不信任客户端自传角色/范围 header；只有设置 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入的角色和范围。
 - `/files` 默认只展示当前服务进程启动后生成的文件，不展示历史输出。
 - `/download/{filename}` 默认只允许下载当前服务进程生成的 `.xlsx` 和 `.docx` 文件。

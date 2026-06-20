@@ -235,6 +235,41 @@ def test_sensitive_files_require_token_when_configured(tmp_path, monkeypatch):
     assert authorized.json()["scope"] == "current_session"
 
 
+def test_platform_plugin_and_prompt_endpoints_require_token_when_configured(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.api_token = "secret-token"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    monkeypatch.setattr(
+        consult,
+        "load_consult_knowledge",
+        lambda: [
+            {
+                "source": "推荐表补办.md",
+                "section": "推荐表补办",
+                "content": "推荐表遗失后，可在就业网提交补办申请，学院审核后按当前要求自助打印并办理盖章。",
+            }
+        ],
+    )
+    client = TestClient(app)
+    headers = {"Authorization": "Bearer secret-token"}
+
+    requests = [
+        ("post", "/notice/generate", {"json": {"topic": "就业数据核查"}}),
+        ("post", "/consult/ask", {"json": {"question": "推荐表怎么补办？"}}),
+        ("post", "/brief/review", {"json": {"brief_text": "本次统计共 1 人。", "expected_fragments": []}}),
+        ("post", "/brief/polish", {"json": {"prompt": "请润色这份简报。", "expected_fragments": []}}),
+        ("post", "/notice/polish", {"json": {"prompt": "请润色这份通知。"}}),
+    ]
+
+    for method, path, kwargs in requests:
+        unauthorized = getattr(client, method)(path, **kwargs)
+        authorized = getattr(client, method)(path, headers=headers, **kwargs)
+
+        assert unauthorized.status_code == 401, path
+        assert authorized.status_code == 200, path
+
+
 def test_cleanup_expired_outputs_only_removes_old_public_outputs(tmp_path, monkeypatch):
     settings = DummySettings(tmp_path)
     settings.output_ttl_hours = 24

@@ -238,8 +238,10 @@ def check_api_smoke() -> dict[str, Any]:
 
     from zhifutong import consult
     from zhifutong.app import app
+    from zhifutong.config import settings
 
     client = TestClient(app)
+    auth_headers = {"Authorization": f"Bearer {settings.api_token}"} if settings.api_token else {}
     checks: list[dict[str, Any]] = []
 
     def status_check() -> dict[str, Any]:
@@ -288,6 +290,7 @@ def check_api_smoke() -> dict[str, Any]:
         with sample_path.open("rb") as file_obj:
             response = client.post(
                 "/excel/analyze",
+                headers=auth_headers,
                 files={
                     "excel_file": (
                         sample_path.name,
@@ -321,6 +324,7 @@ def check_api_smoke() -> dict[str, Any]:
     def notice_check() -> dict[str, Any]:
         response = client.post(
             "/notice/generate",
+            headers=auth_headers,
             json={
                 "topic": "就业数据核查",
                 "audience": "各学部、学院",
@@ -355,7 +359,11 @@ def check_api_smoke() -> dict[str, Any]:
     consult.get_default_embedding_provider = lambda: None
     try:
         def consult_hit_check() -> dict[str, Any]:
-            response = client.post("/consult/ask", json={"question": "网签后还需要纸质三方吗？"})
+            response = client.post(
+                "/consult/ask",
+                headers=auth_headers,
+                json={"question": "网签后还需要纸质三方吗？"},
+            )
             payload = response.json()
             ok = (
                 response.status_code == 200
@@ -377,7 +385,11 @@ def check_api_smoke() -> dict[str, Any]:
         checks.append(call_check("consult_plugin_hit_smoke", consult_hit_check))
 
         def consult_miss_check() -> dict[str, Any]:
-            response = client.post("/consult/ask", json={"question": "火星校区通行证如何办理？"})
+            response = client.post(
+                "/consult/ask",
+                headers=auth_headers,
+                json={"question": "火星校区通行证如何办理？"},
+            )
             payload = response.json()
             ok = (
                 response.status_code == 200
@@ -396,7 +408,11 @@ def check_api_smoke() -> dict[str, Any]:
 
         def consult_sensitive_check() -> dict[str, Any]:
             sensitive_question = "手机号 " + "13800138000" + " 想咨询推荐表"
-            response = client.post("/consult/ask", json={"question": sensitive_question})
+            response = client.post(
+                "/consult/ask",
+                headers=auth_headers,
+                json={"question": sensitive_question},
+            )
             payload = response.json()
             redaction = payload.get("redaction", {})
             ok = response.status_code == 200 and redaction.get("contains_sensitive_data") is True

@@ -45,7 +45,7 @@
 - `./scripts/validate_platform_setup.py` 通过。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
-- `pytest` 当前为 `166 passed`。
+- `pytest` 当前为 `167 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

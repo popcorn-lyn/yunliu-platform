@@ -619,7 +619,7 @@ async def analyze_excel(
 
 
 @app.post("/brief/review")
-async def review_brief(request: Request):
+async def review_brief(request: Request, _: None = Depends(require_api_token)):
     """无状态复核任意简报文本。
 
     仅依据请求体中的 brief_text 与 expected_fragments 复核，不读取任何统计状态，
@@ -665,7 +665,7 @@ async def review_brief(request: Request):
 
 
 @app.post("/brief/polish")
-async def polish_brief(request: Request):
+async def polish_brief(request: Request, _: None = Depends(require_api_token)):
     """按需对就业简报 Prompt 调 DeepSeek 润色（从 analyze 迁出）。
 
     请求体透传 analyze 返回的 llm_brief_prompt 与 brief_expected_fragments：
@@ -736,7 +736,7 @@ async def polish_brief(request: Request):
 
 
 @app.post("/notice/generate")
-async def generate_notice(request: Request):
+async def generate_notice(request: Request, _: None = Depends(require_api_token)):
     try:
         data = await request.json()
     except Exception:
@@ -774,7 +774,7 @@ async def generate_notice(request: Request):
 
 
 @app.post("/notice/polish")
-async def polish_notice(request: Request):
+async def polish_notice(request: Request, _: None = Depends(require_api_token)):
     """按需对通知 Prompt 调 DeepSeek 润色（从 notice/generate 迁出）。
 
     请求体透传 notice/generate 返回的 llm_prompt：``{"prompt": str}``。
@@ -825,7 +825,7 @@ async def polish_notice(request: Request):
 
 
 @app.post("/consult/ask")
-async def consult_ask(request: Request):
+async def consult_ask(request: Request, _: None = Depends(require_api_token)):
     try:
         data = await request.json()
     except Exception:

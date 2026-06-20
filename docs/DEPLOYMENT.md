@@ -77,6 +77,7 @@ Compose 默认行为：
 - `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
 - `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0`，默认不展示历史输出。
 - `outputs/` 和 `logs/` 不挂载到公开静态目录。
+- `/excel/analyze`、`/notice/generate`、`/consult/ask` 和 Prompt 处理端点在公开配置下必须要求 API token。
 - `/audit/events` 只允许 `admin` 或 `auditor` 角色访问。
 - 演示前先用脱敏样例跑通 `/api/status`、`/demo/status`、`/sample-data/employment.xlsx`、`/files`。
 

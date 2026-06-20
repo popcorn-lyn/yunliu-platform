@@ -158,6 +158,11 @@ def audit_actor(request: Optional[Request], event: str) -> str:
     protected_path = path in {
         "/excel/analyze",
         "/excel/daily-dispatch",
+        "/brief/review",
+        "/brief/polish",
+        "/notice/generate",
+        "/notice/polish",
+        "/consult/ask",
         "/files",
         "/docs",
         "/redoc",
