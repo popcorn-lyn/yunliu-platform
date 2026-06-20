@@ -537,6 +537,21 @@ def check_release_safety(require_clean: bool) -> dict[str, Any]:
     )
 
     try:
+        from scripts.validate_env_template import DEFAULT_TEMPLATE, validate_template
+
+        findings = validate_template(DEFAULT_TEMPLATE)
+        checks.append(
+            check_item(
+                "env_template_valid",
+                "环境模板安全校验通过",
+                "pass" if not findings else "fail",
+                {"finding_count": len(findings), "findings": [finding.format() for finding in findings]},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("env_template_valid", "环境模板安全校验通过", "fail", {"error": str(exc)}))
+
+    try:
         from scripts.audit_deployment_config import build_audit_report
 
         audit_report = build_audit_report(profile="local")

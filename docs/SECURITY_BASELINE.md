@@ -82,6 +82,7 @@
 - 不自动删除历史文件，避免误删用户仍需要的本地材料。
 - 仓库提交前确认 `outputs/` 不包含可识别学生数据。
 - 发布前运行 `excel_dify_project/scripts/preflight_release.py --require-clean`，自动检查 Git 追踪文件中是否误纳入 `.env`、日志、运行产物、私钥或明显 token。
+- 发布前运行 `excel_dify_project/scripts/validate_env_template.py`，自动检查 `.env.example` 关键变量、安全默认值和空 secret 占位。
 - 公开部署前运行 `excel_dify_project/scripts/audit_deployment_config.py --profile public --env-file <env-file>`，自动检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置。
 - 默认交付包通过 `excel_dify_project/scripts/build_release_package.py` 生成，白名单见 `docs/release_manifest.json`；原始 `咨询/`、`简报/` 和 `0615.txt` 需人工确认授权与脱敏后才可另行提交。
 - 历史文件需由项目负责人或数据管理员人工判断后迁移、归档或清理。
@@ -185,6 +186,7 @@ Dify/LLM 节点必须遵守：
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 清理过期 JSONL 行。
 - [x] 每个请求有 `request_id`，并通过 `X-Request-ID` 响应头返回。
 - [ ] 生产默认关闭 debug traceback。
+- [x] 提供 `validate_env_template.py` 环境模板校验脚本，阻断 `.env.example` 缺关键变量、危险默认值或疑似真实密钥。
 - [x] 提供 `audit_deployment_config.py` 部署配置审计脚本，公开 profile 会阻断空 token、占位 token、宽泛 CORS、debug、原始明细导出和历史输出暴露。
 
 ### 依赖与部署

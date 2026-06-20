@@ -7,6 +7,7 @@
 - 目标提交分支为 `platform-agent-alignment` 或合并后的参赛分支，所有参赛改动已经提交。
 - 执行 `git status --short`，确认没有误提交的运行产物、日志、缓存、虚拟环境或真实学生数据。
 - 执行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
+- 执行 `./scripts/validate_env_template.py`，确认 `.env.example` 没有真实密钥、危险默认值或缺失关键变量。
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
 - 执行 `./scripts/validate_training_alignment.py`，确认仓库材料覆盖培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限要求。
 - 执行 `./scripts/validate_product_acceptance_matrix.py`，确认产品验收矩阵覆盖培训要求、平台证据、插件、工作流和端到端用例。
@@ -90,6 +91,7 @@ docker compose up --build
 - 平台插件 manifest：`docs/platform/plugin_manifest.json`
 - 平台插件 OpenAPI：`docs/platform/openapi.json`
 - 交付包白名单：`docs/release_manifest.json`
+- 环境模板校验：`excel_dify_project/scripts/validate_env_template.py`
 - 项目简介：`docs/PROJECT_BRIEF.md`
 - 5 分钟演示脚本：`docs/DEMO_SCRIPT.md`
 - 答辩 PPT 大纲：`docs/PITCH_DECK_OUTLINE.md`
@@ -113,6 +115,7 @@ docker compose up --build
 ```bash
 cd excel_dify_project
 ./scripts/preflight_release.py --require-clean
+./scripts/validate_env_template.py
 ./scripts/check.sh
 ./scripts/validate_training_alignment.py
 ./scripts/validate_product_acceptance_matrix.py

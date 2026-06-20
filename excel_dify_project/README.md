@@ -124,11 +124,12 @@ npm run build    # 构建到 frontend/dist（已纳入版本库，演示机无�
 
 ## 部署
 
-部署说明见 `../docs/DEPLOYMENT.md`。公开部署必须设置 `ZHIFUTONG_API_TOKEN`，并将 `ZHIFUTONG_ALLOWED_ORIGINS` 改为明确域名。
+部署说明见 `../docs/DEPLOYMENT.md`。公开部署必须设置 `ZHIFUTONG_API_TOKEN`，并将 `ZHIFUTONG_ALLOWED_ORIGINS` 改为明确域名。提交或发包前可运行 `./scripts/validate_env_template.py` 检查 `.env.example`，真实环境上线前再运行 `./scripts/audit_deployment_config.py --profile public --env-file .env`。
 
 ## 安全与隐私默认值
 
 - `outputs/`、日志、缓存和虚拟环境已加入 `.gitignore`，避免把运行产物和可能含学生数据的文件提交到仓库。
+- `.env.example` 通过 `scripts/validate_env_template.py` 校验，要求关键变量完整、危险开关安全默认、密钥字段为空或明显占位。
 - `ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后会保护平台插件接口、Prompt 处理接口、上传、文件列表、下载和接口文档。
 - 基础 RBAC 已接入，`admin` 和 `auditor` 可以访问 `/audit/events`；公开部署时必须配置 API token，并由可信网关或后端设置角色。启用 API token 后，默认不信任客户端自传角色/范围 header；只有设置 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入的角色和范围。
 - `/files` 默认只展示当前服务进程启动后生成的文件，不展示历史输出。

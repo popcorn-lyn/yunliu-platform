@@ -58,6 +58,7 @@
 | 架构说明 | `docs/ARCHITECTURE.md` | 技术方案说明 |
 | 部署说明 | `docs/DEPLOYMENT.md` | 本地和容器部署 |
 | 安全基线 | `docs/SECURITY_BASELINE.md` | 隐私与安全边界 |
+| 环境模板校验 | `excel_dify_project/scripts/validate_env_template.py` | 发布前检查 `.env.example` 变量完整性、安全默认值和空 secret 占位 |
 | 部署配置审计 | `excel_dify_project/scripts/audit_deployment_config.py` | 公开演示或部署前检查 token、CORS、debug、原始明细导出、历史输出和审计配置 |
 | 审计说明 | `docs/SECURITY_AUDIT.md` | 审计事件和留存 |
 | API 契约 | `docs/API_CONTRACT.md` | Dify 与后端集成 |
@@ -73,6 +74,7 @@
 cd excel_dify_project
 ./scripts/validate_training_alignment.py
 ./scripts/validate_product_acceptance_matrix.py
+./scripts/validate_env_template.py
 ./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
@@ -110,6 +112,7 @@ yunliu-platform/
     requirements.txt
     requirements-dev.txt
     scripts/check.sh
+    scripts/validate_env_template.py
     scripts/audit_deployment_config.py
     scripts/export_platform_setup_bundle.py
     scripts/prepare_platform_operator_pack.py

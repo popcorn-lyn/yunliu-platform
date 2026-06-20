@@ -21,6 +21,7 @@ cd "$PROJECT_DIR"
 env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.py mainback.py zhifutong
 "$PYTHON_BIN" scripts/validate_training_alignment.py
 "$PYTHON_BIN" scripts/validate_product_acceptance_matrix.py
+"$PYTHON_BIN" scripts/validate_env_template.py
 "$PYTHON_BIN" scripts/validate_platform_setup.py
 "$PYTHON_BIN" scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json
 "$PYTHON_BIN" scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
