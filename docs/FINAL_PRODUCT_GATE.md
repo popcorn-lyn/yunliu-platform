@@ -40,4 +40,4 @@ cd excel_dify_project
 - 真实 token 只通过环境变量或平台 Secret 使用，不写入闸门报告。
 - 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
 - 如果远程冒烟报告缺失、失败或只有非最终状态，闸门不会生成 release 包。
-- 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=真实值` 或 `ZHIFUTONG_API_TOKEN=真实值`，闸门会失败。
+- 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=<real-value>` 或 `ZHIFUTONG_API_TOKEN=<real-value>`，闸门会失败。

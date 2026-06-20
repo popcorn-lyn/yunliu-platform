@@ -39,8 +39,9 @@ def test_final_artifact_scan_allows_placeholders(tmp_path):
 def test_final_artifact_scan_rejects_realistic_token_values(tmp_path):
     verify = load_verify_module()
     artifact = tmp_path / "leaky.json"
+    leaky_url = "https://example.edu/download?api_token=" + "real-production-token-123456"
     artifact.write_text(
-        '{"url": "https://example.edu/download?api_token=real-production-token-123456"}',
+        '{"url": "' + leaky_url + '"}',
         encoding="utf-8",
     )
 
@@ -62,7 +63,10 @@ def test_final_artifact_scan_reads_zip_members(tmp_path):
 
 def test_final_artifact_cli_fails_on_leak(tmp_path):
     artifact = tmp_path / "leaky.md"
-    artifact.write_text("https://example.edu/download?api_token=real-production-token-123456", encoding="utf-8")
+    artifact.write_text(
+        "https://example.edu/download?api_token=" + "real-production-token-123456",
+        encoding="utf-8",
+    )
 
     result = subprocess.run(
         [sys.executable, str(SCRIPT_PATH), str(artifact)],

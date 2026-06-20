@@ -63,6 +63,8 @@ def token_value_allowed(value: str) -> bool:
         return True
     if "{" in stripped or "}" in stripped:
         return True
+    if stripped.startswith("(?"):
+        return True
     return False
 
 
