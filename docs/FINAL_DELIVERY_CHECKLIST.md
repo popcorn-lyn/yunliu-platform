@@ -4,13 +4,24 @@
 
 ## 1. 代码与分支
 
-- 当前工作分支为 `lianghao`，所有参赛改动已经提交。
+- 目标提交分支为 `platform-agent-alignment` 或合并后的参赛分支，所有参赛改动已经提交。
 - 执行 `git status --short`，确认没有误提交的运行产物、日志、缓存、虚拟环境或真实学生数据。
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
 - 保留 `main.py`、`mainback.py` 兼容入口，核心实现位于 `excel_dify_project/zhifutong/`。
 
-## 2. 启动与部署
+## 2. 平台智能体配置
+
+- 已在 `https://chat.dlut.edu.cn/` 创建“智服通学生服务中心智能体”。
+- 已按 `docs/PLATFORM_AGENT_BUILD_GUIDE.md` 回答清楚四个问题：谁来用、解决什么、输入什么、输出什么。
+- 已上传脱敏且版本清晰的知识库资料，旧版和新版政策不混放。
+- 已配置就业数据分析、通知生成、咨询问答三个插件/API 节点或等价能力。
+- 已配置意图判断、就业分析、通知生成、咨询问答和人工复核分支。
+- 已配置推荐问题，覆盖就业统计、核查通知、催报通知、三方协议、推荐表和数据质量风险。
+- 已完成团队权限设置：参赛期间所有模块只开放给本团队成员。
+- 已用脱敏样例完成一次平台端到端演示。
+
+## 3. 启动与部署
 
 - 本地演示可使用 `start.bat` 或 `start.sh` 启动。
 - macOS/Linux 建议在 `excel_dify_project/` 下执行：
@@ -33,7 +44,7 @@ docker compose up --build
   - `ZHIFUTONG_AUDIT_RETENTION_DAYS` 符合本地留存要求。
   - 输出目录和日志目录使用受控卷或受控路径。
 
-## 3. 演示数据与隐私
+## 4. 演示数据与隐私
 
 - 现场演示只使用 `excel_dify_project/sample_data/` 下的脱敏样例。
 - 不上传真实学生就业明细、身份证号、手机号、学号、邮箱或原始咨询记录。
@@ -41,8 +52,9 @@ docker compose up --build
 - 审计查询只展示事件、状态、计数、文件短哈希、actor 和敏感类型。
 - 咨询问答演示时优先使用合成问题，避免输入真实学生个人信息。
 
-## 4. 参赛材料
+## 5. 参赛材料
 
+- 平台搭建指南：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`
 - 项目简介：`docs/PROJECT_BRIEF.md`
 - 5 分钟演示脚本：`docs/DEMO_SCRIPT.md`
 - 答辩 PPT 大纲：`docs/PITCH_DECK_OUTLINE.md`
@@ -57,7 +69,7 @@ docker compose up --build
 - Dify 工作流蓝图：`docs/dify/WORKFLOW_BLUEPRINT.md`
 - Dify API 变量：`docs/dify/API_VARIABLES.md`
 
-## 5. 现场验收命令
+## 6. 现场验收命令
 
 建议现场前至少跑一次：
 
@@ -75,15 +87,16 @@ docker compose config
 - `/excel/analyze` 未携带 token 时在公开配置下返回 401/403。
 - `/audit/events` 仅 `admin` 或 `auditor` 角色可访问。
 
-## 6. 答辩前口径
+## 7. 答辩前口径
 
-- 定位：面向高校学生服务中心的多智能体办公系统。
+- 定位：运行在大工智能体平台上的学生服务中心多智能体办公应用。
+- 仓库角色：提供平台智能体背后的 API 插件、知识库资料、工作流蓝图、安全规则和本地调试台。
 - 核心闭环：就业数据统计、质量审核、简报通知、咨询问答、安全审计。
 - 技术边界：程序负责确定性统计，大模型负责表达与交互，老师保留最终审核权。
 - 安全边界：原始学生数据默认不进入外部 LLM，不进 Git，不进入审计响应。
 - 创新点：多智能体责任拆分、可引用咨询问答、数据质量体检、仓库化 Dify 蓝图、默认隐私保护。
 
-## 7. 仍待生产化
+## 8. 仍待生产化
 
 - 接入学校统一身份系统和正式角色签发。
 - 支持学院、批次、文件、审计范围等资源级授权。

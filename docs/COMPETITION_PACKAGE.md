@@ -4,30 +4,32 @@
 
 ## 1. 评委阅读顺序
 
-1. `docs/PROJECT_BRIEF.md`：先看项目定位、痛点、方案和价值。
-2. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
-3. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
-4. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
-5. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
-6. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
-7. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
+1. `docs/PLATFORM_AGENT_BUILD_GUIDE.md`：先看按大工智能体平台口径重新梳理后的应用形态、知识库、插件/API 和工作流。
+2. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
+3. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
+4. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
+5. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
+6. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
+7. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
+8. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
 
 ## 2. 演示主线
 
-演示建议按“数据到材料到咨询”的顺序推进：
+演示建议以大工智能体平台为主界面，按“数据到材料到咨询”的顺序推进：
 
-1. 打开智服通工作台。
+1. 打开平台中的“智服通学生服务中心智能体”。
 2. 下载或载入脱敏样例就业 Excel。
-3. 上传样例文件，展示统计结果、质量评分、风险提醒和图表数据。
-4. 下载统计 Excel 和就业简报 Word。
+3. 上传样例文件，平台调用就业数据分析插件，展示统计结果、质量评分、风险提醒和图表数据。
+4. 展示统计 Excel 和就业简报 Word 下载链接。
 5. 生成核查通知或催报通知。
 6. 提问咨询场景，展示来源引用、转人工和敏感信息处理。
-7. 说明 API token、RBAC、审计日志和 Docker/CI 交付基础。
+7. 说明平台权限只开放给团队成员，以及 API token、RBAC、审计日志和 Docker/CI 交付基础。
 
 ## 3. 材料清单
 
 | 类型 | 文件 | 用途 |
 | --- | --- | --- |
+| 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
 | 演示脚本 | `docs/DEMO_SCRIPT.md` | 5 分钟现场演示 |
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
@@ -59,6 +61,7 @@ yunliu-platform/
     zhifutong/
     tests/
   docs/
+    PLATFORM_AGENT_BUILD_GUIDE.md
     COMPETITION_PACKAGE.md
     PROJECT_BRIEF.md
     DEMO_SCRIPT.md
@@ -73,8 +76,9 @@ yunliu-platform/
 
 ## 5. 交付口径
 
-- 这是一个学生服务中心多智能体办公系统，不是单点聊天机器人。
+- 这是一个运行在大工智能体平台上的学生服务中心多智能体办公应用，不是单点聊天机器人。
+- 本仓库是平台智能体背后的 API 插件、知识库资料、工作流蓝图和安全测试支撑。
 - 统计数字由确定性程序生成，LLM 不负责计算就业率。
-- Dify 工作流用于编排就业数据分析、咨询问答、材料生成和审核校验。
+- 平台工作流用于编排就业数据分析、咨询问答、材料生成和审核校验；`docs/dify/` 是可视化工作流蓝图参考。
 - 脱敏样例用于演示，真实学生数据不应进入仓库或外部模型。
 - 审计日志用于追踪行为，不记录原始个人信息。
