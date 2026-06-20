@@ -33,7 +33,7 @@
 | --- | --- | --- |
 | 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
 | 平台配置清单 | `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` | 平台实际配置、验收和截图留证 |
-| 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json` | 插件/API 节点字段、分支和机器可读 manifest |
+| 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json` | 插件/API 节点字段、分支、manifest 和 OpenAPI 导入规格 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
 | 演示脚本 | `docs/DEMO_SCRIPT.md` | 5 分钟现场演示 |
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
@@ -71,6 +71,7 @@ yunliu-platform/
     PLATFORM_PLUGIN_SPEC.md
     platform/
       plugin_manifest.json
+      openapi.json
     COMPETITION_PACKAGE.md
     PROJECT_BRIEF.md
     DEMO_SCRIPT.md

@@ -1,6 +1,6 @@
 # 智服通平台插件规格
 
-本文是大工智能体平台配置插件/API 节点时的接口规格。机器可读版本见 `docs/platform/plugin_manifest.json`；更完整的接口字段见 `docs/API_CONTRACT.md`。
+本文是大工智能体平台配置插件/API 节点时的接口规格。机器可读 manifest 见 `docs/platform/plugin_manifest.json`，OpenAPI 导入规格见 `docs/platform/openapi.json`；更完整的接口字段见 `docs/API_CONTRACT.md`。
 
 ## 1. 使用方式
 
@@ -26,6 +26,8 @@ Authorization: Bearer ${ZHIFUTONG_API_TOKEN}
 - Git 仓库
 
 ## 2. 插件清单
+
+如果平台支持通过 OpenAPI 创建插件，可优先导入 `docs/platform/openapi.json`，再按本文核对变量名、分支和安全约束；如果平台只支持手工配置，则以 `docs/platform/plugin_manifest.json` 的字段名为准。
 
 | 插件 | 方法 | 路径 | 作用 |
 | --- | --- | --- | --- |
@@ -180,6 +182,7 @@ Content-Type: application/json
 ## 6. 平台发布前检查
 
 - [ ] 三个插件都使用平台 Secret 保存 `ZHIFUTONG_API_TOKEN`。
+- [ ] 如使用 OpenAPI 导入，导入文件为 `docs/platform/openapi.json`，导入后字段与 `docs/platform/plugin_manifest.json` 一致。
 - [ ] LLM 节点没有消费原始 Excel 明细。
 - [ ] 低置信、敏感信息、质量风险都有人工复核或转人工分支。
 - [ ] 推荐问题能覆盖三个主要工作流。

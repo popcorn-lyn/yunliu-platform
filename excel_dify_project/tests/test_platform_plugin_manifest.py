@@ -5,6 +5,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_ROOT = REPO_ROOT / "docs"
 MANIFEST_PATH = DOCS_ROOT / "platform" / "plugin_manifest.json"
+OPENAPI_PATH = DOCS_ROOT / "platform" / "openapi.json"
 
 
 def load_manifest() -> dict:
@@ -78,3 +79,14 @@ def test_platform_plugin_manifest_is_linked_from_delivery_docs():
     for doc in [config_doc, checklist_doc, package_doc]:
         assert "docs/PLATFORM_PLUGIN_SPEC.md" in doc
         assert "docs/platform/plugin_manifest.json" in doc
+        assert "docs/platform/openapi.json" in doc
+
+
+def test_platform_plugin_openapi_file_is_valid_json_and_present():
+    openapi = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+
+    assert openapi["openapi"].startswith("3.")
+    assert set(openapi["paths"]) == {
+        plugin["path"]
+        for plugin in load_manifest()["plugins"]
+    }

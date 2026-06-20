@@ -1,0 +1,310 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "智服通平台插件 API",
+    "version": "2026.06",
+    "description": "大工智能体平台配置智服通插件/API 节点时使用的 OpenAPI 导入规格。公开或团队共享演示必须配置 Authorization Bearer token。"
+  },
+  "servers": [
+    {
+      "url": "{baseUrl}",
+      "description": "替换为 ZHIFUTONG_API_BASE_URL，例如受控内网地址或公开演示地址。",
+      "variables": {
+        "baseUrl": {
+          "default": "http://127.0.0.1:8010"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "ZhifutongBearer": []
+    }
+  ],
+  "paths": {
+    "/excel/analyze": {
+      "post": {
+        "operationId": "employment_analyze",
+        "summary": "就业数据分析插件",
+        "description": "上传脱敏就业 Excel，返回确定性统计、质量提醒、简报初稿和下载链接。",
+        "tags": ["平台插件"],
+        "parameters": [
+          {
+            "name": "college_scope",
+            "in": "query",
+            "required": false,
+            "description": "学院经办人授权范围，例如 计算机学院。公开部署时只有可信代理授权上下文才应使用。",
+            "schema": {
+              "type": "string"
+            },
+            "example": "计算机学院"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["excel_file"],
+                "properties": {
+                  "excel_file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "平台上传文件节点传入的脱敏就业 Excel。"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "就业数据分析成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmploymentAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PublicError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PublicError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PublicError"
+          }
+        }
+      }
+    },
+    "/notice/generate": {
+      "post": {
+        "operationId": "notice_generate",
+        "summary": "通知生成插件",
+        "description": "根据事项、对象、截止时间和通知类型生成高校行政通知初稿。",
+        "tags": ["平台插件"],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoticeGenerateRequest"
+              },
+              "example": {
+                "topic": "请各学院核查2026届毕业生就业进展数据",
+                "audience": "各学部、学院",
+                "deadline": "2026年6月20日17:00前",
+                "notice_type": "核查通知"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "通知生成成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeGenerateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PublicError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PublicError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PublicError"
+          }
+        }
+      }
+    },
+    "/consult/ask": {
+      "post": {
+        "operationId": "consult_ask",
+        "summary": "咨询问答插件",
+        "description": "基于学生服务中心知识资料回答咨询问题，返回来源引用、置信状态和转人工标记。",
+        "tags": ["平台插件"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultAskRequest"
+              },
+              "example": {
+                "question": "学生网签后还需要纸质三方吗？"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "咨询问答完成。资料未命中时仍返回 200，并通过 retrieval_status 与 handoff_required 转人工。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultAskResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/PublicError"
+          },
+          "401": {
+            "$ref": "#/components/responses/PublicError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PublicError"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ZhifutongBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "ZHIFUTONG_API_TOKEN",
+        "description": "平台 Secret 中保存的 API token，对应请求头 Authorization: Bearer ${ZHIFUTONG_API_TOKEN}。"
+      }
+    },
+    "responses": {
+      "PublicError": {
+        "description": "统一公开错误响应，不包含 traceback、token 或原始学生数据。",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PublicError"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "PublicError": {
+        "type": "object",
+        "required": ["status", "message"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "error"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "NoticeGenerateRequest": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "通知事项。"
+          },
+          "audience": {
+            "type": "string",
+            "description": "通知对象。"
+          },
+          "deadline": {
+            "type": "string",
+            "description": "截止时间；缺失时必须人工确认。"
+          },
+          "notice_type": {
+            "type": "string",
+            "enum": ["催报通知", "会议通知", "核查通知", "情况通报", "工作总结"]
+          }
+        }
+      },
+      "ConsultAskRequest": {
+        "type": "object",
+        "required": ["question"],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "用户当前咨询问题；不应包含真实学生个人敏感明细。"
+          }
+        }
+      },
+      "EmploymentAnalyzeResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "total_count",
+          "implemented_count",
+          "unimplemented_count",
+          "implementation_rate",
+          "data_quality_score",
+          "brief_text",
+          "download_url",
+          "brief_download_url"
+        ],
+        "properties": {
+          "status": {"type": "string"},
+          "total_count": {"type": "number"},
+          "implemented_count": {"type": "number"},
+          "unimplemented_count": {"type": "number"},
+          "implementation_rate": {"type": "string"},
+          "data_quality_score": {"type": "number"},
+          "warnings": {"type": "array", "items": {"type": "object"}},
+          "abnormal_data": {"type": "array", "items": {"type": "object"}},
+          "brief_text": {"type": "string"},
+          "brief_quality_checks": {"type": "array", "items": {"type": "object"}},
+          "download_url": {"type": "string"},
+          "brief_download_url": {"type": "string"},
+          "llm_brief_prompt": {"type": "string"},
+          "llm_brief_prompt_redaction": {"type": "object"}
+        }
+      },
+      "NoticeGenerateResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "notice_text",
+          "notice_type",
+          "notice_template",
+          "notice_metadata"
+        ],
+        "properties": {
+          "status": {"type": "string"},
+          "notice_text": {"type": "string"},
+          "notice_type": {"type": "string"},
+          "notice_template": {"type": "object"},
+          "notice_metadata": {"type": "object"},
+          "llm_prompt": {"type": "string"},
+          "llm_prompt_redaction": {"type": "object"}
+        }
+      },
+      "ConsultAskResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "answer",
+          "retrieval_status",
+          "handoff_required",
+          "redaction"
+        ],
+        "properties": {
+          "status": {"type": "string"},
+          "answer": {"type": "string"},
+          "answer_llm": {"type": "string"},
+          "retrieval_status": {"type": "string"},
+          "sources_detail": {"type": "array", "items": {"type": "object"}},
+          "citations": {"type": "array", "items": {"type": "object"}},
+          "handoff_required": {"type": "boolean"},
+          "redaction": {"type": "object"},
+          "llm_prompt": {"type": "string"}
+        }
+      }
+    }
+  }
+}

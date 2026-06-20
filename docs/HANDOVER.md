@@ -14,7 +14,7 @@
 
 ## 2. 已完成的产品化能力
 
-- 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`。
+- 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
 - 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
 - 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
 - 公开部署加固：启用 API token 后，默认不信任客户端自传角色、资源范围和学院范围；只有 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入。
@@ -63,7 +63,7 @@ http://127.0.0.1:8010
 
 - 主入口应为 `https://chat.dlut.edu.cn/` 中创建的“智服通学生服务中心智能体”。
 - 平台端照 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 配置知识库、插件/API、工作流、推荐问题和团队权限。
-- API 字段以 `docs/PLATFORM_PLUGIN_SPEC.md` 和 `docs/platform/plugin_manifest.json` 为准。
+- API 字段以 `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
 
 ## 5. 发布前必须确认
 

@@ -1,0 +1,121 @@
+import json
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DOCS_ROOT = REPO_ROOT / "docs"
+MANIFEST_PATH = DOCS_ROOT / "platform" / "plugin_manifest.json"
+OPENAPI_PATH = DOCS_ROOT / "platform" / "openapi.json"
+
+OPENAPI_TYPE_BY_MANIFEST_TYPE = {
+    "array": "array",
+    "boolean": "boolean",
+    "number": "number",
+    "object": "object",
+    "string": "string",
+}
+
+
+def load_manifest() -> dict:
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+def load_openapi() -> dict:
+    return json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+
+
+def schema_from_ref(openapi: dict, ref: str) -> dict:
+    prefix = "#/components/schemas/"
+    assert ref.startswith(prefix)
+    return openapi["components"]["schemas"][ref.removeprefix(prefix)]
+
+
+def test_platform_openapi_declares_security_and_importable_paths():
+    manifest = load_manifest()
+    openapi = load_openapi()
+
+    assert openapi["openapi"].startswith("3.")
+    assert openapi["info"]["title"] == "智服通平台插件 API"
+    assert openapi["components"]["securitySchemes"]["ZhifutongBearer"]["type"] == "http"
+    assert openapi["components"]["securitySchemes"]["ZhifutongBearer"]["scheme"] == "bearer"
+
+    paths = openapi["paths"]
+    for plugin in manifest["plugins"]:
+        path_item = paths[plugin["path"]]
+        operation = path_item[plugin["method"].lower()]
+        assert operation["operationId"] == plugin["id"]
+        assert operation["summary"] == plugin["display_name"]
+        assert {"ZhifutongBearer": []} in openapi["security"]
+        assert "200" in operation["responses"]
+
+
+def test_platform_openapi_request_inputs_match_manifest():
+    manifest = load_manifest()
+    openapi = load_openapi()
+
+    for plugin in manifest["plugins"]:
+        operation = openapi["paths"][plugin["path"]][plugin["method"].lower()]
+        parameters = {
+            parameter["name"]: parameter
+            for parameter in operation.get("parameters", [])
+        }
+
+        request_body = operation.get("requestBody", {})
+        request_content = request_body.get("content", {})
+
+        if plugin["content_type"] == "multipart/form-data":
+            schema = request_content["multipart/form-data"]["schema"]
+            assert schema["properties"]["excel_file"]["format"] == "binary"
+            assert "excel_file" in schema.get("required", [])
+        else:
+            json_schema = request_content["application/json"]["schema"]
+            schema = schema_from_ref(openapi, json_schema["$ref"])
+            properties = schema["properties"]
+            required = set(schema.get("required", []))
+            for input_item in plugin["inputs"]:
+                if input_item["location"] != "json":
+                    continue
+                assert input_item["name"] in properties
+                if input_item["required"]:
+                    assert input_item["name"] in required
+
+        for input_item in plugin["inputs"]:
+            if input_item["location"] != "query":
+                continue
+            assert input_item["name"] in parameters
+            assert parameters[input_item["name"]]["in"] == "query"
+            assert parameters[input_item["name"]]["required"] is input_item["required"]
+
+
+def test_platform_openapi_response_outputs_match_manifest():
+    manifest = load_manifest()
+    openapi = load_openapi()
+
+    for plugin in manifest["plugins"]:
+        operation = openapi["paths"][plugin["path"]][plugin["method"].lower()]
+        response_schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        schema = schema_from_ref(openapi, response_schema["$ref"])
+        properties = schema["properties"]
+        required = set(schema.get("required", []))
+
+        for output in plugin["outputs"]:
+            field = output["field"]
+            assert field in properties, f"{plugin['id']} missing OpenAPI response field {field}"
+            assert properties[field]["type"] == OPENAPI_TYPE_BY_MANIFEST_TYPE[output["type"]]
+            if output["required"]:
+                assert field in required
+
+
+def test_platform_openapi_is_linked_from_delivery_docs():
+    openapi = load_openapi()
+    assert "/excel/analyze" in openapi["paths"]
+
+    for name in [
+        "PLATFORM_PLUGIN_SPEC.md",
+        "PLATFORM_CONFIGURATION_CHECKLIST.md",
+        "COMPETITION_PACKAGE.md",
+        "FINAL_DELIVERY_CHECKLIST.md",
+        "HANDOVER.md",
+    ]:
+        content = (DOCS_ROOT / name).read_text(encoding="utf-8")
+        assert "docs/platform/openapi.json" in content

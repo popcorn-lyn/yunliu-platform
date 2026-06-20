@@ -61,6 +61,7 @@ docker compose up --build
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
 - 平台插件规格：`docs/PLATFORM_PLUGIN_SPEC.md`
 - 平台插件 manifest：`docs/platform/plugin_manifest.json`
+- 平台插件 OpenAPI：`docs/platform/openapi.json`
 - 项目简介：`docs/PROJECT_BRIEF.md`
 - 5 分钟演示脚本：`docs/DEMO_SCRIPT.md`
 - 答辩 PPT 大纲：`docs/PITCH_DECK_OUTLINE.md`
