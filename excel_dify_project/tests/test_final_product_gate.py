@@ -45,6 +45,7 @@ class FakeRunner:
             )
             return subprocess.CompletedProcess(command, 0, "Platform readiness: " + self.readiness_status, "")
         if "build_release_package.py" in command_text:
+            assert "--remote-smoke" in command
             return subprocess.CompletedProcess(command, 0, "Release package written: /tmp/release.zip\nIncluded files: 131\n", "")
         return subprocess.CompletedProcess(command, 0, "ok", "")
 

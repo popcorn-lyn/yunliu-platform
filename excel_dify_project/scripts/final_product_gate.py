@@ -143,6 +143,8 @@ def run_final_product_gate(
             str(PROJECT_ROOT / "scripts" / "build_release_package.py"),
             "--evidence",
             str(evidence),
+            "--remote-smoke",
+            str(remote_smoke),
         ]
         if release_output:
             package_command.extend(["--output", str(release_output)])

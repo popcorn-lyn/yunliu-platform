@@ -109,7 +109,7 @@ cd excel_dify_project
 docker compose config
 ```
 
-平台截图证据完成后，再额外运行：
+平台截图证据和远程冒烟完成后，再额外运行：
 
 ```bash
 cd excel_dify_project

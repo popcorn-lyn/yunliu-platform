@@ -45,6 +45,7 @@ def test_release_package_script_and_manifest_are_available():
     assert "select_release_files" in content
     assert "RELEASE_CONTENTS.json" in content
     assert "--evidence" in content
+    assert "--remote-smoke" in content
     assert "Run the final Zhifutong product gate" in gate_content
     assert "build_release_package.py" in gate_content
 

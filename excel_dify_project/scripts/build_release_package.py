@@ -13,6 +13,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
+from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,7 @@ REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_MANIFEST = REPO_ROOT / "docs" / "release_manifest.json"
 DEFAULT_RELEASE_DIR = REPO_ROOT / "release"
 EVIDENCE_VALIDATOR = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
+REMOTE_SMOKE_SCHEMA = "zhifutong.remote_platform_smoke.v1"
 
 
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -165,11 +167,44 @@ def collect_platform_evidence_files(evidence_path: Path) -> list[tuple[Path, str
     return [(source_path, relative_path) for relative_path, source_path in sorted(unique_files.items())]
 
 
+def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"remote smoke report is invalid JSON: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise RuntimeError("remote smoke report root must be an object")
+    if data.get("schema_version") != REMOTE_SMOKE_SCHEMA:
+        raise RuntimeError(f"remote smoke report schema_version must be {REMOTE_SMOKE_SCHEMA}")
+    if data.get("overall_status") not in {"ready", "ready_with_warnings"}:
+        raise RuntimeError("remote smoke report must be ready or ready_with_warnings")
+
+    base_url = str(data.get("base_url", ""))
+    parsed_url = urlparse(base_url)
+    if parsed_url.query or parsed_url.fragment:
+        raise RuntimeError("remote smoke report base_url must not contain query strings, fragments, or tokens")
+
+    checks = data.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise RuntimeError("remote smoke report must contain checks")
+    failed = [str(item.get("id")) for item in checks if isinstance(item, dict) and item.get("status") == "fail"]
+    if failed:
+        raise RuntimeError("remote smoke report contains failed checks: " + ", ".join(failed))
+
+    serialized = json.dumps(data, ensure_ascii=False)
+    if "Bearer " in serialized or "api_token=" in serialized.lower():
+        raise RuntimeError("remote smoke report appears to contain token material")
+
+    return path, "remote_smoke.json"
+
+
 def build_package_metadata(
     manifest: dict,
     files: list[str],
     package_root: str,
     evidence_files: list[tuple[Path, str]] | None = None,
+    remote_smoke_file: tuple[Path, str] | None = None,
 ) -> dict:
     evidence_files = evidence_files or []
     return {
@@ -181,6 +216,8 @@ def build_package_metadata(
         "file_count": len(files),
         "platform_evidence_included": bool(evidence_files),
         "platform_evidence_files": [relative_path for _, relative_path in evidence_files],
+        "remote_smoke_included": remote_smoke_file is not None,
+        "remote_smoke_file": remote_smoke_file[1] if remote_smoke_file else "",
         "manual_review_materials_excluded": manifest.get("manual_review_materials", []),
         "files": [
             {
@@ -197,16 +234,26 @@ def build_release_zip(
     files: list[str],
     output_path: Path,
     evidence_files: list[tuple[Path, str]] | None = None,
+    remote_smoke_file: tuple[Path, str] | None = None,
 ) -> Path:
     package_root = f"{manifest['package_name']}/"
     evidence_files = evidence_files or []
-    metadata = build_package_metadata(manifest, files, package_root.rstrip("/"), evidence_files)
+    metadata = build_package_metadata(
+        manifest,
+        files,
+        package_root.rstrip("/"),
+        evidence_files,
+        remote_smoke_file,
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path in files:
             archive.write(REPO_ROOT / path, package_root + path)
         for source_path, relative_path in evidence_files:
+            archive.write(source_path, package_root + "platform_evidence/" + relative_path)
+        if remote_smoke_file:
+            source_path, relative_path = remote_smoke_file
             archive.write(source_path, package_root + "platform_evidence/" + relative_path)
         archive.writestr(
             package_root + "RELEASE_CONTENTS.json",
@@ -240,6 +287,12 @@ def main() -> int:
         default=None,
         help="Optional platform evidence JSON or directory. Must pass validation first.",
     )
+    parser.add_argument(
+        "--remote-smoke",
+        type=Path,
+        default=None,
+        help="Optional remote platform smoke JSON report to attach as evidence.",
+    )
     args = parser.parse_args()
 
     try:
@@ -247,10 +300,13 @@ def main() -> int:
         run_preflight(require_clean=not args.allow_dirty)
         files = select_release_files(git_tracked_files(), manifest)
         evidence_files: list[tuple[Path, str]] = []
+        remote_smoke_file: tuple[Path, str] | None = None
         if args.evidence:
             evidence_path = evidence_json_path(args.evidence)
             run_evidence_validation(evidence_path)
             evidence_files = collect_platform_evidence_files(evidence_path)
+        if args.remote_smoke:
+            remote_smoke_file = validate_remote_smoke_report(args.remote_smoke)
         if args.dry_run:
             print(f"Release package dry run: {len(files)} files selected.")
             for path in files:
@@ -259,10 +315,12 @@ def main() -> int:
                 print(f"Platform evidence: {len(evidence_files)} files selected.")
                 for _, relative_path in evidence_files:
                     print(f"platform_evidence/{relative_path}")
+            if remote_smoke_file:
+                print(f"Platform remote smoke: platform_evidence/{remote_smoke_file[1]}")
             return 0
 
         output_path = args.output or default_output_path(manifest)
-        build_release_zip(manifest, files, output_path, evidence_files)
+        build_release_zip(manifest, files, output_path, evidence_files, remote_smoke_file)
     except RuntimeError as exc:
         print(f"release package failed: {exc}", file=sys.stderr)
         return 1
@@ -271,6 +329,8 @@ def main() -> int:
     print(f"Included files: {len(files)}")
     if evidence_files:
         print(f"Included platform evidence files: {len(evidence_files)}")
+    if remote_smoke_file:
+        print(f"Included remote smoke report: {remote_smoke_file[1]}")
     return 0
 
 

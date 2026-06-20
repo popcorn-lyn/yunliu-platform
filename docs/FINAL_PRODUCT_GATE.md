@@ -16,9 +16,9 @@ cd excel_dify_project
 
 - `./scripts/check.sh`
 - `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
-- `build_release_package.py --evidence ../platform_evidence/evidence.json`
+- `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json`
 
-只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。
+只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据和 `platform_evidence/remote_smoke.json`。
 
 ## 2. 报告口径
 

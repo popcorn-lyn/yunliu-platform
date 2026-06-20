@@ -116,6 +116,29 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert metadata["file_count"] == len(files)
         assert metadata["manual_review_materials_excluded"] == manifest["manual_review_materials"]
         assert metadata["platform_evidence_included"] is False
+        assert metadata["remote_smoke_included"] is False
+
+
+def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Path:
+    checks = [
+        {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
+        {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
+        {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
+        {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+    ]
+    if overall_status == "failed":
+        checks[2]["status"] = "fail"
+    report = {
+        "schema_version": "zhifutong.remote_platform_smoke.v1",
+        "generated_at": "2026-06-20T20:00:00+00:00",
+        "base_url": "https://demo.example.edu",
+        "overall_status": overall_status,
+        "checks": checks,
+    }
+    report_path = tmp_path / "remote_smoke.json"
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report_path
 
 
 def test_release_package_can_attach_validated_platform_evidence(tmp_path):
@@ -172,19 +195,35 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
     )
     release.run_evidence_validation(evidence_path)
     evidence_files = release.collect_platform_evidence_files(evidence_path)
+    remote_smoke_file = release.validate_remote_smoke_report(remote_smoke_report(tmp_path))
     output_path = tmp_path / "release-with-evidence.zip"
 
-    release.build_release_zip(manifest, files, output_path, evidence_files)
+    release.build_release_zip(manifest, files, output_path, evidence_files, remote_smoke_file)
 
     with zipfile.ZipFile(output_path) as archive:
         names = set(archive.namelist())
         root = f"{manifest['package_name']}/"
         assert root + "platform_evidence/evidence.json" in names
+        assert root + "platform_evidence/remote_smoke.json" in names
         assert root + "platform_evidence/screenshots/01_agent_home.png" in names
 
         metadata = json.loads(archive.read(root + "RELEASE_CONTENTS.json").decode("utf-8"))
         assert metadata["platform_evidence_included"] is True
+        assert metadata["remote_smoke_included"] is True
+        assert metadata["remote_smoke_file"] == "remote_smoke.json"
         assert metadata["platform_evidence_files"] == [
             "evidence.json",
             "screenshots/01_agent_home.png",
         ]
+
+
+def test_release_package_rejects_failed_remote_smoke(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path, overall_status="failed")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "ready or ready_with_warnings" in str(exc)
+    else:
+        raise AssertionError("failed remote smoke reports must not be packaged")

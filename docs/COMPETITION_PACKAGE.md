@@ -74,7 +74,7 @@ cd excel_dify_project
 ./scripts/init_platform_evidence.py
 ```
 
-平台截图证据经人工打码和脚本校验后，可作为可选附件加入交付包：
+平台截图证据经人工打码、远程冒烟通过并由脚本校验后，可作为可选附件加入交付包：
 
 ```bash
 cd excel_dify_project
