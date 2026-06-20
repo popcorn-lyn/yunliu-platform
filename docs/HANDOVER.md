@@ -1,0 +1,85 @@
+# 智服通当前交接说明
+
+更新时间：2026-06-20
+
+当前分支：`platform-agent-alignment`
+
+## 1. 当前定位
+
+智服通已经从本地 Excel/Dify 原型校准为“平台智能体应用 + API 插件支撑服务”：
+
+- 大工智能体平台是老师和评委看到的主入口。
+- 本仓库提供 FastAPI 插件、Vue 调试工作台、知识库资料、工作流蓝图、安全规则和测试门禁。
+- 核心场景覆盖就业数据分析、数据质量体检、就业简报、通知生成、咨询问答、来源引用、人工复核和审计。
+
+## 2. 已完成的产品化能力
+
+- 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`。
+- 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
+- 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
+- 公开部署加固：启用 API token 后，默认不信任客户端自传角色、资源范围和学院范围；只有 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入。
+- 前端适配 token 部署：Vue 工作台可从 `api_token` 查询参数或浏览器存储读取 token，为 API 请求、接口文档和下载链接自动补鉴权。
+- 数据质量修正：重复记录只基于可靠身份字段判断；“无/空”只在精确匹配时归为未登记，避免误伤“无就业意愿”“无单位就业”等状态。
+
+## 3. 关键验证命令
+
+在 `excel_dify_project/` 下运行：
+
+```bash
+./scripts/preflight_release.py
+./scripts/check.sh
+```
+
+当前已验证：
+
+- `./scripts/preflight_release.py` 通过。
+- `./scripts/check.sh` 通过。
+- `pytest` 当前为 `140 passed`。
+- `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
+
+正式发布或提交包前，建议额外运行：
+
+```bash
+./scripts/preflight_release.py --require-clean
+ZHIFUTONG_API_TOKEN=replace-with-a-real-secret docker compose config
+```
+
+## 4. 演示入口
+
+本地调试：
+
+```bash
+cd excel_dify_project
+./start.sh
+```
+
+浏览器访问：
+
+```text
+http://127.0.0.1:8010
+```
+
+平台演示：
+
+- 主入口应为 `https://chat.dlut.edu.cn/` 中创建的“智服通学生服务中心智能体”。
+- 平台端照 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 配置知识库、插件/API、工作流、推荐问题和团队权限。
+- API 字段以 `docs/PLATFORM_PLUGIN_SPEC.md` 和 `docs/platform/plugin_manifest.json` 为准。
+
+## 5. 发布前必须确认
+
+- `git status --short` 为空。
+- `./scripts/preflight_release.py --require-clean` 通过。
+- `./scripts/check.sh` 通过。
+- 平台权限只开放给团队成员。
+- 只使用 `excel_dify_project/sample_data/` 下的脱敏样例做演示。
+- 真实 token 只放在本地 `.env`、平台 Secret 或部署密钥管理中，不写入文档、截图、Prompt、日志或 Git。
+- `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
+- `ZHIFUTONG_TRUST_PROXY_HEADERS=0`，除非前面有可信身份代理剥离并重新注入授权上下文。
+
+## 6. 仍需人工完成
+
+- 在大工智能体平台实际创建智能体并完成插件、知识库、工作流和推荐问题配置。
+- 使用脱敏样例完成一次平台端到端演示并截图留证。
+- 核对平台实际字段与 `docs/PLATFORM_PLUGIN_SPEC.md` 一致。
+- 准备正式知识库资料，确认资料来源、版本和脱敏状态。
+- 如需接入真实生产环境，继续接学校统一身份、正式角色签发、资源级授权和审计告警。

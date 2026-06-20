@@ -39,6 +39,7 @@
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
 | 答辩稿 | `docs/DEFENSE_SCRIPT.md` | 8 分钟正式陈述 |
 | 最终清单 | `docs/FINAL_DELIVERY_CHECKLIST.md` | 提交前核对 |
+| 交接说明 | `docs/HANDOVER.md` | 当前分支状态、验证命令和发布前必做 |
 | 架构说明 | `docs/ARCHITECTURE.md` | 技术方案说明 |
 | 部署说明 | `docs/DEPLOYMENT.md` | 本地和容器部署 |
 | 安全基线 | `docs/SECURITY_BASELINE.md` | 隐私与安全边界 |
@@ -76,6 +77,7 @@ yunliu-platform/
     PITCH_DECK_OUTLINE.md
     DEFENSE_SCRIPT.md
     FINAL_DELIVERY_CHECKLIST.md
+    HANDOVER.md
     ARCHITECTURE.md
     SECURITY_BASELINE.md
     DEPLOYMENT.md

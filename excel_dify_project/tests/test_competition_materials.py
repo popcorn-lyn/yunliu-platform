@@ -58,6 +58,7 @@ def test_competition_package_links_all_core_materials():
         "PITCH_DECK_OUTLINE.md",
         "DEFENSE_SCRIPT.md",
         "FINAL_DELIVERY_CHECKLIST.md",
+        "HANDOVER.md",
         "ARCHITECTURE.md",
         "SECURITY_BASELINE.md",
         "DEPLOYMENT.md",

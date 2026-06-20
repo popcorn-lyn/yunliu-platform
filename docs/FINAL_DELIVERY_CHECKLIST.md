@@ -66,6 +66,7 @@ docker compose up --build
 - 答辩 PPT 大纲：`docs/PITCH_DECK_OUTLINE.md`
 - 8 分钟答辩稿：`docs/DEFENSE_SCRIPT.md`
 - 参赛材料索引：`docs/COMPETITION_PACKAGE.md`
+- 交接说明：`docs/HANDOVER.md`
 - 技术架构说明：`docs/ARCHITECTURE.md`
 - API 契约：`docs/API_CONTRACT.md`
 - 错误码：`docs/ERROR_CODES.md`
