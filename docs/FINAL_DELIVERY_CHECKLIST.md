@@ -91,6 +91,7 @@ docker compose config
 - `/sample-data/employment.xlsx` 可下载脱敏样例。
 - `/excel/analyze` 未携带 token 时在公开配置下返回 401/403。
 - `/audit/events` 仅 `admin` 或 `auditor` 角色可访问。
+- `tests/test_platform_plugin_contract.py` 通过，证明平台 manifest 字段与真实 API 响应一致。
 
 ## 7. 答辩前口径
 
