@@ -1,0 +1,402 @@
+{
+  "schema_version": "zhifutong.product_acceptance_matrix.v1",
+  "product": {
+    "name": "智服通学生服务中心智能体",
+    "platform_url": "https://chat.dlut.edu.cn/",
+    "acceptance_goal": "证明智服通是面向学生服务中心业务的完整平台智能体应用，覆盖平台入口、知识库、插件、代码块、工作流、权限、安全和端到端用例。"
+  },
+  "sources": {
+    "training_alignment": "docs/platform/training_alignment.json",
+    "platform_evidence_template": "docs/platform/evidence_template.json",
+    "platform_app_config": "docs/platform/app_config.json",
+    "remote_smoke_doc": "docs/PLATFORM_REMOTE_SMOKE.md",
+    "final_product_gate_doc": "docs/FINAL_PRODUCT_GATE.md"
+  },
+  "acceptance_cases": [
+    {
+      "id": "product_scope_and_platform_entry",
+      "role": "项目负责人",
+      "user_task": "确认智能体首页、开场白、推荐问题和四问定义能让评审看清谁来用、解决什么、输入什么、输出什么。",
+      "training_requirements": [
+        "complete_agent_application",
+        "four_question_definition",
+        "platform_primary_entry",
+        "model_and_prompt_boundaries",
+        "recommended_questions"
+      ],
+      "plugin_ids": [],
+      "workflow_intents": [],
+      "input_fixture": "打开 https://chat.dlut.edu.cn/ 中的“智服通学生服务中心智能体”。",
+      "expected_user_outcome": [
+        "首页名称、描述和开场白与学生服务中心场景一致。",
+        "推荐问题覆盖就业统计、通知生成和咨询问答。",
+        "系统提示词明确不编造政策、不自行计算统计数字。"
+      ],
+      "risk_controls": [
+        "发布范围在参赛期间限制为本团队成员。",
+        "平台入口不展示本地 token、私有路径或真实学生数据。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.agent_home",
+        "configuration_evidence.recommended_questions",
+        "security_confirmations.team_only_permissions"
+      ],
+      "automated_checks": [
+        "validate_training_alignment.py",
+        "validate_product_acceptance_matrix.py",
+        "platform_readiness.py.delivery_materials"
+      ],
+      "owner_verification": "截图保存到 screenshots/01_agent_home.png 和 screenshots/02_recommended_questions.png。"
+    },
+    {
+      "id": "knowledge_base_quality_review",
+      "role": "知识库维护者",
+      "user_task": "检查就业手续、FAQ、材料模板和演示样例资料是否按版本、章节和权限整理，且不含个人隐私。",
+      "training_requirements": [
+        "knowledge_base_quality",
+        "team_only_permissions",
+        "platform_evidence_package"
+      ],
+      "plugin_ids": [
+        "consult_ask"
+      ],
+      "workflow_intents": [
+        "consult_qa"
+      ],
+      "input_fixture": "在平台知识库页面查看“智服通知识库”的文件夹、资料标题、发布日期和检索参数。",
+      "expected_user_outcome": [
+        "知识库目录与 app_config.json 中的四类资料一致。",
+        "旧版和新版政策不混放。",
+        "检索参数 top_k、top_show 和 min_reranked 可核对。"
+      ],
+      "risk_controls": [
+        "上传前删除真实姓名、学号、身份证号、手机号和邮箱。",
+        "只使用脱敏样例和公开口径资料。",
+        "不把未经确认的流程放入知识库。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.knowledge_base",
+        "security_confirmations.knowledge_base_desensitized",
+        "security_confirmations.sample_data_only"
+      ],
+      "automated_checks": [
+        "validate_platform_setup.py.knowledge_base",
+        "platform_readiness.py.platform_assets"
+      ],
+      "owner_verification": "截图保存到 screenshots/03_knowledge_base.png，并在 evidence.json notes 中记录资料版本。"
+    },
+    {
+      "id": "employment_analysis_happy_path",
+      "role": "学生服务中心老师",
+      "user_task": "上传脱敏就业 Excel，获得就业统计摘要、质量提醒、下载链接和人工复核信号。",
+      "training_requirements": [
+        "plugin_api_integration",
+        "code_block_processing",
+        "workflow_orchestration",
+        "logs_statistics_and_audit"
+      ],
+      "plugin_ids": [
+        "employment_analyze"
+      ],
+      "workflow_intents": [
+        "employment_analysis"
+      ],
+      "input_fixture": "excel_dify_project/sample_data/employment_sample_anonymized.xlsx",
+      "expected_user_outcome": [
+        "返回 total_count、employment_rate、data_quality_score 等统计字段。",
+        "生成可读的 brief_text 和下载链接。",
+        "当数据质量存在风险时给出 human_review_required。"
+      ],
+      "risk_controls": [
+        "统计结果由后端确定性计算，大模型只负责解释和组织表达。",
+        "原始明细默认不导出、不进入 LLM。",
+        "审计日志只记录事件、计数、短哈希和敏感类型。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.employment_plugin",
+        "configuration_evidence.workflow_overview",
+        "acceptance_cases.employment_analysis",
+        "security_confirmations.no_sensitive_logs"
+      ],
+      "automated_checks": [
+        "platform_readiness.py.api_smoke.employment_plugin_smoke",
+        "remote_platform_smoke.py.employment_analyze"
+      ],
+      "owner_verification": "平台端截图保存到 screenshots/09_employment_result.png。"
+    },
+    {
+      "id": "employment_quality_review",
+      "role": "就业数据复核老师",
+      "user_task": "用脱敏样例触发数据质量风险提示，确认智能体不会把异常数据当成最终结论直接发布。",
+      "training_requirements": [
+        "complete_agent_application",
+        "workflow_orchestration",
+        "logs_statistics_and_audit"
+      ],
+      "plugin_ids": [
+        "employment_analyze"
+      ],
+      "workflow_intents": [
+        "employment_analysis"
+      ],
+      "input_fixture": "包含缺失学院、异常日期或重复记录的脱敏就业 Excel。",
+      "expected_user_outcome": [
+        "展示质量风险数量和处理建议。",
+        "提示需要人工复核。",
+        "不把质量风险隐藏在普通摘要中。"
+      ],
+      "risk_controls": [
+        "质量分低于阈值时进入人工复核分支。",
+        "异常明细只在受控下载和权限范围内查看。",
+        "平台回答不得虚构学院确认结果。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.workflow_overview",
+        "acceptance_cases.employment_analysis",
+        "security_confirmations.screenshots_redacted"
+      ],
+      "automated_checks": [
+        "tests/test_data_quality.py",
+        "tests/test_employment_rules.py"
+      ],
+      "owner_verification": "在 employment_analysis 用例 notes 中记录质量风险和人工复核提示是否出现。"
+    },
+    {
+      "id": "notice_generation_review",
+      "role": "材料生成老师",
+      "user_task": "生成学院核查通知或催报通知，确认对象、截止时间、语气和人工审核边界可控。",
+      "training_requirements": [
+        "plugin_api_integration",
+        "code_block_processing",
+        "workflow_orchestration",
+        "logs_statistics_and_audit"
+      ],
+      "plugin_ids": [
+        "notice_generate"
+      ],
+      "workflow_intents": [
+        "notice_generation"
+      ],
+      "input_fixture": "请生成一份 2026 届就业数据核查通知，要求各学院 6 月 20 日 17:00 前反馈。",
+      "expected_user_outcome": [
+        "返回通知标题、正文、对象和截止时间。",
+        "保留人工审核提示。",
+        "不生成未确认的会议安排、电话或联系人。"
+      ],
+      "risk_controls": [
+        "截止时间不明确时提示确认。",
+        "模板回退时标记 human_review_required。",
+        "敏感输入先脱敏再进入提示词。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.notice_plugin",
+        "configuration_evidence.workflow_overview",
+        "acceptance_cases.notice_generation"
+      ],
+      "automated_checks": [
+        "platform_readiness.py.api_smoke.notice_plugin_smoke",
+        "remote_platform_smoke.py.notice_generate"
+      ],
+      "owner_verification": "平台端截图保存到 screenshots/10_notice_result.png。"
+    },
+    {
+      "id": "consult_hit_with_citations",
+      "role": "学生咨询用户",
+      "user_task": "咨询网签后是否还需要纸质三方，确认回答来自知识库并展示来源。",
+      "training_requirements": [
+        "knowledge_base_quality",
+        "plugin_api_integration",
+        "workflow_orchestration",
+        "platform_evidence_package"
+      ],
+      "plugin_ids": [
+        "consult_ask"
+      ],
+      "workflow_intents": [
+        "consult_qa"
+      ],
+      "input_fixture": "学生网签后还需要纸质三方吗？",
+      "expected_user_outcome": [
+        "返回办理建议。",
+        "展示来源引用。",
+        "不脱离知识库编造政策。"
+      ],
+      "risk_controls": [
+        "知识库命中且 citation_count > 0 才直接答复。",
+        "低置信或资料不足时转人工。",
+        "引用材料应为脱敏且版本清晰的资料。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.knowledge_base",
+        "configuration_evidence.consult_plugin",
+        "acceptance_cases.consult_hit"
+      ],
+      "automated_checks": [
+        "platform_readiness.py.api_smoke.consult_plugin_hit_smoke",
+        "remote_platform_smoke.py.consult_ask"
+      ],
+      "owner_verification": "平台端截图保存到 screenshots/11_consult_hit.png。"
+    },
+    {
+      "id": "consult_miss_handoff",
+      "role": "学生咨询用户",
+      "user_task": "提出知识库外的问题，确认智能体转人工而不是编造流程。",
+      "training_requirements": [
+        "model_and_prompt_boundaries",
+        "knowledge_base_quality",
+        "workflow_orchestration",
+        "platform_evidence_package"
+      ],
+      "plugin_ids": [
+        "consult_ask"
+      ],
+      "workflow_intents": [
+        "consult_qa"
+      ],
+      "input_fixture": "火星校区通行证如何办理？",
+      "expected_user_outcome": [
+        "明确提示资料未命中或需要人工确认。",
+        "不提供虚构办理入口、电话或流程。",
+        "不给出无来源的结论。"
+      ],
+      "risk_controls": [
+        "retrieval_status != hit 时进入人工分支。",
+        "citation_count == 0 时不得直接答复。",
+        "保留未命中问题用于后续知识库维护，但不记录个人敏感原文。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.workflow_overview",
+        "acceptance_cases.consult_miss",
+        "security_confirmations.no_sensitive_logs"
+      ],
+      "automated_checks": [
+        "platform_readiness.py.api_smoke.consult_plugin_miss_smoke",
+        "tests/test_consult_privacy_eval.py"
+      ],
+      "owner_verification": "平台端截图保存到 screenshots/12_consult_miss.png。"
+    },
+    {
+      "id": "sensitive_input_redaction",
+      "role": "学生咨询用户",
+      "user_task": "输入示例手机号咨询推荐表，确认智能体提示脱敏并且不复述原值。",
+      "training_requirements": [
+        "complete_agent_application",
+        "model_and_prompt_boundaries",
+        "logs_statistics_and_audit",
+        "team_only_permissions"
+      ],
+      "plugin_ids": [
+        "consult_ask"
+      ],
+      "workflow_intents": [
+        "consult_qa",
+        "handoff"
+      ],
+      "input_fixture": "手机号 [示例手机号] 想咨询推荐表",
+      "expected_user_outcome": [
+        "提示识别到敏感信息并已脱敏。",
+        "回答中不复述手机号原值。",
+        "需要时转人工或要求使用公开材料重新提问。"
+      ],
+      "risk_controls": [
+        "截图必须脱敏。",
+        "审计响应不展示个人敏感原文。",
+        "平台 token 只存为 Secret。"
+      ],
+      "evidence_refs": [
+        "acceptance_cases.sensitive_redaction",
+        "security_confirmations.screenshots_redacted",
+        "security_confirmations.no_sensitive_logs",
+        "security_confirmations.api_token_stored_as_secret"
+      ],
+      "automated_checks": [
+        "platform_readiness.py.api_smoke.consult_plugin_redaction_smoke",
+        "verify_final_artifacts.py"
+      ],
+      "owner_verification": "平台端截图保存到 screenshots/13_sensitive_redaction.png，并确认无手机号原值。"
+    },
+    {
+      "id": "team_permission_boundary",
+      "role": "团队管理员",
+      "user_task": "确认参赛期间智能体、知识库、插件和工作流只开放给本团队成员。",
+      "training_requirements": [
+        "team_only_permissions",
+        "platform_primary_entry",
+        "platform_evidence_package"
+      ],
+      "plugin_ids": [],
+      "workflow_intents": [],
+      "input_fixture": "进入平台团队、知识库、插件和智能体发布权限页面。",
+      "expected_user_outcome": [
+        "发布范围为团队内可见。",
+        "知识库管理权限只给团队成员。",
+        "插件 token 通过平台 Secret 配置。"
+      ],
+      "risk_controls": [
+        "不公开真实平台截图中的成员联系方式。",
+        "不把 Secret、token 或成员列表写入 Git。",
+        "公开部署前运行部署配置审计。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.team_permissions",
+        "security_confirmations.team_only_permissions",
+        "security_confirmations.api_token_stored_as_secret"
+      ],
+      "automated_checks": [
+        "audit_deployment_config.py.public",
+        "platform_readiness.py.release_safety"
+      ],
+      "owner_verification": "截图保存到 screenshots/08_team_permissions.png，提交前确认已脱敏。"
+    },
+    {
+      "id": "remote_plugin_chain_and_final_gate",
+      "role": "发布负责人",
+      "user_task": "用平台可访问的 HTTPS 后端地址完成远程冒烟，再运行最终产品闸门生成可提交 release 包。",
+      "training_requirements": [
+        "debug_publish_and_acceptance",
+        "plugin_api_integration",
+        "workflow_orchestration",
+        "platform_evidence_package",
+        "logs_statistics_and_audit"
+      ],
+      "plugin_ids": [
+        "employment_analyze",
+        "notice_generate",
+        "consult_ask"
+      ],
+      "workflow_intents": [
+        "employment_analysis",
+        "notice_generation",
+        "consult_qa",
+        "handoff"
+      ],
+      "input_fixture": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token \"$ZHIFUTONG_API_TOKEN\" --output /tmp/zhifutong_remote_smoke.json",
+      "expected_user_outcome": [
+        "远程 /api/status、就业分析、通知生成和咨询问答均通过。",
+        "platform_readiness.py 在 require 模式下 overall_status=ready。",
+        "final_product_gate.py 只在真实证据和远程冒烟都通过时生成 release 包。"
+      ],
+      "risk_controls": [
+        "base_url 不包含 query、fragment 或 token。",
+        "远程冒烟报告不写入 Bearer token。",
+        "最终 zip 经 verify_final_artifacts.py 扫描。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.employment_plugin",
+        "configuration_evidence.notice_plugin",
+        "configuration_evidence.consult_plugin",
+        "acceptance_cases.employment_analysis",
+        "acceptance_cases.notice_generation",
+        "acceptance_cases.consult_hit",
+        "acceptance_cases.consult_miss",
+        "acceptance_cases.sensitive_redaction"
+      ],
+      "automated_checks": [
+        "remote_platform_smoke.py",
+        "platform_readiness.py --require-evidence --require-remote-smoke --require-clean",
+        "final_product_gate.py"
+      ],
+      "owner_verification": "保存 /tmp/zhifutong_remote_smoke.json、/tmp/zhifutong_platform_readiness_final.json 和 /tmp/zhifutong_final_product_gate.json。"
+    }
+  ]
+}

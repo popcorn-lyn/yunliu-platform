@@ -32,7 +32,7 @@ cd excel_dify_project
 - `generated/platform_evidence_gap_report.md`：真实平台截图、验收用例和安全确认缺口。
 - `generated/deployment_config_audit.json`：部署环境变量安全审计。
 - `docs/`：平台配置清单、验收证据说明、远程冒烟说明、培训要求对齐、插件规格、部署说明和安全基线。
-- `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`evidence_template.json`、`training_alignment.json` 和 PHP 代码块。
+- `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`evidence_template.json`、`training_alignment.json`、`product_acceptance_matrix.json` 和 PHP 代码块。
 
 ## 2. 安全边界
 
@@ -44,7 +44,8 @@ cd excel_dify_project
 
 1. 打开 `README.md`。
 2. 从 `generated/platform_setup_bundle.md` 复制智能体基础信息、系统提示词、推荐问题、知识库、插件字段、工作流路由和 PHP 代码块。
-3. 按 `generated/platform_evidence_gap_report.md` 在真实平台截图留证。
-4. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
-5. 后端部署后运行 `remote_platform_smoke.py`。
-6. 证据和远程冒烟都完成后运行 `final_product_gate.py`。
+3. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
+4. 按 `generated/platform_evidence_gap_report.md` 在真实平台截图留证。
+5. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
+6. 后端部署后运行 `remote_platform_smoke.py`。
+7. 证据和远程冒烟都完成后运行 `final_product_gate.py`。

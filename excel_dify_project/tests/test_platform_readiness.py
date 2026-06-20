@@ -91,6 +91,7 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     platform_assets = section_by_id(report, "platform_assets")
     assert platform_assets["status"] == "pass"
     assert check_by_id(platform_assets, "training_alignment_valid")["status"] == "pass"
+    assert check_by_id(platform_assets, "product_acceptance_matrix_valid")["status"] == "pass"
     assert section_by_id(report, "api_smoke")["status"] == "pass"
     assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
     assert section_by_id(report, "platform_evidence")["status"] == "manual_required"

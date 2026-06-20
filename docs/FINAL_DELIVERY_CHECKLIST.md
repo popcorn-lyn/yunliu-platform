@@ -9,6 +9,7 @@
 - 执行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
 - 执行 `./scripts/validate_training_alignment.py`，确认仓库材料覆盖培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限要求。
+- 执行 `./scripts/validate_product_acceptance_matrix.py`，确认产品验收矩阵覆盖培训要求、平台证据、插件、工作流和端到端用例。
 - 公开演示或部署前执行 `./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json`，确认环境变量满足安全要求。
 - 执行 `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md`，生成平台端复制材料单页包。
 - 执行 `./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force`，生成平台配置人员操作包。
@@ -80,6 +81,7 @@ docker compose up --build
 - 平台操作包：`docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py`
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py`
 - 平台产品自检：`docs/PLATFORM_READINESS.md`
+- 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py`
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md`
 - 培训要求对齐：`docs/PLATFORM_TRAINING_ALIGNMENT.md`、`docs/platform/training_alignment.json`
 - 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md`
@@ -112,6 +114,7 @@ cd excel_dify_project
 ./scripts/preflight_release.py --require-clean
 ./scripts/check.sh
 ./scripts/validate_training_alignment.py
+./scripts/validate_product_acceptance_matrix.py
 ./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force

@@ -1,0 +1,68 @@
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+SCRIPT_PATH = PROJECT_ROOT / "scripts" / "validate_product_acceptance_matrix.py"
+MATRIX_PATH = REPO_ROOT / "docs" / "platform" / "product_acceptance_matrix.json"
+
+
+def load_matrix_module():
+    spec = importlib.util.spec_from_file_location("validate_product_acceptance_matrix", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_product_acceptance_matrix_passes_validation():
+    validator = load_matrix_module()
+
+    errors = validator.validate_product_acceptance_matrix()
+
+    assert errors == []
+
+
+def test_product_acceptance_matrix_cli_runs():
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH)],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Product acceptance matrix validation passed." in result.stdout
+
+
+def test_product_acceptance_matrix_rejects_missing_required_case(tmp_path):
+    data = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
+    data["acceptance_cases"] = [
+        item for item in data["acceptance_cases"] if item["id"] != "team_permission_boundary"
+    ]
+    matrix = tmp_path / "product_acceptance_matrix.json"
+    matrix.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_matrix_module()
+    errors = validator.validate_product_acceptance_matrix(matrix)
+
+    assert any("team_permission_boundary" in error for error in errors)
+
+
+def test_product_acceptance_matrix_rejects_unknown_evidence_ref(tmp_path):
+    data = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
+    data["acceptance_cases"][0]["evidence_refs"].append("acceptance_cases.fake_case")
+    matrix = tmp_path / "product_acceptance_matrix.json"
+    matrix.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_matrix_module()
+    errors = validator.validate_product_acceptance_matrix(matrix)
+
+    assert any("acceptance_cases.fake_case" in error for error in errors)

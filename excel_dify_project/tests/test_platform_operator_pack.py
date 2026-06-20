@@ -31,6 +31,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "generated" / "platform_evidence_gap_report.md").is_file()
     assert (output_dir / "generated" / "deployment_config_audit.json").is_file()
     assert (output_dir / "docs" / "platform" / "app_config.json").is_file()
+    assert (output_dir / "docs" / "platform" / "product_acceptance_matrix.json").is_file()
+    assert (output_dir / "docs" / "PRODUCT_ACCEPTANCE_MATRIX.md").is_file()
     assert (output_dir / "docs" / "platform" / "code_blocks" / "extract_employment_summary.php").is_file()
 
     manifest = json.loads((output_dir / "OPERATOR_PACK_MANIFEST.json").read_text(encoding="utf-8"))

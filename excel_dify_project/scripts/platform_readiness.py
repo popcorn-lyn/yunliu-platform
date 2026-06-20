@@ -29,12 +29,14 @@ REQUIRED_DELIVERY_FILES = [
     "docs/PLATFORM_READINESS.md",
     "docs/PLATFORM_REMOTE_SMOKE.md",
     "docs/PLATFORM_TRAINING_ALIGNMENT.md",
+    "docs/PRODUCT_ACCEPTANCE_MATRIX.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/platform/app_config.json",
     "docs/platform/plugin_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/evidence_template.json",
     "docs/platform/training_alignment.json",
+    "docs/platform/product_acceptance_matrix.json",
     "docs/dify/WORKFLOW_BLUEPRINT.md",
     "docs/dify/API_VARIABLES.md",
     "docs/dify/workflow_blueprint.json",
@@ -142,6 +144,21 @@ def check_platform_assets() -> dict[str, Any]:
         )
     except Exception as exc:
         checks.append(check_item("training_alignment_readable", "培训要求对齐矩阵可读取", "fail", {"error": str(exc)}))
+
+    try:
+        from scripts.validate_product_acceptance_matrix import validate_product_acceptance_matrix
+
+        errors = validate_product_acceptance_matrix()
+        checks.append(
+            check_item(
+                "product_acceptance_matrix_valid",
+                "产品验收矩阵可校验",
+                "pass" if not errors else "fail",
+                {"errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("product_acceptance_matrix_readable", "产品验收矩阵可读取", "fail", {"error": str(exc)}))
 
     try:
         from scripts.validate_platform_setup import validate_platform_setup

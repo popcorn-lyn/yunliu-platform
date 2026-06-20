@@ -1,0 +1,66 @@
+# 智服通产品验收矩阵
+
+本文把培训材料中的“完整智能体应用”要求落到可验收的产品场景。它不是新的平台配置说明，而是用于回答：配置完成后，怎样证明智服通已经形成可用、可控、可复核的产品闭环。
+
+机器可读矩阵位于：
+
+```text
+docs/platform/product_acceptance_matrix.json
+```
+
+校验命令：
+
+```bash
+cd excel_dify_project
+./scripts/validate_product_acceptance_matrix.py
+```
+
+## 1. 验收口径
+
+产品验收矩阵要求每个场景同时说明：
+
+- 负责角色和用户任务。
+- 对应培训要求，包括四问、平台入口、知识库、插件、代码块、工作流、调试发布、日志统计和团队权限。
+- 涉及的插件、工作流意图和输入样例。
+- 用户应看到的结果。
+- 隐私、安全和人工复核控制点。
+- 对应的平台截图证据、远程冒烟或自动化检查。
+
+这能避免只证明“页面配好了”，但没有证明“业务任务跑通”。
+
+## 2. 必验场景
+
+矩阵当前覆盖 10 个场景：
+
+- 平台入口和四问定义。
+- 知识库质量和脱敏检查。
+- 就业数据分析正常路径。
+- 就业数据质量风险复核。
+- 通知生成和人工审核。
+- 咨询问答命中知识库并展示来源。
+- 咨询问答未命中转人工。
+- 敏感输入脱敏。
+- 团队权限边界。
+- 远程插件链路和最终产品闸门。
+
+## 3. 与证据包的关系
+
+`docs/platform/evidence_template.json` 负责收集真实平台截图和验收状态；`product_acceptance_matrix.json` 负责说明每个截图和用例证明了哪个产品任务。
+
+平台配置完成后，应按以下顺序运行：
+
+```bash
+cd excel_dify_project
+./scripts/validate_product_acceptance_matrix.py
+./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
+./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
+./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
+./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json
+```
+
+## 4. 安全边界
+
+- 矩阵只记录用例和证明路径，不记录真实 token、学生个人信息或平台成员明细。
+- 截图必须先脱敏，再进入 `platform_evidence/`。
+- 远程冒烟报告只保存 `base_url`、状态和检查结果，不保存 Bearer token。
+- 最终 zip 仍由 `verify_final_artifacts.py` 做 token 泄露扫描。
