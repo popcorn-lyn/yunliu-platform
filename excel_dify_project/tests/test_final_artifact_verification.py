@@ -28,6 +28,9 @@ def test_final_artifact_scan_allows_placeholders(tmp_path):
                 "Authorization: Bearer ${ZHIFUTONG_API_TOKEN}",
                 "GET /download?api_token=<token>",
                 "ZHIFUTONG_API_TOKEN=replace-with-a-real-secret",
+                "ZHIFUTONG_LLM_API_KEY=${ZHIFUTONG_LLM_API_KEY}",
+                "ZHIFUTONG_EMBED_API_KEY=<api-key>",
+                "DIFY_API_KEY={{DIFY_API_KEY}}",
             ]
         ),
         encoding="utf-8",
@@ -49,6 +52,54 @@ def test_final_artifact_scan_rejects_realistic_token_values(tmp_path):
 
     assert len(findings) == 1
     assert "api_token query value" in findings[0].message
+
+
+def test_final_artifact_scan_ignores_python_env_string_fixtures(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "test_fixture.py"
+    artifact.write_text(
+        'broken_template = current_template_text().replace("ZHIFUTONG_API_TOKEN=\\n", "")\n',
+        encoding="utf-8",
+    )
+
+    assert verify.scan_artifacts([artifact]) == []
+
+
+def test_final_artifact_scan_rejects_llm_and_dify_key_assignments_without_leaking_values(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "leaky.env"
+    llm_key = "real-llm-key-1234567890"
+    dify_key = "sk-" + "a" * 40
+    artifact.write_text(
+        "\n".join(
+            [
+                f"ZHIFUTONG_LLM_API_KEY={llm_key}",
+                f"DIFY_API_KEY={dify_key}",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert "possible ZHIFUTONG_LLM_API_KEY assignment leak" in rendered
+    assert "possible DIFY_API_KEY assignment leak" in rendered
+    assert "possible openai-style api key leak" in rendered
+    assert llm_key not in rendered
+    assert dify_key not in rendered
+
+
+def test_final_artifact_scan_rejects_high_confidence_secret_in_zip(tmp_path):
+    verify = load_verify_module()
+    archive_path = tmp_path / "release.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("docs/leaky.md", "-----BEGIN " + "PRIVATE KEY-----\n")
+
+    findings = verify.scan_artifacts([archive_path])
+
+    assert len(findings) == 1
+    assert "possible private key leak" in findings[0].message
 
 
 def test_final_artifact_scan_reads_zip_members(tmp_path):
@@ -79,3 +130,22 @@ def test_final_artifact_cli_fails_on_leak(tmp_path):
 
     assert result.returncode == 1
     assert "possible api_token query value leak" in result.stderr
+
+
+def test_final_artifact_cli_does_not_echo_secret_values(tmp_path):
+    artifact = tmp_path / "leaky.md"
+    secret = "sk-" + "b" * 40
+    artifact.write_text(f"DIFY_API_KEY={secret}", encoding="utf-8")
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH), str(artifact)],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 1
+    assert "possible DIFY_API_KEY assignment leak" in result.stderr
+    assert secret not in result.stderr

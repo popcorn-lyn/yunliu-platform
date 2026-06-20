@@ -21,7 +21,7 @@
 - 远程冒烟通过后执行 `./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force`，把远程报告归档到 `platform_evidence/reports/remote_smoke.json` 并更新对应验收用例。
 - 平台截图填写过程中执行 `./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md`，核对配置证据、验收用例和安全确认缺口。
 - 平台证据和远程冒烟都完成后，执行 `./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`，只在 `overall_status=ready` 时生成最终 release 包。
-- 最终闸门会自动运行 `verify_final_artifacts.py`，确认 zip、证据和远程冒烟报告中没有真实 token 泄露。
+- 最终闸门会自动运行 `verify_final_artifacts.py`，确认 zip、证据和远程冒烟报告中没有真实 token/secret 泄露。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
 - 如需要提交平台截图证据和远程冒烟报告，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。

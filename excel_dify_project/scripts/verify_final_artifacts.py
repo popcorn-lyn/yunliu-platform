@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan final Zhifutong artifacts for token leakage before submission."""
+"""Scan final Zhifutong artifacts for token and secret leakage before submission."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from typing import Iterable
 TEXT_SUFFIXES = {
     ".css",
     ".dockerignore",
+    ".env",
     ".env.example",
     ".gitignore",
     ".html",
@@ -35,18 +36,39 @@ TEXT_SUFFIXES = {
 
 ALLOWED_TOKEN_VALUES = {
     "<token>",
+    "<api-key>",
+    "<secret>",
     "${ZHIFUTONG_API_TOKEN}",
+    "${ZHIFUTONG_LLM_API_KEY}",
+    "${ZHIFUTONG_EMBED_API_KEY}",
+    "${DIFY_API_KEY}",
     "$ZHIFUTONG_API_TOKEN",
     "{{ZHIFUTONG_API_TOKEN}}",
+    "{{ZHIFUTONG_LLM_API_KEY}}",
+    "{{ZHIFUTONG_EMBED_API_KEY}}",
+    "{{DIFY_API_KEY}}",
     "expected-token",
     "wrong-token",
     "secret-token",
     "replace-with-a-real-secret",
+    "replace-me",
+    "changeme",
+    "change-me",
 }
 
 BEARER_PATTERN = re.compile(r"Authorization\s*:\s*Bearer\s+(?P<value>[A-Za-z0-9._~+/=$\-\{\}<>]+)", re.IGNORECASE)
-API_TOKEN_QUERY_PATTERN = re.compile(r"api_token=(?P<value>[^\s\"'<>`&]+)", re.IGNORECASE)
-TOKEN_ASSIGNMENT_PATTERN = re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*(?P<value>[^\s\"'`]+)")
+API_TOKEN_QUERY_PATTERN = re.compile(r"(?<![A-Za-z0-9_])api_token=(?P<value>[^\s\"'<>`&]+)", re.IGNORECASE)
+SECRET_ASSIGNMENT_PATTERN = re.compile(
+    r"(?P<key>ZHIFUTONG_API_TOKEN|ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)"
+    r"\s*=\s*(?P<value>[^\s\"'`]+)"
+)
+HIGH_CONFIDENCE_SECRET_PATTERNS = (
+    ("private key", re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----")),
+    ("aws access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("github token", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b")),
+    ("openai-style api key", re.compile(r"\bsk-[A-Za-z0-9]{32,}\b")),
+    ("jwt token", re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b")),
+)
 
 
 @dataclass(frozen=True)
@@ -65,11 +87,22 @@ def token_value_allowed(value: str) -> bool:
         return True
     if stripped.startswith("(?"):
         return True
+    if stripped.startswith("\\"):
+        return True
+    lowered = stripped.lower()
+    if any(marker in lowered for marker in ("example", "placeholder", "replace", "changeme", "change-me", "your-")):
+        return True
     return False
 
 
 def should_scan_text(path: str) -> bool:
-    return Path(path).suffix.lower() in TEXT_SUFFIXES or Path(path).name in {"Dockerfile"}
+    name = Path(path).name
+    return (
+        name in {"Dockerfile"}
+        or name.endswith(".env")
+        or name.endswith(".env.example")
+        or Path(path).suffix.lower() in TEXT_SUFFIXES
+    )
 
 
 def scan_text(source: str, text: str) -> list[Finding]:
@@ -78,12 +111,19 @@ def scan_text(source: str, text: str) -> list[Finding]:
         for label, pattern in (
             ("bearer token", BEARER_PATTERN),
             ("api_token query value", API_TOKEN_QUERY_PATTERN),
-            ("api token assignment", TOKEN_ASSIGNMENT_PATTERN),
         ):
             for match in pattern.finditer(line):
                 value = match.group("value")
                 if not token_value_allowed(value):
                     findings.append(Finding(f"{source}:{line_number}", f"possible {label} leak"))
+        for match in SECRET_ASSIGNMENT_PATTERN.finditer(line):
+            key = match.group("key")
+            value = match.group("value")
+            if not token_value_allowed(value):
+                findings.append(Finding(f"{source}:{line_number}", f"possible {key} assignment leak"))
+        for label, pattern in HIGH_CONFIDENCE_SECRET_PATTERNS:
+            if pattern.search(line):
+                findings.append(Finding(f"{source}:{line_number}", f"possible {label} leak"))
     return findings
 
 
@@ -127,7 +167,7 @@ def scan_artifacts(paths: Iterable[Path]) -> list[Finding]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Scan final Zhifutong artifacts for token leakage.")
+    parser = argparse.ArgumentParser(description="Scan final Zhifutong artifacts for token and secret leakage.")
     parser.add_argument("artifacts", nargs="+", type=Path)
     args = parser.parse_args()
 

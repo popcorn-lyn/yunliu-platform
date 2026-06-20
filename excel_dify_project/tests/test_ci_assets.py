@@ -67,7 +67,7 @@ def test_release_package_script_and_manifest_are_available():
     assert "--remote-smoke" in content
     assert "Run the final Zhifutong product gate" in gate_content
     assert "build_release_package.py" in gate_content
-    assert "Scan final Zhifutong artifacts for token leakage" in verify_content
+    assert "Scan final Zhifutong artifacts for token and secret leakage" in verify_content
 
 
 def test_platform_evidence_validator_and_template_are_available():

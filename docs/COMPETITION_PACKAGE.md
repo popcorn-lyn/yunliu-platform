@@ -53,7 +53,7 @@
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
 | 答辩稿 | `docs/DEFENSE_SCRIPT.md` | 8 分钟正式陈述 |
 | 最终清单 | `docs/FINAL_DELIVERY_CHECKLIST.md` | 提交前核对 |
-| 最终产品闸门 | `docs/FINAL_PRODUCT_GATE.md`、`excel_dify_project/scripts/final_product_gate.py`、`excel_dify_project/scripts/verify_final_artifacts.py` | 真实证据、远程冒烟、token 泄露扫描和 release 打包的一键最终门禁 |
+| 最终产品闸门 | `docs/FINAL_PRODUCT_GATE.md`、`excel_dify_project/scripts/final_product_gate.py`、`excel_dify_project/scripts/verify_final_artifacts.py` | 真实证据、远程冒烟、token/secret 泄露扫描和 release 打包的一键最终门禁 |
 | 交接说明 | `docs/HANDOVER.md` | 当前分支状态、验证命令和发布前必做 |
 | 架构说明 | `docs/ARCHITECTURE.md` | 技术方案说明 |
 | 部署说明 | `docs/DEPLOYMENT.md` | 本地和容器部署 |
