@@ -22,6 +22,7 @@ env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.
 "$PYTHON_BIN" scripts/validate_training_alignment.py
 "$PYTHON_BIN" scripts/validate_platform_setup.py
 "$PYTHON_BIN" scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json
+"$PYTHON_BIN" scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 "$PYTHON_BIN" scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 node --check static/app.js
 bash -n start.sh

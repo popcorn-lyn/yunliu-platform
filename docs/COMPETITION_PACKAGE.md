@@ -7,18 +7,19 @@
 1. `docs/PLATFORM_AGENT_BUILD_GUIDE.md`：先看按大工智能体平台口径重新梳理后的应用形态、知识库、插件/API 和工作流。
 2. `docs/PLATFORM_CONFIGURATION_CHECKLIST.md`：照着配置平台智能体、知识库、插件、工作流和团队权限。
 3. `docs/PLATFORM_SETUP_PACKAGE.md`：复制智能体基础信息、系统提示词、推荐问题、知识库参数、工作流路由和代码块；也可用 `excel_dify_project/scripts/export_platform_setup_bundle.py` 生成单页复制包。
-4. `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`：按证据模板整理平台截图、验收用例和安全确认，并用 `excel_dify_project/scripts/platform_evidence_report.py` 生成缺口报告。
-5. `docs/PLATFORM_READINESS.md`：运行平台产品自检，生成仓库侧和平台证据状态报告。
-6. `docs/PLATFORM_REMOTE_SMOKE.md`：后端部署到平台可访问地址后，先做真实远程冒烟。
-7. `docs/PLATFORM_TRAINING_ALIGNMENT.md`：确认仓库材料覆盖培训要求中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限。
-8. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
-9. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
-10. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
-11. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
-12. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
-13. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
-14. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
-15. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
+4. `docs/PLATFORM_OPERATOR_PACK.md`：生成给平台配置人员使用的离线操作包。
+5. `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`：按证据模板整理平台截图、验收用例和安全确认，并用 `excel_dify_project/scripts/platform_evidence_report.py` 生成缺口报告。
+6. `docs/PLATFORM_READINESS.md`：运行平台产品自检，生成仓库侧和平台证据状态报告。
+7. `docs/PLATFORM_REMOTE_SMOKE.md`：后端部署到平台可访问地址后，先做真实远程冒烟。
+8. `docs/PLATFORM_TRAINING_ALIGNMENT.md`：确认仓库材料覆盖培训要求中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限。
+9. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
+10. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
+11. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
+12. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
+13. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
+14. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
+15. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
+16. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
 
 ## 2. 演示主线
 
@@ -39,6 +40,7 @@
 | 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
 | 平台配置清单 | `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` | 平台实际配置、验收和截图留证 |
 | 平台配置包 | `docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py` | 可复制到平台的智能体信息、提示词、推荐问题、工作流路由和代码块素材，可导出单页 Markdown |
+| 平台操作包 | `docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py` | 汇总单页配置包、证据缺口、部署审计、培训对齐和核心文档，给平台配置人员使用 |
 | 平台验收证据包 | `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py` | 收集并校验平台截图、端到端用例和安全确认，生成缺口报告 |
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
 | 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、就业分析、通知生成和咨询问答 |
@@ -70,6 +72,7 @@ cd excel_dify_project
 ./scripts/validate_training_alignment.py
 ./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
+./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 ./scripts/build_release_package.py
 ```
 
@@ -105,6 +108,7 @@ yunliu-platform/
     scripts/check.sh
     scripts/audit_deployment_config.py
     scripts/export_platform_setup_bundle.py
+    scripts/prepare_platform_operator_pack.py
     scripts/platform_evidence_report.py
     sample_data/
     static/
@@ -115,6 +119,7 @@ yunliu-platform/
     PLATFORM_AGENT_BUILD_GUIDE.md
     PLATFORM_CONFIGURATION_CHECKLIST.md
     PLATFORM_SETUP_PACKAGE.md
+    PLATFORM_OPERATOR_PACK.md
     PLATFORM_ACCEPTANCE_EVIDENCE.md
     PLATFORM_READINESS.md
     PLATFORM_REMOTE_SMOKE.md

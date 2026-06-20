@@ -51,6 +51,7 @@ def test_release_manifest_selects_safe_product_files_only():
     assert "excel_dify_project/frontend/dist/index.html" in files
     assert "excel_dify_project/sample_data/employment_sample_anonymized.xlsx" in files
     assert "excel_dify_project/scripts/export_platform_setup_bundle.py" in files
+    assert "excel_dify_project/scripts/prepare_platform_operator_pack.py" in files
     assert "excel_dify_project/scripts/audit_deployment_config.py" in files
     assert "excel_dify_project/scripts/final_product_gate.py" in files
     assert "excel_dify_project/scripts/init_platform_evidence.py" in files
@@ -114,6 +115,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + "docs/PLATFORM_TRAINING_ALIGNMENT.md" in names
         assert root + "docs/PLATFORM_REMOTE_SMOKE.md" in names
         assert root + "excel_dify_project/scripts/export_platform_setup_bundle.py" in names
+        assert root + "excel_dify_project/scripts/prepare_platform_operator_pack.py" in names
         assert root + "excel_dify_project/scripts/audit_deployment_config.py" in names
         assert root + "excel_dify_project/scripts/final_product_gate.py" in names
         assert root + "excel_dify_project/scripts/init_platform_evidence.py" in names

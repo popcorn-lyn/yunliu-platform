@@ -1,0 +1,50 @@
+# 智服通平台配置操作包
+
+本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、证据缺口报告、部署配置审计、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
+
+生成命令：
+
+```bash
+cd excel_dify_project
+./scripts/prepare_platform_operator_pack.py \
+  --output-dir /tmp/zhifutong_platform_operator_pack \
+  --force
+```
+
+公开演示或部署前，可以指定部署 profile 和环境文件：
+
+```bash
+cd excel_dify_project
+./scripts/prepare_platform_operator_pack.py \
+  --output-dir /tmp/zhifutong_platform_operator_pack \
+  --deployment-profile public \
+  --env-file .env \
+  --force
+```
+
+## 1. 输出内容
+
+默认输出目录包含：
+
+- `README.md`：给平台配置人员的操作顺序和最终命令。
+- `OPERATOR_PACK_MANIFEST.json`：机器可读 manifest，记录生成时间、提交号、状态和文件清单。
+- `generated/platform_setup_bundle.md`：可复制到平台的单页配置包。
+- `generated/platform_evidence_gap_report.md`：真实平台截图、验收用例和安全确认缺口。
+- `generated/deployment_config_audit.json`：部署环境变量安全审计。
+- `docs/`：平台配置清单、验收证据说明、远程冒烟说明、培训要求对齐、插件规格、部署说明和安全基线。
+- `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`evidence_template.json`、`training_alignment.json` 和 PHP 代码块。
+
+## 2. 安全边界
+
+操作包不生成假截图，不包含真实平台证据，不保存真实 API token。`deployment_config_audit.json` 只记录 token 是否配置、是否疑似占位、长度等摘要信息，不写 token 原值。
+
+如果 `platform_evidence/evidence.json` 尚未填写，操作包会基于 `docs/platform/evidence_template.json` 生成缺口报告，状态会是 `operator_action_required`。这表示仓库材料已准备好，但仍需要平台配置人员完成真实截图、远程冒烟和最终闸门。
+
+## 3. 使用顺序
+
+1. 打开 `README.md`。
+2. 从 `generated/platform_setup_bundle.md` 复制智能体基础信息、系统提示词、推荐问题、知识库、插件字段、工作流路由和 PHP 代码块。
+3. 按 `generated/platform_evidence_gap_report.md` 在真实平台截图留证。
+4. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
+5. 后端部署后运行 `remote_platform_smoke.py`。
+6. 证据和远程冒烟都完成后运行 `final_product_gate.py`。
