@@ -8,7 +8,7 @@
 cd excel_dify_project
 ./scripts/final_product_gate.py \
   --evidence ../platform_evidence/evidence.json \
-  --remote-smoke /tmp/zhifutong_remote_smoke.json \
+  --remote-smoke ../platform_evidence/reports/remote_smoke.json \
   --gate-output /tmp/zhifutong_final_product_gate.json
 ```
 
@@ -16,10 +16,10 @@ cd excel_dify_project
 
 - `./scripts/check.sh`
 - `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
-- `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json`
+- `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`
 - `verify_final_artifacts.py` 扫描最终 zip、证据 JSON、远程冒烟报告和 readiness 报告中的 token 泄露风险
 
-只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据和 `platform_evidence/remote_smoke.json`。
+只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据、证据包内的 `reports/remote_smoke.json` 和归档用的 `platform_evidence/remote_smoke.json`。
 
 ## 2. 报告口径
 

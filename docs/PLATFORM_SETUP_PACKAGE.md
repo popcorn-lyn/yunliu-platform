@@ -71,6 +71,10 @@ cd excel_dify_project
   --base-url https://your-demo-domain.example \
   --token "$ZHIFUTONG_API_TOKEN" \
   --output /tmp/zhifutong_remote_smoke.json
+./scripts/record_remote_smoke_evidence.py \
+  --evidence ../platform_evidence/evidence.json \
+  --remote-smoke /tmp/zhifutong_remote_smoke.json \
+  --force
 ```
 
 平台截图证据完成后再运行最终自检：
@@ -78,7 +82,7 @@ cd excel_dify_project
 ```bash
 ./scripts/platform_readiness.py \
   --evidence ../platform_evidence/evidence.json \
-  --remote-smoke /tmp/zhifutong_remote_smoke.json \
+  --remote-smoke ../platform_evidence/reports/remote_smoke.json \
   --require-evidence \
   --require-remote-smoke \
   --require-clean \

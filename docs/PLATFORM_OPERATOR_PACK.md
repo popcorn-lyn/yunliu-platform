@@ -47,5 +47,5 @@ cd excel_dify_project
 3. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
 4. 按 `generated/platform_evidence_gap_report.md` 在真实平台截图留证。
 5. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
-6. 后端部署后运行 `remote_platform_smoke.py`。
+6. 后端部署后运行 `remote_platform_smoke.py`，再用 `record_remote_smoke_evidence.py` 归档到证据包。
 7. 证据和远程冒烟都完成后运行 `final_product_gate.py`。

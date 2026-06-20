@@ -342,9 +342,10 @@ def render_markdown(report: dict[str, Any]) -> str:
                     "",
                     "```bash",
                     "cd excel_dify_project",
+                    "./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force",
                     "./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json",
-                    "./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json",
-                    "./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --gate-output /tmp/zhifutong_final_product_gate.json",
+                    "./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json",
+                    "./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json --gate-output /tmp/zhifutong_final_product_gate.json",
                     "```",
                 ]
             ),

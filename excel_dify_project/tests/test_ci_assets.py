@@ -68,15 +68,18 @@ def test_platform_evidence_validator_and_template_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
     init_script = PROJECT_ROOT / "scripts" / "init_platform_evidence.py"
     report_script = PROJECT_ROOT / "scripts" / "platform_evidence_report.py"
+    record_script = PROJECT_ROOT / "scripts" / "record_remote_smoke_evidence.py"
     template = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
     doc = REPO_ROOT / "docs" / "PLATFORM_ACCEPTANCE_EVIDENCE.md"
     content = script.read_text(encoding="utf-8")
     init_content = init_script.read_text(encoding="utf-8")
     report_content = report_script.read_text(encoding="utf-8")
+    record_content = record_script.read_text(encoding="utf-8")
 
     assert script.exists()
     assert init_script.exists()
     assert report_script.exists()
+    assert record_script.exists()
     assert template.exists()
     assert doc.exists()
     assert "Validate platform configuration evidence" in content
@@ -86,6 +89,8 @@ def test_platform_evidence_validator_and_template_are_available():
     assert "screenshot_manifest.md" in init_content
     assert "Generate a platform evidence gap report" in report_content
     assert "--fail-on-incomplete" in report_content
+    assert "Record a validated remote smoke report" in record_content
+    assert "remote_plugin_chain_and_final_gate" in record_content
 
 
 def test_platform_readiness_script_and_doc_are_available():
@@ -103,13 +108,19 @@ def test_platform_readiness_script_and_doc_are_available():
 
 def test_remote_platform_smoke_script_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "remote_platform_smoke.py"
+    record_script = PROJECT_ROOT / "scripts" / "record_remote_smoke_evidence.py"
     doc = REPO_ROOT / "docs" / "PLATFORM_REMOTE_SMOKE.md"
     content = script.read_text(encoding="utf-8")
+    record_content = record_script.read_text(encoding="utf-8")
+    doc_content = doc.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert record_script.exists()
     assert doc.exists()
     assert "Smoke test a deployed Zhifutong backend" in content
     assert "run_remote_smoke" in content
+    assert "Record a validated remote smoke report" in record_content
+    assert "record_remote_smoke_evidence.py" in doc_content
     assert "platform token" not in content.lower()
 
 

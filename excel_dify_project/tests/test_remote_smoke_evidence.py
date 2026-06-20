@@ -1,0 +1,141 @@
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+SCRIPT_PATH = PROJECT_ROOT / "scripts" / "record_remote_smoke_evidence.py"
+TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+
+
+def load_record_module():
+    spec = importlib.util.spec_from_file_location("record_remote_smoke_evidence", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def pending_evidence(tmp_path: Path) -> Path:
+    evidence_dir = tmp_path / "platform_evidence"
+    evidence_dir.mkdir()
+    evidence = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
+    evidence["agent"].update(
+        {
+            "platform_app_id": "app-demo",
+            "configured_by": "team",
+            "configured_at": "2026-06-20T20:00:00+08:00",
+            "repo_commit": "abc1234",
+        }
+    )
+    evidence_path = evidence_dir / "evidence.json"
+    evidence_path.write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
+    return evidence_path
+
+
+def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Path:
+    checks = [
+        {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
+        {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
+        {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
+        {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+    ]
+    if overall_status == "failed":
+        checks[2]["status"] = "fail"
+    report = {
+        "schema_version": "zhifutong.remote_platform_smoke.v1",
+        "generated_at": "2026-06-20T20:00:00+00:00",
+        "base_url": "https://demo.example.edu",
+        "overall_status": overall_status,
+        "checks": checks,
+    }
+    path = tmp_path / f"remote_smoke_{overall_status}.json"
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
+def remote_case(data: dict) -> dict:
+    return {
+        item["id"]: item
+        for item in data["acceptance_cases"]
+    }["remote_plugin_chain_and_final_gate"]
+
+
+def test_record_remote_smoke_evidence_archives_report_and_updates_case(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+
+    result = recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+
+    archived = evidence.parent / "reports" / "remote_smoke.json"
+    assert archived.is_file()
+    assert result["target"] == str(archived)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    case = remote_case(data)
+    assert case["status"] == "passed"
+    assert "reports/remote_smoke.json" in case["evidence_files"]
+    assert "overall_status=ready" in case["notes"]
+    assert "Bearer " not in archived.read_text(encoding="utf-8")
+
+
+def test_record_remote_smoke_evidence_rejects_failed_report(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path, overall_status="failed")
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "ready or ready_with_warnings" in str(exc)
+    else:
+        raise AssertionError("failed remote smoke report must not be recorded")
+
+
+def test_record_remote_smoke_evidence_requires_force_for_different_existing_report(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    archived = evidence.parent / "reports" / "remote_smoke.json"
+    archived.parent.mkdir()
+    archived.write_text('{"existing": true}\n', encoding="utf-8")
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except FileExistsError as exc:
+        assert "--force" in str(exc)
+    else:
+        raise AssertionError("existing archived report must require --force")
+
+    result = recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report, force=True)
+    assert result["remote_case_status"] == "passed"
+
+
+def test_record_remote_smoke_evidence_cli(tmp_path):
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--evidence",
+            str(evidence),
+            "--remote-smoke",
+            str(remote_report),
+        ],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Remote smoke evidence recorded" in result.stdout
+    assert (evidence.parent / "reports" / "remote_smoke.json").is_file()

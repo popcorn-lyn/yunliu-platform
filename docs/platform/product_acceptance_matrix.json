@@ -392,6 +392,7 @@
       ],
       "automated_checks": [
         "remote_platform_smoke.py",
+        "record_remote_smoke_evidence.py",
         "platform_readiness.py --require-evidence --require-remote-smoke --require-clean",
         "final_product_gate.py"
       ],

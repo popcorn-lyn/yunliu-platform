@@ -74,6 +74,7 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
+./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
 ```
@@ -87,11 +88,11 @@ cd excel_dify_project
 
 ## 4. 随交付包归档
 
-默认 release 包不包含平台截图证据。人工确认截图已脱敏后，可用以下命令把证据包作为可选附件加入 zip：
+默认 release 包不包含平台截图证据。人工确认截图和远程冒烟报告已脱敏后，可用以下命令把证据包作为可选附件加入 zip：
 
 ```bash
 cd excel_dify_project
-./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
+./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json
 ```
 
 打包脚本只会收录 `evidence.json` 中引用的证据文件，不会把整个目录无差别塞进压缩包。

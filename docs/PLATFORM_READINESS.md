@@ -27,7 +27,7 @@ repo_ready_platform_pending
 ```bash
 ./scripts/platform_readiness.py \
   --evidence ../platform_evidence/evidence.json \
-  --remote-smoke /tmp/zhifutong_remote_smoke.json \
+  --remote-smoke ../platform_evidence/reports/remote_smoke.json \
   --require-evidence \
   --require-remote-smoke \
   --require-clean \
