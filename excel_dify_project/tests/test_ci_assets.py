@@ -73,6 +73,7 @@ def test_platform_readiness_script_and_doc_are_available():
     assert "Generate a platform product readiness report" in content
     assert "build_readiness_report" in content
     assert "repo_ready_platform_pending" in content
+    assert "--require-remote-smoke" in content
 
 
 def test_remote_platform_smoke_script_and_doc_are_available():

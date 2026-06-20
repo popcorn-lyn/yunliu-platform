@@ -50,8 +50,8 @@
 - `./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json` 可生成待填写证据包和截图清单。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
-- `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行。
-- `pytest` 当前为 `176 passed`。
+- `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，最终自检需通过 `--remote-smoke /tmp/zhifutong_remote_smoke.json` 纳入报告。
+- `pytest` 当前为 `179 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
@@ -88,6 +88,7 @@ http://127.0.0.1:8010
 - `./scripts/preflight_release.py --require-clean` 通过。
 - `./scripts/check.sh` 通过。
 - 后端部署后运行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token "$ZHIFUTONG_API_TOKEN"` 通过。
+- 最终 `platform_readiness.py` 必须同时携带 `--evidence`、`--remote-smoke`、`--require-evidence` 和 `--require-remote-smoke`。
 - 平台权限只开放给团队成员。
 - 只使用 `excel_dify_project/sample_data/` 下的脱敏样例做演示。
 - 真实 token 只放在本地 `.env`、平台 Secret 或部署密钥管理中，不写入文档、截图、Prompt、日志或 Git。

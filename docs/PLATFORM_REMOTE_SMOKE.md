@@ -35,3 +35,15 @@ cd excel_dify_project
 ## 3. 与平台配置的关系
 
 远程冒烟通过后，再把同一个 `base_url` 配入平台插件/API 节点，并在平台 Secret 中保存 `ZHIFUTONG_API_TOKEN`。随后按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 填写截图证据，再运行最终产品自检。
+
+最终产品自检需要读取本脚本输出的报告文件：
+
+```bash
+./scripts/platform_readiness.py \
+  --evidence ../platform_evidence/evidence.json \
+  --remote-smoke /tmp/zhifutong_remote_smoke.json \
+  --require-evidence \
+  --require-remote-smoke \
+  --require-clean \
+  --output /tmp/zhifutong_platform_readiness_final.json
+```

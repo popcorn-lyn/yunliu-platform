@@ -11,6 +11,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +25,8 @@ REQUIRED_DELIVERY_FILES = [
     "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
     "docs/PLATFORM_SETUP_PACKAGE.md",
     "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
+    "docs/PLATFORM_READINESS.md",
+    "docs/PLATFORM_REMOTE_SMOKE.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/platform/app_config.json",
     "docs/platform/plugin_manifest.json",
@@ -511,6 +514,76 @@ def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> di
     )
 
 
+def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) -> dict[str, Any]:
+    if remote_smoke is None:
+        return section(
+            "remote_platform_smoke",
+            "远程平台冒烟",
+            [
+                check_item(
+                    "remote_smoke_pending",
+                    "真实部署地址远程冒烟待补齐",
+                    "fail" if require_remote_smoke else "manual_required",
+                    {
+                        "suggested_report": "/tmp/zhifutong_remote_smoke.json",
+                        "command": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token \"$ZHIFUTONG_API_TOKEN\" --output /tmp/zhifutong_remote_smoke.json",
+                    },
+                )
+            ],
+        )
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    try:
+        report = load_json(remote_smoke)
+    except Exception as exc:
+        report = {}
+        errors.append(str(exc))
+
+    checks = report.get("checks", [])
+    check_statuses = [item.get("status") for item in checks if isinstance(item, dict)]
+    failed_ids = [item.get("id") for item in checks if isinstance(item, dict) and item.get("status") == "fail"]
+    warning_ids = [item.get("id") for item in checks if isinstance(item, dict) and item.get("status") == "warn"]
+    base_url = str(report.get("base_url", ""))
+    parsed_url = urlparse(base_url)
+
+    if report and report.get("schema_version") != "zhifutong.remote_platform_smoke.v1":
+        errors.append("schema_version must be zhifutong.remote_platform_smoke.v1")
+    if report and report.get("overall_status") not in {"ready", "ready_with_warnings"}:
+        errors.append(f"overall_status must be ready or ready_with_warnings, got {report.get('overall_status')}")
+    if report and not checks:
+        errors.append("remote smoke report must contain checks")
+    if failed_ids:
+        errors.append("failed checks: " + ", ".join(str(item) for item in failed_ids))
+    if warning_ids:
+        warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
+    if report and (parsed_url.query or parsed_url.fragment):
+        errors.append("base_url must not contain query strings, fragments, or tokens")
+
+    status = "fail" if errors else "warn" if warnings else "pass"
+    return section(
+        "remote_platform_smoke",
+        "远程平台冒烟",
+        [
+            check_item(
+                "remote_smoke_valid",
+                "真实部署地址远程冒烟报告可用",
+                status,
+                {
+                    "report": str(remote_smoke),
+                    "base_url": base_url,
+                    "overall_status": report.get("overall_status"),
+                    "check_count": len(check_statuses),
+                    "failed_ids": failed_ids,
+                    "warning_ids": warning_ids,
+                    "errors": errors,
+                    "warnings": warnings,
+                },
+            )
+        ],
+    )
+
+
 def overall_status(sections: list[dict[str, Any]]) -> str:
     statuses = {item["status"] for item in sections}
     if "fail" in statuses:
@@ -524,7 +597,9 @@ def overall_status(sections: list[dict[str, Any]]) -> str:
 
 def build_readiness_report(
     evidence: Path | None = None,
+    remote_smoke: Path | None = None,
     require_evidence: bool = False,
+    require_remote_smoke: bool = False,
     require_clean: bool = False,
 ) -> dict[str, Any]:
     sections = [
@@ -532,6 +607,7 @@ def build_readiness_report(
         check_platform_assets(),
         check_api_smoke(),
         check_release_safety(require_clean=require_clean),
+        check_remote_smoke(remote_smoke=remote_smoke, require_remote_smoke=require_remote_smoke),
         check_platform_evidence(evidence=evidence, require_evidence=require_evidence),
     ]
     status = overall_status(sections)
@@ -545,7 +621,7 @@ def build_readiness_report(
         },
         "sections": sections,
         "next_action": (
-            "在大工平台完成真实配置并校验 platform_evidence/evidence.json。"
+            "在大工平台完成真实配置、远程冒烟和 platform_evidence/evidence.json 校验。"
             if status == "repo_ready_platform_pending"
             else "修复 failed 检查项后重新运行平台产品自检。"
             if status == "failed"
@@ -570,10 +646,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Generate Zhifutong platform product readiness report.")
     parser.add_argument("--output", type=Path, default=None, help="Optional JSON report output path.")
     parser.add_argument("--evidence", type=Path, default=None, help="Optional final platform evidence.json path.")
+    parser.add_argument("--remote-smoke", type=Path, default=None, help="Optional remote platform smoke JSON report.")
     parser.add_argument(
         "--require-evidence",
         action="store_true",
         help="Fail when final platform evidence is missing or incomplete.",
+    )
+    parser.add_argument(
+        "--require-remote-smoke",
+        action="store_true",
+        help="Fail when the remote platform smoke report is missing or failed.",
     )
     parser.add_argument(
         "--require-clean",
@@ -584,7 +666,9 @@ def main() -> int:
 
     report = build_readiness_report(
         evidence=args.evidence,
+        remote_smoke=args.remote_smoke,
         require_evidence=args.require_evidence,
+        require_remote_smoke=args.require_remote_smoke,
         require_clean=args.require_clean,
     )
     if args.output:

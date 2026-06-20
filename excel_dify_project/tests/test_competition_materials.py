@@ -42,6 +42,7 @@ def test_final_delivery_checklist_covers_release_safety():
     assert "Docker" in content
     assert "Dify" in content
     assert "init_platform_evidence.py" in content
+    assert "--require-remote-smoke" in content
     assert "脱敏样例" in content
     assert "仍待生产化" in content
     assert "不上传真实学生就业明细" in content

@@ -53,6 +53,30 @@ def complete_evidence(tmp_path: Path) -> Path:
     return evidence_path
 
 
+def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Path:
+    checks = [
+        {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
+        {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
+        {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
+        {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+    ]
+    if overall_status == "ready_with_warnings":
+        checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
+    if overall_status == "failed":
+        checks[2]["status"] = "fail"
+    report = {
+        "schema_version": "zhifutong.remote_platform_smoke.v1",
+        "generated_at": "2026-06-20T20:00:00+00:00",
+        "base_url": "https://demo.example.edu",
+        "overall_status": overall_status,
+        "checks": checks,
+    }
+    report_path = tmp_path / "remote_smoke.json"
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report_path
+
+
 def test_platform_readiness_report_marks_platform_evidence_pending():
     readiness = load_readiness_module()
 
@@ -62,6 +86,7 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     assert section_by_id(report, "delivery_materials")["status"] == "pass"
     assert section_by_id(report, "platform_assets")["status"] == "pass"
     assert section_by_id(report, "api_smoke")["status"] == "pass"
+    assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
     assert section_by_id(report, "platform_evidence")["status"] == "manual_required"
 
 
@@ -74,16 +99,56 @@ def test_platform_readiness_requires_final_evidence_when_requested():
     assert section_by_id(report, "platform_evidence")["status"] == "fail"
 
 
-def test_platform_readiness_accepts_complete_evidence(tmp_path):
+def test_platform_readiness_requires_remote_smoke_when_requested(tmp_path):
     readiness = load_readiness_module()
     evidence = complete_evidence(tmp_path)
 
-    report = readiness.build_readiness_report(evidence=evidence)
+    report = readiness.build_readiness_report(
+        evidence=evidence,
+        require_evidence=True,
+        require_remote_smoke=True,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert section_by_id(report, "remote_platform_smoke")["status"] == "fail"
+
+
+def test_platform_readiness_accepts_complete_evidence(tmp_path):
+    readiness = load_readiness_module()
+    evidence = complete_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+
+    report = readiness.build_readiness_report(evidence=evidence, remote_smoke=remote_report)
 
     evidence_section = section_by_id(report, "platform_evidence")
     assert evidence_section["status"] == "pass"
     assert evidence_section["checks"][0]["details"]["evidence_file_count"] == 13
+    assert section_by_id(report, "remote_platform_smoke")["status"] == "pass"
     assert report["overall_status"] in {"ready", "ready_with_warnings"}
+
+
+def test_platform_readiness_accepts_remote_smoke_warnings(tmp_path):
+    readiness = load_readiness_module()
+    evidence = complete_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path, overall_status="ready_with_warnings")
+
+    report = readiness.build_readiness_report(evidence=evidence, remote_smoke=remote_report)
+
+    assert section_by_id(report, "remote_platform_smoke")["status"] == "warn"
+    assert report["overall_status"] == "ready_with_warnings"
+
+
+def test_platform_readiness_rejects_failed_remote_smoke(tmp_path):
+    readiness = load_readiness_module()
+    evidence = complete_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path, overall_status="failed")
+
+    report = readiness.build_readiness_report(evidence=evidence, remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "employment_analyze" in remote_section["checks"][0]["details"]["failed_ids"]
 
 
 def test_platform_readiness_cli_writes_json_report(tmp_path):

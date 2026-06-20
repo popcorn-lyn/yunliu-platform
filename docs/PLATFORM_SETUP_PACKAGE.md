@@ -58,7 +58,9 @@ cd excel_dify_project
 ```bash
 ./scripts/platform_readiness.py \
   --evidence ../platform_evidence/evidence.json \
+  --remote-smoke /tmp/zhifutong_remote_smoke.json \
   --require-evidence \
+  --require-remote-smoke \
   --require-clean \
   --output /tmp/zhifutong_platform_readiness_final.json
 ```

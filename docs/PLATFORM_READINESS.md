@@ -27,12 +27,14 @@ repo_ready_platform_pending
 ```bash
 ./scripts/platform_readiness.py \
   --evidence ../platform_evidence/evidence.json \
+  --remote-smoke /tmp/zhifutong_remote_smoke.json \
   --require-evidence \
+  --require-remote-smoke \
   --require-clean \
   --output /tmp/zhifutong_platform_readiness_final.json
 ```
 
-最终自检必须达到 `overall_status=ready`，才表示仓库侧证据和平台侧证据均已闭环。
+最终自检必须达到 `overall_status=ready`，才表示仓库侧证据、远程后端链路和平台侧证据均已闭环。
 
 ## 3. 自检覆盖范围
 
@@ -49,7 +51,7 @@ repo_ready_platform_pending
 | 状态 | 含义 |
 | --- | --- |
 | `ready` | 仓库侧与平台证据均通过，可进入最终人工复核 |
-| `repo_ready_platform_pending` | 仓库侧通过，真实平台配置和截图证据仍待补齐 |
+| `repo_ready_platform_pending` | 仓库侧通过，真实平台配置、远程冒烟或截图证据仍待补齐 |
 | `ready_with_warnings` | 核心能力通过，但存在非阻断提示 |
 | `failed` | 存在阻断项，不能作为最终交付 |
 

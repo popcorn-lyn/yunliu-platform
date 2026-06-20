@@ -80,7 +80,7 @@ cd excel_dify_project
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
 ./scripts/validate_platform_setup.py
-./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --require-evidence --require-clean --output /tmp/zhifutong_platform_readiness_final.json
+./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json
 ./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
 ```
 
