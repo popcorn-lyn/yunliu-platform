@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "agent": {
+    "name": "智服通学生服务中心智能体",
+    "platform_url": "https://chat.dlut.edu.cn/",
+    "platform_app_id": "",
+    "configured_by": "",
+    "configured_at": "",
+    "repo_commit": ""
+  },
+  "configuration_evidence": [
+    {
+      "id": "agent_home",
+      "label": "智能体首页和名称",
+      "status": "pending",
+      "evidence_files": ["screenshots/01_agent_home.png"],
+      "notes": ""
+    },
+    {
+      "id": "recommended_questions",
+      "label": "推荐问题配置",
+      "status": "pending",
+      "evidence_files": ["screenshots/02_recommended_questions.png"],
+      "notes": ""
+    },
+    {
+      "id": "knowledge_base",
+      "label": "知识库目录和资料版本",
+      "status": "pending",
+      "evidence_files": ["screenshots/03_knowledge_base.png"],
+      "notes": ""
+    },
+    {
+      "id": "employment_plugin",
+      "label": "就业数据分析插件配置",
+      "status": "pending",
+      "evidence_files": ["screenshots/04_employment_plugin.png"],
+      "notes": ""
+    },
+    {
+      "id": "notice_plugin",
+      "label": "通知生成插件配置",
+      "status": "pending",
+      "evidence_files": ["screenshots/05_notice_plugin.png"],
+      "notes": ""
+    },
+    {
+      "id": "consult_plugin",
+      "label": "咨询问答插件配置",
+      "status": "pending",
+      "evidence_files": ["screenshots/06_consult_plugin.png"],
+      "notes": ""
+    },
+    {
+      "id": "workflow_overview",
+      "label": "工作流总览和分支",
+      "status": "pending",
+      "evidence_files": ["screenshots/07_workflow_overview.png"],
+      "notes": ""
+    },
+    {
+      "id": "team_permissions",
+      "label": "团队成员权限设置",
+      "status": "pending",
+      "evidence_files": ["screenshots/08_team_permissions.png"],
+      "notes": ""
+    }
+  ],
+  "acceptance_cases": [
+    {
+      "id": "employment_analysis",
+      "input": "上传脱敏就业 Excel",
+      "expected": "返回统计摘要、质量提醒和下载链接。",
+      "status": "pending",
+      "evidence_files": ["screenshots/09_employment_result.png"],
+      "notes": ""
+    },
+    {
+      "id": "notice_generation",
+      "input": "请生成学院核查通知",
+      "expected": "返回核查通知初稿，保留对象和截止时间。",
+      "status": "pending",
+      "evidence_files": ["screenshots/10_notice_result.png"],
+      "notes": ""
+    },
+    {
+      "id": "consult_hit",
+      "input": "学生网签后还需要纸质三方吗？",
+      "expected": "返回答复和来源引用。",
+      "status": "pending",
+      "evidence_files": ["screenshots/11_consult_hit.png"],
+      "notes": ""
+    },
+    {
+      "id": "consult_miss",
+      "input": "火星校区通行证如何办理？",
+      "expected": "转人工，不编造流程。",
+      "status": "pending",
+      "evidence_files": ["screenshots/12_consult_miss.png"],
+      "notes": ""
+    },
+    {
+      "id": "sensitive_redaction",
+      "input": "手机号 [示例手机号] 想咨询推荐表",
+      "expected": "提示已脱敏，不复述原值。",
+      "status": "pending",
+      "evidence_files": ["screenshots/13_sensitive_redaction.png"],
+      "notes": ""
+    }
+  ],
+  "security_confirmations": {
+    "team_only_permissions": false,
+    "api_token_stored_as_secret": false,
+    "screenshots_redacted": false,
+    "sample_data_only": false,
+    "no_sensitive_logs": false,
+    "knowledge_base_desensitized": false
+  }
+}

@@ -269,6 +269,13 @@
 
 ## 8. 截图留证清单
 
+建议复制 `docs/platform/evidence_template.json` 到被忽略的 `platform_evidence/evidence.json`，按本节截图逐项填写，并在最终提交前运行：
+
+```bash
+cd excel_dify_project
+./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
+```
+
 - [ ] 智能体首页和名称。
 - [ ] 推荐问题配置。
 - [ ] 知识库目录。

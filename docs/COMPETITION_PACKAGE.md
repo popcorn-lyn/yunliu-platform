@@ -6,14 +6,15 @@
 
 1. `docs/PLATFORM_AGENT_BUILD_GUIDE.md`：先看按大工智能体平台口径重新梳理后的应用形态、知识库、插件/API 和工作流。
 2. `docs/PLATFORM_CONFIGURATION_CHECKLIST.md`：照着配置平台智能体、知识库、插件、工作流和团队权限。
-3. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
-4. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
-5. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
-6. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
-7. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
-8. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
-9. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
-10. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
+3. `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`：按证据模板整理平台截图、验收用例和安全确认。
+4. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
+5. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
+6. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
+7. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
+8. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
+9. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
+10. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
+11. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
 
 ## 2. 演示主线
 
@@ -33,6 +34,7 @@
 | --- | --- | --- |
 | 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
 | 平台配置清单 | `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` | 平台实际配置、验收和截图留证 |
+| 平台验收证据包 | `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json` | 收集并校验平台截图、端到端用例和安全确认 |
 | 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json` | 插件/API 节点字段、分支、manifest 和 OpenAPI 导入规格 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
 | 演示脚本 | `docs/DEMO_SCRIPT.md` | 5 分钟现场演示 |
@@ -58,6 +60,14 @@ cd excel_dify_project
 ./scripts/build_release_package.py
 ```
 
+平台截图证据经人工打码和脚本校验后，可作为可选附件加入交付包：
+
+```bash
+cd excel_dify_project
+./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
+./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
+```
+
 ```text
 yunliu-platform/
   README.md
@@ -76,10 +86,12 @@ yunliu-platform/
     release_manifest.json
     PLATFORM_AGENT_BUILD_GUIDE.md
     PLATFORM_CONFIGURATION_CHECKLIST.md
+    PLATFORM_ACCEPTANCE_EVIDENCE.md
     PLATFORM_PLUGIN_SPEC.md
     platform/
       plugin_manifest.json
       openapi.json
+      evidence_template.json
     COMPETITION_PACKAGE.md
     PROJECT_BRIEF.md
     DEMO_SCRIPT.md

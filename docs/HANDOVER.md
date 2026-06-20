@@ -15,6 +15,7 @@
 ## 2. 已完成的产品化能力
 
 - 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
+- 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/validate_platform_evidence.py` 可在提交前校验。
 - 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
 - 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
 - 交付包生成：`docs/release_manifest.json` 与 `scripts/build_release_package.py` 可生成白名单 release 包，默认排除原始 `咨询/`、`简报/` 和本地运行产物。
@@ -29,6 +30,7 @@
 ```bash
 ./scripts/preflight_release.py
 ./scripts/check.sh
+./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
 ./scripts/build_release_package.py --allow-dirty --dry-run
 ```
 
@@ -37,7 +39,7 @@
 - `./scripts/preflight_release.py` 通过。
 - `./scripts/check.sh` 通过。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
-- `pytest` 当前为 `150 passed`。
+- `pytest` 当前为 `156 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
@@ -83,6 +85,7 @@ http://127.0.0.1:8010
 
 - 在大工智能体平台实际创建智能体并完成插件、知识库、工作流和推荐问题配置。
 - 使用脱敏样例完成一次平台端到端演示并截图留证。
+- 将截图和用例结果填入 `platform_evidence/evidence.json`，运行 `scripts/validate_platform_evidence.py` 通过后再归档。
 - 核对平台实际字段与 `docs/PLATFORM_PLUGIN_SPEC.md` 一致。
 - 准备正式知识库资料，确认资料来源、版本和脱敏状态。
 - 如需接入真实生产环境，继续接学校统一身份、正式角色签发、资源级授权和审计告警。

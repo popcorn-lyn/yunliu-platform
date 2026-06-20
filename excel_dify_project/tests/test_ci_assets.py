@@ -39,6 +39,21 @@ def test_release_package_script_and_manifest_are_available():
     assert "Build a curated Zhifutong release package" in content
     assert "select_release_files" in content
     assert "RELEASE_CONTENTS.json" in content
+    assert "--evidence" in content
+
+
+def test_platform_evidence_validator_and_template_are_available():
+    script = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
+    template = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+    doc = REPO_ROOT / "docs" / "PLATFORM_ACCEPTANCE_EVIDENCE.md"
+    content = script.read_text(encoding="utf-8")
+
+    assert script.exists()
+    assert template.exists()
+    assert doc.exists()
+    assert "Validate platform configuration evidence" in content
+    assert "REQUIRED_CONFIGURATION_IDS" in content
+    assert "security_confirmations" in content
 
 
 def test_github_actions_uses_shared_check_script_and_dependency_cache():

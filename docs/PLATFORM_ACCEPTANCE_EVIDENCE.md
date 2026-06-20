@@ -1,0 +1,79 @@
+# 智服通平台验收证据包
+
+本文用于把大工智能体平台上的实际配置、端到端演示结果和截图留证收敛成一个可校验的证据包。它补齐 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 的“做完以后如何证明”的部分。
+
+## 1. 证据包位置
+
+默认模板：
+
+```text
+docs/platform/evidence_template.json
+```
+
+现场配置完成后，建议复制到仓库外或被忽略目录：
+
+```bash
+mkdir -p platform_evidence/screenshots
+cp docs/platform/evidence_template.json platform_evidence/evidence.json
+```
+
+`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。若确需提交截图，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。
+
+## 2. 必填证据
+
+配置证据至少覆盖：
+
+- 智能体首页和名称。
+- 推荐问题配置。
+- 知识库目录和资料版本。
+- 就业数据分析、通知生成、咨询问答三个插件配置。
+- 工作流总览和分支。
+- 团队成员权限设置。
+
+验收用例至少覆盖：
+
+- 上传脱敏就业 Excel 后返回统计摘要、质量提醒和下载链接。
+- 生成学院核查通知，保留对象和截止时间。
+- 咨询问答命中知识库并展示来源。
+- 知识库未命中时转人工，不编造政策。
+- 输入敏感信息时提示脱敏，不复述原值。
+
+## 3. 校验命令
+
+模板结构校验：
+
+```bash
+cd excel_dify_project
+./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
+```
+
+真实证据包校验：
+
+```bash
+cd excel_dify_project
+./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
+```
+
+真实证据包必须满足：
+
+- 所有必填配置项和验收用例状态为 `passed`。
+- `security_confirmations` 全部为 `true`。
+- 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录。
+- JSON 备注中不能出现明显 token、手机号、身份证号、邮箱等敏感内容。
+
+## 4. 随交付包归档
+
+默认 release 包不包含平台截图证据。人工确认截图已脱敏后，可用以下命令把证据包作为可选附件加入 zip：
+
+```bash
+cd excel_dify_project
+./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
+```
+
+打包脚本只会收录 `evidence.json` 中引用的证据文件，不会把整个目录无差别塞进压缩包。
+
+## 5. 与培训材料的对应关系
+
+- 平台入口、推荐问题、知识库、插件、代码块和工作流对应培训材料的整体搭建路径。
+- 权限证据对应“参赛期间只开放给本团队成员”。
+- 命中、未命中、敏感信息和质量风险用例对应“完整应用”而不是单纯大模型问答。

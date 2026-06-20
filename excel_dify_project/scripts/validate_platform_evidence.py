@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Validate platform configuration evidence before handoff or packaging."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any, Iterable
+
+
+REQUIRED_CONFIGURATION_IDS = {
+    "agent_home",
+    "recommended_questions",
+    "knowledge_base",
+    "employment_plugin",
+    "notice_plugin",
+    "consult_plugin",
+    "workflow_overview",
+    "team_permissions",
+}
+
+REQUIRED_ACCEPTANCE_CASE_IDS = {
+    "employment_analysis",
+    "notice_generation",
+    "consult_hit",
+    "consult_miss",
+    "sensitive_redaction",
+}
+
+REQUIRED_SECURITY_CONFIRMATIONS = {
+    "team_only_permissions",
+    "api_token_stored_as_secret",
+    "screenshots_redacted",
+    "sample_data_only",
+    "no_sensitive_logs",
+    "knowledge_base_desensitized",
+}
+
+VALID_STATUSES = {"passed", "pending", "blocked", "not_applicable"}
+
+SENSITIVE_PATTERNS = {
+    "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
+    "api_token_assignment": re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*[^\s{}$]+"),
+    "phone_number": re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)"),
+    "id_card": re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)"),
+    "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+}
+
+
+def load_evidence(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"invalid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError("evidence root must be a JSON object")
+    return data
+
+
+def flatten_strings(value: Any, prefix: str = "$") -> Iterable[tuple[str, str]]:
+    if isinstance(value, str):
+        yield prefix, value
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from flatten_strings(item, f"{prefix}[{index}]")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield from flatten_strings(item, f"{prefix}.{key}")
+
+
+def resolve_inside_base(base_dir: Path, relative_path: str) -> Path:
+    candidate = Path(relative_path)
+    if candidate.is_absolute():
+        raise RuntimeError(f"evidence path must be relative: {relative_path}")
+
+    resolved_base = base_dir.resolve()
+    resolved_candidate = (base_dir / candidate).resolve()
+    if not resolved_candidate.is_relative_to(resolved_base):
+        raise RuntimeError(f"evidence path escapes evidence directory: {relative_path}")
+    return resolved_candidate
+
+
+def validate_no_sensitive_strings(data: dict[str, Any], errors: list[str]) -> None:
+    for path, text in flatten_strings(data):
+        for name, pattern in SENSITIVE_PATTERNS.items():
+            if pattern.search(text):
+                errors.append(f"{path} contains sensitive-looking value: {name}")
+
+
+def item_map(items: Any, field_name: str, errors: list[str]) -> dict[str, dict[str, Any]]:
+    if not isinstance(items, list):
+        errors.append(f"{field_name} must be a list")
+        return {}
+
+    result: dict[str, dict[str, Any]] = {}
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append(f"{field_name}[{index}] must be an object")
+            continue
+        item_id = item.get("id")
+        if not isinstance(item_id, str) or not item_id.strip():
+            errors.append(f"{field_name}[{index}].id is required")
+            continue
+        result[item_id] = item
+    return result
+
+
+def validate_evidence_files(
+    item: dict[str, Any],
+    field_name: str,
+    base_dir: Path,
+    allow_pending: bool,
+    errors: list[str],
+) -> list[str]:
+    status = item.get("status")
+    evidence_files = item.get("evidence_files", [])
+    if not isinstance(evidence_files, list):
+        errors.append(f"{field_name}.{item.get('id')}.evidence_files must be a list")
+        return []
+
+    if status == "passed" or not allow_pending:
+        if not evidence_files:
+            errors.append(f"{field_name}.{item.get('id')} must reference at least one evidence file")
+
+    normalized: list[str] = []
+    for relative_path in evidence_files:
+        if not isinstance(relative_path, str) or not relative_path.strip():
+            errors.append(f"{field_name}.{item.get('id')} has an empty evidence path")
+            continue
+        try:
+            resolved = resolve_inside_base(base_dir, relative_path)
+        except RuntimeError as exc:
+            errors.append(str(exc))
+            continue
+
+        normalized.append(relative_path)
+        if (status == "passed" or not allow_pending) and not resolved.is_file():
+            errors.append(f"missing evidence file: {relative_path}")
+    return normalized
+
+
+def validate_items(
+    data: dict[str, Any],
+    field_name: str,
+    required_ids: set[str],
+    base_dir: Path,
+    allow_pending: bool,
+    errors: list[str],
+) -> list[str]:
+    items = item_map(data.get(field_name), field_name, errors)
+    missing = sorted(required_ids - set(items))
+    if missing:
+        errors.append(f"{field_name} missing required ids: {', '.join(missing)}")
+
+    evidence_files: list[str] = []
+    for item_id in sorted(required_ids & set(items)):
+        item = items[item_id]
+        status = item.get("status")
+        if status not in VALID_STATUSES:
+            errors.append(f"{field_name}.{item_id}.status must be one of {sorted(VALID_STATUSES)}")
+            continue
+        if not allow_pending and status != "passed":
+            errors.append(f"{field_name}.{item_id}.status must be passed")
+        evidence_files.extend(
+            validate_evidence_files(item, field_name, base_dir, allow_pending, errors)
+        )
+    return evidence_files
+
+
+def validate_agent(data: dict[str, Any], allow_pending: bool, errors: list[str]) -> None:
+    agent = data.get("agent")
+    if not isinstance(agent, dict):
+        errors.append("agent must be an object")
+        return
+
+    name = agent.get("name", "")
+    platform_url = agent.get("platform_url", "")
+    if "智服通" not in str(name):
+        errors.append("agent.name must identify 智服通")
+    if not str(platform_url).startswith("https://chat.dlut.edu.cn"):
+        errors.append("agent.platform_url must point to https://chat.dlut.edu.cn")
+
+    for field in ["configured_by", "configured_at", "repo_commit"]:
+        if not allow_pending and not str(agent.get(field, "")).strip():
+            errors.append(f"agent.{field} is required for final evidence")
+
+
+def validate_security_confirmations(
+    data: dict[str, Any],
+    allow_pending: bool,
+    errors: list[str],
+) -> None:
+    confirmations = data.get("security_confirmations")
+    if not isinstance(confirmations, dict):
+        errors.append("security_confirmations must be an object")
+        return
+
+    missing = sorted(REQUIRED_SECURITY_CONFIRMATIONS - set(confirmations))
+    if missing:
+        errors.append("security_confirmations missing keys: " + ", ".join(missing))
+
+    for key in sorted(REQUIRED_SECURITY_CONFIRMATIONS & set(confirmations)):
+        if not isinstance(confirmations[key], bool):
+            errors.append(f"security_confirmations.{key} must be boolean")
+        elif not allow_pending and confirmations[key] is not True:
+            errors.append(f"security_confirmations.{key} must be true")
+
+
+def validate_platform_evidence(path: Path, allow_pending: bool = False) -> tuple[dict[str, Any], list[str], list[str]]:
+    data = load_evidence(path)
+    base_dir = path.parent
+    errors: list[str] = []
+
+    if data.get("schema_version") != "1.0":
+        errors.append("schema_version must be 1.0")
+
+    validate_agent(data, allow_pending, errors)
+    validate_security_confirmations(data, allow_pending, errors)
+    validate_no_sensitive_strings(data, errors)
+    configuration_files = validate_items(
+        data,
+        "configuration_evidence",
+        REQUIRED_CONFIGURATION_IDS,
+        base_dir,
+        allow_pending,
+        errors,
+    )
+    acceptance_files = validate_items(
+        data,
+        "acceptance_cases",
+        REQUIRED_ACCEPTANCE_CASE_IDS,
+        base_dir,
+        allow_pending,
+        errors,
+    )
+
+    return data, sorted(set(configuration_files + acceptance_files)), errors
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate a Zhifutong platform evidence package.")
+    parser.add_argument("evidence", type=Path, help="Path to evidence.json.")
+    parser.add_argument(
+        "--allow-pending",
+        action="store_true",
+        help="Validate template shape without requiring passed statuses or files.",
+    )
+    args = parser.parse_args()
+
+    try:
+        data, evidence_files, errors = validate_platform_evidence(args.evidence, args.allow_pending)
+    except RuntimeError as exc:
+        print(f"platform evidence failed: {exc}", file=sys.stderr)
+        return 1
+
+    if errors:
+        print("platform evidence failed:", file=sys.stderr)
+        for error in errors:
+            print(f"- {error}", file=sys.stderr)
+        return 1
+
+    print(
+        "Platform evidence validated: "
+        f"{len(data.get('configuration_evidence', []))} configuration items, "
+        f"{len(data.get('acceptance_cases', []))} acceptance cases, "
+        f"{len(evidence_files)} evidence files."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

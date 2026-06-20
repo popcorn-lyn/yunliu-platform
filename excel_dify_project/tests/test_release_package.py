@@ -10,6 +10,23 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "build_release_package.py"
 MANIFEST_PATH = REPO_ROOT / "docs" / "release_manifest.json"
+REQUIRED_CONFIGURATION_IDS = [
+    "agent_home",
+    "consult_plugin",
+    "employment_plugin",
+    "knowledge_base",
+    "notice_plugin",
+    "recommended_questions",
+    "team_permissions",
+    "workflow_overview",
+]
+REQUIRED_ACCEPTANCE_CASE_IDS = [
+    "consult_hit",
+    "consult_miss",
+    "employment_analysis",
+    "notice_generation",
+    "sensitive_redaction",
+]
 
 
 def load_release_module():
@@ -90,3 +107,76 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert metadata["package_name"] == manifest["package_name"]
         assert metadata["file_count"] == len(files)
         assert metadata["manual_review_materials_excluded"] == manifest["manual_review_materials"]
+        assert metadata["platform_evidence_included"] is False
+
+
+def test_release_package_can_attach_validated_platform_evidence(tmp_path):
+    release = load_release_module()
+    manifest = release.load_manifest(MANIFEST_PATH)
+    files = release.select_release_files(release.git_tracked_files(), manifest)
+    evidence_dir = tmp_path / "platform_evidence"
+    screenshot_dir = evidence_dir / "screenshots"
+    screenshot_dir.mkdir(parents=True)
+    evidence_path = evidence_dir / "evidence.json"
+    screenshot_path = screenshot_dir / "01_agent_home.png"
+    screenshot_path.write_bytes(b"redacted screenshot placeholder")
+    evidence_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "agent": {
+                    "name": "智服通学生服务中心智能体",
+                    "platform_url": "https://chat.dlut.edu.cn/",
+                    "platform_app_id": "app-demo",
+                    "configured_by": "team",
+                    "configured_at": "2026-06-20T20:00:00+08:00",
+                    "repo_commit": "abc1234",
+                },
+                "configuration_evidence": [
+                    {
+                        "id": item_id,
+                        "status": "passed",
+                        "evidence_files": ["screenshots/01_agent_home.png"],
+                    }
+                    for item_id in REQUIRED_CONFIGURATION_IDS
+                ],
+                "acceptance_cases": [
+                    {
+                        "id": item_id,
+                        "status": "passed",
+                        "evidence_files": ["screenshots/01_agent_home.png"],
+                    }
+                    for item_id in REQUIRED_ACCEPTANCE_CASE_IDS
+                ],
+                "security_confirmations": {
+                    "team_only_permissions": True,
+                    "api_token_stored_as_secret": True,
+                    "screenshots_redacted": True,
+                    "sample_data_only": True,
+                    "no_sensitive_logs": True,
+                    "knowledge_base_desensitized": True,
+                },
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    release.run_evidence_validation(evidence_path)
+    evidence_files = release.collect_platform_evidence_files(evidence_path)
+    output_path = tmp_path / "release-with-evidence.zip"
+
+    release.build_release_zip(manifest, files, output_path, evidence_files)
+
+    with zipfile.ZipFile(output_path) as archive:
+        names = set(archive.namelist())
+        root = f"{manifest['package_name']}/"
+        assert root + "platform_evidence/evidence.json" in names
+        assert root + "platform_evidence/screenshots/01_agent_home.png" in names
+
+        metadata = json.loads(archive.read(root + "RELEASE_CONTENTS.json").decode("utf-8"))
+        assert metadata["platform_evidence_included"] is True
+        assert metadata["platform_evidence_files"] == [
+            "evidence.json",
+            "screenshots/01_agent_home.png",
+        ]

@@ -9,6 +9,7 @@
 - 执行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
+- 如需要提交平台截图证据，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
 - 保留 `main.py`、`mainback.py` 兼容入口，核心实现位于 `excel_dify_project/zhifutong/`。
 
@@ -17,6 +18,7 @@
 - 已在 `https://chat.dlut.edu.cn/` 创建“智服通学生服务中心智能体”。
 - 已按 `docs/PLATFORM_AGENT_BUILD_GUIDE.md` 回答清楚四个问题：谁来用、解决什么、输入什么、输出什么。
 - 已按 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 完成平台配置、验收和截图留证。
+- 已按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 整理并校验平台验收证据包。
 - 已按 `docs/PLATFORM_PLUGIN_SPEC.md` 配置三个插件/API 节点，字段名与 manifest 一致。
 - 已上传脱敏且版本清晰的知识库资料，旧版和新版政策不混放。
 - 已配置就业数据分析、通知生成、咨询问答三个插件/API 节点或等价能力。
@@ -60,6 +62,7 @@ docker compose up --build
 
 - 平台搭建指南：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
+- 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`
 - 平台插件规格：`docs/PLATFORM_PLUGIN_SPEC.md`
 - 平台插件 manifest：`docs/platform/plugin_manifest.json`
 - 平台插件 OpenAPI：`docs/platform/openapi.json`
@@ -89,6 +92,14 @@ cd excel_dify_project
 ./scripts/check.sh
 ./scripts/build_release_package.py
 docker compose config
+```
+
+平台截图证据完成后，再额外运行：
+
+```bash
+cd excel_dify_project
+./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
+./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
 ```
 
 如不使用 Docker，可用浏览器访问本地服务并检查：

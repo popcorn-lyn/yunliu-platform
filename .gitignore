@@ -13,6 +13,7 @@ env/
 
 # Runtime outputs and logs
 release/
+platform_evidence/
 excel_dify_project/outputs/*
 !excel_dify_project/outputs/.gitkeep
 excel_dify_project/logs/*
