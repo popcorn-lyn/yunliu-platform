@@ -68,6 +68,7 @@ TEXT_SUFFIXES = {
     ".json",
     ".md",
     ".mjs",
+    ".php",
     ".py",
     ".sh",
     ".toml",

@@ -13,6 +13,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert "set -euo pipefail" in content
     assert '"$PYTHON_BIN" -m pytest' in content
     assert '"$PYTHON_BIN" -m compileall main.py mainback.py zhifutong' in content
+    assert 'scripts/validate_platform_setup.py' in content
     assert 'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json' in content
     assert "node --check static/app.js" in content
     assert "bash -n start.sh" in content
@@ -67,6 +68,20 @@ def test_platform_readiness_script_and_doc_are_available():
     assert "Generate a platform product readiness report" in content
     assert "build_readiness_report" in content
     assert "repo_ready_platform_pending" in content
+
+
+def test_platform_setup_package_validator_and_doc_are_available():
+    script = PROJECT_ROOT / "scripts" / "validate_platform_setup.py"
+    config = REPO_ROOT / "docs" / "platform" / "app_config.json"
+    doc = REPO_ROOT / "docs" / "PLATFORM_SETUP_PACKAGE.md"
+    content = script.read_text(encoding="utf-8")
+
+    assert script.exists()
+    assert config.exists()
+    assert doc.exists()
+    assert "Validate the copy-paste platform setup package" in content
+    assert "REQUIRED_PLUGIN_IDS" in content
+    assert "REQUIRED_CODE_BLOCKS" in content
 
 
 def test_github_actions_uses_shared_check_script_and_dependency_cache():

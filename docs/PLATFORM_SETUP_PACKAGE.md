@@ -1,0 +1,53 @@
+# 智服通平台配置包
+
+本文是 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 的可复制素材版。配置人员可以从这里拿到智能体基础信息、系统提示词、推荐问题、知识库参数、插件节点、工作流路由和 PHP 代码块。
+
+机器可读配置见：
+
+```text
+docs/platform/app_config.json
+```
+
+代码块素材见：
+
+```text
+docs/platform/code_blocks/extract_employment_summary.php
+docs/platform/code_blocks/normalize_notice_metadata.php
+docs/platform/code_blocks/decide_consult_handoff.php
+```
+
+## 1. 使用顺序
+
+1. 在平台创建“智服通学生服务中心智能体”，复制 `app.name`、`app.description`、`app.opening_message`。
+2. 在模型配置里复制 `model.system_prompt`，温度建议设为 `0.2`。
+3. 配置 `recommended_questions` 的 6 个推荐问题。
+4. 新建 `knowledge_base.name`，按 `knowledge_base.folders` 建目录，并按 `quality_rules` 清理资料。
+5. 导入或手工配置 `plugins` 中的三个插件，字段以 `docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
+6. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
+7. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
+8. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
+
+## 2. 校验命令
+
+```bash
+cd excel_dify_project
+./scripts/validate_platform_setup.py
+./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+```
+
+平台截图证据完成后再运行最终自检：
+
+```bash
+./scripts/platform_readiness.py \
+  --evidence ../platform_evidence/evidence.json \
+  --require-evidence \
+  --require-clean \
+  --output /tmp/zhifutong_platform_readiness_final.json
+```
+
+## 3. 安全边界
+
+- `app_config.json` 只保存占位配置，不保存真实 API token。
+- 插件鉴权必须使用平台 Secret。
+- 代码块只处理插件返回的汇总字段，不处理原始学生明细。
+- 敏感信息、知识库未命中、质量风险和简报审核失败都必须进入人工复核或转人工节点。

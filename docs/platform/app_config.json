@@ -1,0 +1,139 @@
+{
+  "schema_version": "zhifutong.platform_app_config.v1",
+  "app": {
+    "name": "智服通学生服务中心智能体",
+    "description": "面向学生服务中心的就业统计、材料生成、政策咨询和人工复核助手",
+    "platform_url": "https://chat.dlut.edu.cn/",
+    "target_users": [
+      "学生服务中心老师",
+      "学院就业经办人",
+      "学生咨询用户"
+    ],
+    "publish_scope": "team_only_during_competition",
+    "opening_message": "你好，我是智服通学生服务中心智能体。你可以上传脱敏就业 Excel 生成统计摘要和质量提醒，也可以让我生成学院核查通知，或咨询三方协议、推荐表、档案派遣等就业手续。我会优先依据知识库和后端统计结果回答，资料未命中或涉及敏感信息时会提示人工复核。"
+  },
+  "model": {
+    "recommended_models": ["DeepSeek-R1", "Qwen3"],
+    "temperature": 0.2,
+    "system_prompt": "你是大连理工大学学生服务中心的办公智能体。请严格依据知识库资料、插件返回结果和工作流变量回答。涉及就业统计数字时，只引用后端 API 返回的确定性字段，不自行重新计算。资料未命中、低置信、涉及个人敏感信息或权限边界不清时，必须转人工或提示补充资料。不要编造政策、电话、地点、联系人、会议安排、附件或办理结果。"
+  },
+  "recommended_questions": [
+    "上传一份就业 Excel，帮我生成就业统计摘要。",
+    "根据当前就业数据生成一份学院核查通知。",
+    "帮我写一份催报 2026 届就业进展数据的通知。",
+    "学生三方协议遗失后应该怎么办？",
+    "推荐表如何补办，需要哪些材料？",
+    "这份就业数据有哪些质量风险？"
+  ],
+  "knowledge_base": {
+    "name": "智服通知识库",
+    "folders": [
+      "01_就业手续",
+      "02_学生服务中心FAQ",
+      "03_材料模板",
+      "04_演示样例"
+    ],
+    "retrieval": {
+      "query": "{{query}}",
+      "kb_names": ["智服通知识库"],
+      "top_k": 5,
+      "top_show": 3,
+      "min_reranked": "中等偏高"
+    },
+    "quality_rules": [
+      "文件标题、章节、发布日期清楚。",
+      "旧版本和新版本不要混放。",
+      "办事指南写清条件、材料、入口和时限。",
+      "FAQ 一问一答，口径统一。",
+      "表格模板只包含字段说明、填写规则和常见错误。",
+      "删除真实姓名、学号、身份证号、手机号、邮箱等个人信息。",
+      "删除涉密、敏感或非公开材料。"
+    ]
+  },
+  "plugins": [
+    {
+      "id": "employment_analyze",
+      "node_name": "就业数据分析插件",
+      "source": "docs/platform/plugin_manifest.json",
+      "import": "docs/platform/openapi.json#/paths/~1excel~1analyze/post"
+    },
+    {
+      "id": "notice_generate",
+      "node_name": "通知生成插件",
+      "source": "docs/platform/plugin_manifest.json",
+      "import": "docs/platform/openapi.json#/paths/~1notice~1generate/post"
+    },
+    {
+      "id": "consult_ask",
+      "node_name": "咨询问答插件",
+      "source": "docs/platform/plugin_manifest.json",
+      "import": "docs/platform/openapi.json#/paths/~1consult~1ask/post"
+    }
+  ],
+  "workflow": {
+    "start_node": "start_zhifutong",
+    "intent_prompt": "请判断用户当前意图，只输出 JSON。可选 intent: employment_analysis 表示用户上传 Excel 或要求统计就业数据；notice_generation 表示用户要求生成通知、催报、核查、会议、总结；consult_qa 表示用户咨询就业手续、政策、材料、流程；handoff 表示资料不足、含敏感信息、请求超出范围。不要回答业务问题，只做意图分类。",
+    "intents": [
+      {
+        "id": "employment_analysis",
+        "plugin_id": "employment_analyze",
+        "code_block": "extract_employment_summary",
+        "human_review_conditions": [
+          "data_quality_score < 80",
+          "abnormal_data_count > 0",
+          "brief_review_status != pass"
+        ]
+      },
+      {
+        "id": "notice_generation",
+        "plugin_id": "notice_generate",
+        "code_block": "normalize_notice_metadata",
+        "human_review_conditions": [
+          "notice_template_fallback == true",
+          "deadline_confirmed == false",
+          "notice_prompt_redaction.contains_sensitive_data == true"
+        ]
+      },
+      {
+        "id": "consult_qa",
+        "plugin_id": "consult_ask",
+        "code_block": "decide_consult_handoff",
+        "human_review_conditions": [
+          "retrieval_status != hit",
+          "handoff_required == true",
+          "citation_count == 0",
+          "redaction.contains_sensitive_data == true"
+        ]
+      }
+    ],
+    "fallback": {
+      "intent": "handoff",
+      "message": "该问题需要人工确认后答复，请补充资料或联系学生服务中心老师处理。"
+    }
+  },
+  "code_blocks": [
+    {
+      "id": "extract_employment_summary",
+      "language": "php",
+      "path": "docs/platform/code_blocks/extract_employment_summary.php",
+      "purpose": "从就业分析插件结果中提取核心指标、质量风险和人工复核信号。"
+    },
+    {
+      "id": "normalize_notice_metadata",
+      "language": "php",
+      "path": "docs/platform/code_blocks/normalize_notice_metadata.php",
+      "purpose": "整理通知生成插件返回的元数据，判断截止时间和模板是否需要人工确认。"
+    },
+    {
+      "id": "decide_consult_handoff",
+      "language": "php",
+      "path": "docs/platform/code_blocks/decide_consult_handoff.php",
+      "purpose": "根据咨询问答插件的检索状态、引用数量和脱敏结果决定直接答复或转人工。"
+    }
+  ],
+  "acceptance": {
+    "evidence_template": "docs/platform/evidence_template.json",
+    "readiness_command": "cd excel_dify_project && ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json",
+    "final_readiness_command": "cd excel_dify_project && ./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --require-evidence --require-clean --output /tmp/zhifutong_platform_readiness_final.json"
+  }
+}

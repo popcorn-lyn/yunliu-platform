@@ -14,7 +14,8 @@
 
 ## 2. 已完成的产品化能力
 
-- 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
+- 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/app_config.json`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
+- 平台配置包：`docs/platform/app_config.json` 和 `docs/platform/code_blocks/` 提供可复制的系统提示词、推荐问题、知识库参数、工作流路由和 PHP 代码块；`scripts/validate_platform_setup.py` 可校验配置包一致性。
 - 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/validate_platform_evidence.py` 可在提交前校验。
 - 平台产品自检：`docs/PLATFORM_READINESS.md` 和 `scripts/platform_readiness.py` 可生成材料、插件、工作流、API 冒烟、发布安全和平台证据状态报告。
 - 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
@@ -31,6 +32,7 @@
 ```bash
 ./scripts/preflight_release.py
 ./scripts/check.sh
+./scripts/validate_platform_setup.py
 ./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ./scripts/build_release_package.py --allow-dirty --dry-run
@@ -40,9 +42,10 @@
 
 - `./scripts/preflight_release.py` 通过。
 - `./scripts/check.sh` 通过。
+- `./scripts/validate_platform_setup.py` 通过。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
-- `pytest` 当前为 `161 passed`。
+- `pytest` 当前为 `166 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

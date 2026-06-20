@@ -22,8 +22,10 @@ if str(PROJECT_ROOT) not in sys.path:
 REQUIRED_DELIVERY_FILES = [
     "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
     "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+    "docs/PLATFORM_SETUP_PACKAGE.md",
     "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
+    "docs/platform/app_config.json",
     "docs/platform/plugin_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/evidence_template.json",
@@ -118,6 +120,22 @@ def check_platform_assets() -> dict[str, Any]:
     openapi_path = REPO_ROOT / "docs" / "platform" / "openapi.json"
     workflow_path = REPO_ROOT / "docs" / "dify" / "workflow_blueprint.json"
     evidence_template = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+    app_config = REPO_ROOT / "docs" / "platform" / "app_config.json"
+
+    try:
+        from scripts.validate_platform_setup import validate_platform_setup
+
+        errors = validate_platform_setup(app_config)
+        checks.append(
+            check_item(
+                "platform_setup_package_valid",
+                "平台配置包可校验",
+                "pass" if not errors else "fail",
+                {"errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("platform_setup_package_readable", "平台配置包可读取", "fail", {"error": str(exc)}))
 
     try:
         manifest = load_json(manifest_path)

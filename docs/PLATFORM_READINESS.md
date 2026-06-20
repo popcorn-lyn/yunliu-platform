@@ -35,7 +35,7 @@ repo_ready_platform_pending
 ## 3. 自检覆盖范围
 
 - 交付材料是否齐全：平台搭建指南、配置清单、插件规格、OpenAPI、工作流蓝图、安全基线、部署说明等。
-- 平台资产是否可读：插件 manifest、OpenAPI、工作流 JSON、证据模板。
+- 平台资产是否可读：配置包、插件 manifest、OpenAPI、工作流 JSON、证据模板和代码块素材。
 - API 插件是否可跑：`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
 - 发布安全是否通过：`preflight_release.py` 和 Git 工作区状态。
 - 平台证据是否齐全：真实截图、验收用例、安全确认和证据文件存在性。
