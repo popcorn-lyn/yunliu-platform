@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -68,6 +69,14 @@ def git_short_sha() -> str:
         stderr=subprocess.PIPE,
     )
     return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def ensure_output_dir(output_dir: Path, *, force: bool) -> None:
@@ -183,6 +192,7 @@ def write_manifest(
     deployment_report: dict[str, Any],
     training_errors: list[str],
 ) -> Path:
+    hash_paths = sorted(set([*generated_files.values(), *copied_files]) - {"OPERATOR_PACK_MANIFEST.json"})
     manifest = {
         "schema_version": "zhifutong.platform_operator_pack.v1",
         "generated_at": generated_at,
@@ -195,6 +205,13 @@ def write_manifest(
         "training_alignment_status": "pass" if not training_errors else "fail",
         "training_alignment_errors": training_errors,
         "does_not_include_real_platform_screenshots": True,
+        "file_hashes": [
+            {
+                "path": relative_path,
+                "sha256": file_sha256(output_dir / relative_path),
+            }
+            for relative_path in hash_paths
+        ],
     }
     manifest_path = output_dir / "OPERATOR_PACK_MANIFEST.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -251,6 +268,7 @@ def prepare_operator_pack(
         encoding="utf-8",
     )
     generated_files["readme"] = relative_to_output(readme_path, output_dir)
+    generated_files["manifest"] = "OPERATOR_PACK_MANIFEST.json"
     manifest_path = write_manifest(
         output_dir=output_dir,
         generated_at=generated_at,
@@ -261,7 +279,6 @@ def prepare_operator_pack(
         deployment_report=deployment_report,
         training_errors=training_errors,
     )
-    generated_files["manifest"] = relative_to_output(manifest_path, output_dir)
 
     return {
         "output_dir": str(output_dir),

@@ -7,10 +7,20 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "prepare_platform_operator_pack.py"
+VALIDATOR_PATH = PROJECT_ROOT / "scripts" / "validate_platform_operator_pack.py"
 
 
 def load_pack_module():
     spec = importlib.util.spec_from_file_location("prepare_platform_operator_pack", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_validator_module():
+    spec = importlib.util.spec_from_file_location("validate_platform_operator_pack", VALIDATOR_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module
@@ -41,6 +51,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert manifest["evidence_gap_status"] == "pending"
     assert manifest["training_alignment_status"] == "pass"
     assert "generated/platform_setup_bundle.md" in manifest["generated_files"].values()
+    assert "OPERATOR_PACK_MANIFEST.json" in manifest["generated_files"].values()
+    assert any(item["path"] == "README.md" and item["sha256"] for item in manifest["file_hashes"])
 
     readme = (output_dir / "README.md").read_text(encoding="utf-8")
     assert "智服通平台配置操作包" in readme
@@ -57,6 +69,39 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     )
     assert "api_token=" not in serialized.lower()
     assert "ZHIFUTONG_API_TOKEN=" not in serialized
+
+
+def test_platform_operator_pack_validator_accepts_generated_pack(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+
+    assert validator.validate_operator_pack(output_dir) == []
+
+
+def test_platform_operator_pack_validator_rejects_extra_file(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    (output_dir / "unexpected.txt").write_text("unexpected", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any(finding.source == "unexpected.txt" and "not declared" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_tampered_file(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    (output_dir / "README.md").write_text("tampered", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any(finding.source == "README.md" and "sha256" in finding.message for finding in findings)
 
 
 def test_prepare_platform_operator_pack_refuses_existing_output_without_force(tmp_path):
@@ -106,3 +151,21 @@ def test_prepare_platform_operator_pack_cli(tmp_path):
     assert "Platform operator pack written" in result.stdout
     assert (output_dir / "README.md").is_file()
     assert (output_dir / "OPERATOR_PACK_MANIFEST.json").is_file()
+
+
+def test_platform_operator_pack_validator_cli(tmp_path):
+    pack = load_pack_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+
+    result = subprocess.run(
+        [sys.executable, str(VALIDATOR_PATH), str(output_dir)],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Platform operator pack validation passed" in result.stdout

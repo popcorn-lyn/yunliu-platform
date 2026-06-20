@@ -20,6 +20,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert 'scripts/validate_platform_contract.py' in content
     assert 'scripts/audit_deployment_config.py --profile local' in content
     assert 'scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force' in content
+    assert 'scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack' in content
     assert 'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json' in content
     assert "node --check static/app.js" in content
     assert "bash -n start.sh" in content
@@ -143,6 +144,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     acceptance_script = PROJECT_ROOT / "scripts" / "validate_product_acceptance_matrix.py"
     export_script = PROJECT_ROOT / "scripts" / "export_platform_setup_bundle.py"
     operator_pack_script = PROJECT_ROOT / "scripts" / "prepare_platform_operator_pack.py"
+    operator_pack_validator_script = PROJECT_ROOT / "scripts" / "validate_platform_operator_pack.py"
     config = REPO_ROOT / "docs" / "platform" / "app_config.json"
     alignment_matrix = REPO_ROOT / "docs" / "platform" / "training_alignment.json"
     acceptance_matrix = REPO_ROOT / "docs" / "platform" / "product_acceptance_matrix.json"
@@ -155,6 +157,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     acceptance_content = acceptance_script.read_text(encoding="utf-8")
     export_content = export_script.read_text(encoding="utf-8")
     operator_pack_content = operator_pack_script.read_text(encoding="utf-8")
+    operator_pack_validator_content = operator_pack_validator_script.read_text(encoding="utf-8")
 
     assert script.exists()
     assert contract_script.exists()
@@ -162,6 +165,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert acceptance_script.exists()
     assert export_script.exists()
     assert operator_pack_script.exists()
+    assert operator_pack_validator_script.exists()
     assert config.exists()
     assert alignment_matrix.exists()
     assert acceptance_matrix.exists()
@@ -181,6 +185,8 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert "render_code_blocks" in export_content
     assert "Prepare a platform operator pack" in operator_pack_content
     assert "OPERATOR_PACK_MANIFEST.json" in operator_pack_content
+    assert "Validate a generated Zhifutong platform operator pack" in operator_pack_validator_content
+    assert "validate_operator_pack" in operator_pack_validator_content
 
 
 def test_github_actions_uses_shared_check_script_and_dependency_cache():

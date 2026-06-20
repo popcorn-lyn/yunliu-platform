@@ -191,6 +191,31 @@ def check_platform_assets() -> dict[str, Any]:
         checks.append(check_item("platform_contract_readable", "平台插件契约可读取", "fail", {"error": str(exc)}))
 
     try:
+        from tempfile import TemporaryDirectory
+
+        from scripts.prepare_platform_operator_pack import prepare_operator_pack
+        from scripts.validate_platform_operator_pack import validate_operator_pack
+
+        with TemporaryDirectory(prefix="zhifutong_operator_pack_") as tmpdir:
+            output_dir = Path(tmpdir) / "operator_pack"
+            result = prepare_operator_pack(output_dir)
+            findings = validate_operator_pack(output_dir)
+        checks.append(
+            check_item(
+                "platform_operator_pack_valid",
+                "平台操作包可生成并校验",
+                "pass" if not findings and result.get("overall_status") != "blocked" else "fail",
+                {
+                    "overall_status": result.get("overall_status"),
+                    "copied_file_count": result.get("copied_file_count"),
+                    "findings": [finding.__dict__ for finding in findings],
+                },
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("platform_operator_pack_valid", "平台操作包可生成并校验", "fail", {"error": str(exc)}))
+
+    try:
         manifest = load_json(manifest_path)
         plugin_ids = {plugin["id"] for plugin in manifest.get("plugins", [])}
         checks.append(

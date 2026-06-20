@@ -14,6 +14,7 @@
 - 公开演示或部署前执行 `./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json`，确认环境变量满足安全要求。
 - 执行 `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md`，生成平台端复制材料单页包。
 - 执行 `./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force`，生成平台配置人员操作包。
+- 执行 `./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack`，确认操作包清单和 sha256 未缺失或被篡改。
 - 执行 `./scripts/validate_platform_setup.py`，确认平台配置包和代码块素材与插件 manifest 一致。
 - 执行 `./scripts/validate_platform_contract.py`，确认平台插件 manifest、OpenAPI、真实 FastAPI 路由和脱敏样例响应一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
@@ -83,6 +84,7 @@ docker compose up --build
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
 - 平台配置包：`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py`
 - 平台操作包：`docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py`
+- 平台操作包校验：`excel_dify_project/scripts/validate_platform_operator_pack.py`
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py`
 - 平台产品自检：`docs/PLATFORM_READINESS.md`
 - 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py`

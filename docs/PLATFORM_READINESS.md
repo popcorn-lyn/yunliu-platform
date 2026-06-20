@@ -43,7 +43,7 @@ repo_ready_platform_pending
 - 平台插件契约是否一致：`validate_platform_contract.py` 可校验插件 manifest、OpenAPI 导入规格、真实 FastAPI 路由和脱敏样例响应。
 - 培训要求是否可追溯：`training_alignment.json` 将培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限映射到仓库证据。
 - 产品验收是否可追溯：`product_acceptance_matrix.json` 将平台入口、知识库、插件、代码块、工作流、权限、安全和端到端任务映射到平台证据和自动检查。
-- 平台操作包是否可生成：`prepare_platform_operator_pack.py` 可汇总单页复制包、证据缺口、部署审计、培训对齐和核心文档，供平台配置人员使用。
+- 平台操作包是否可生成并复核：`prepare_platform_operator_pack.py` 可汇总单页复制包、证据缺口、部署审计、培训对齐和核心文档，`validate_platform_operator_pack.py` 可核验操作包清单和 sha256。
 - API 插件是否可跑：`/healthz`、`/readyz`、`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
 - 远程插件链路是否可验证：`remote_platform_smoke.py` 可用真实部署地址检查状态、就业分析、通知生成和咨询问答。
 - 发布安全是否通过：`preflight_release.py`、`validate_env_template.py` 和 Git 工作区状态。

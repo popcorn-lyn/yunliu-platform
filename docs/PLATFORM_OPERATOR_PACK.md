@@ -9,6 +9,7 @@ cd excel_dify_project
 ./scripts/prepare_platform_operator_pack.py \
   --output-dir /tmp/zhifutong_platform_operator_pack \
   --force
+./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack
 ```
 
 公开演示或部署前，可以指定部署 profile 和环境文件：
@@ -33,6 +34,7 @@ cd excel_dify_project
 - `generated/deployment_config_audit.json`：部署环境变量安全审计。
 - `docs/`：平台配置清单、验收证据说明、远程冒烟说明、培训要求对齐、插件规格、部署说明和安全基线。
 - `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`evidence_template.json`、`training_alignment.json`、`product_acceptance_matrix.json` 和 PHP 代码块。
+- `OPERATOR_PACK_MANIFEST.json` 会记录生成文件、复制文件和 sha256；`validate_platform_operator_pack.py` 可复核缺失、篡改或未声明文件。
 
 ## 2. 安全边界
 

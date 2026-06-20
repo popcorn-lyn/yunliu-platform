@@ -41,7 +41,7 @@
 | 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
 | 平台配置清单 | `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` | 平台实际配置、验收和截图留证 |
 | 平台配置包 | `docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py` | 可复制到平台的智能体信息、提示词、推荐问题、工作流路由和代码块素材，可导出单页 Markdown |
-| 平台操作包 | `docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py` | 汇总单页配置包、证据缺口、部署审计、培训对齐和核心文档，给平台配置人员使用 |
+| 平台操作包 | `docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py`、`excel_dify_project/scripts/validate_platform_operator_pack.py` | 汇总单页配置包、证据缺口、部署审计、培训对齐和核心文档，并校验操作包清单和 sha256 |
 | 平台验收证据包 | `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py` | 收集并校验平台截图、端到端用例和安全确认，生成缺口报告 |
 | 产品验收矩阵 | `docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py` | 将平台证据、远程冒烟和自动化检查映射到端到端产品任务 |
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
