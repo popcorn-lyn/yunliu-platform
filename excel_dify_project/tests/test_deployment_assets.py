@@ -40,7 +40,7 @@ def test_compose_requires_token_and_keeps_runtime_data_in_named_volumes():
     assert "ZHIFUTONG_AUDIT_RETENTION_DAYS: \"${ZHIFUTONG_AUDIT_RETENTION_DAYS:-30}\"" in compose
     assert "zhifutong_outputs:/app/outputs" in compose
     assert "zhifutong_logs:/app/logs" in compose
-    assert "urllib.request.urlopen('http://127.0.0.1:8010/api/status'" in compose
+    assert "urllib.request.urlopen('http://127.0.0.1:8010/readyz'" in compose
 
 
 def test_start_sh_uses_local_virtualenv_and_loopback_default():
@@ -58,4 +58,7 @@ def test_deployment_doc_records_public_safety_checks():
     assert "公开部署都必须" in deployment_doc
     assert "ZHIFUTONG_API_TOKEN" in deployment_doc
     assert "CORS 不使用 `*`" in deployment_doc
+    assert "Compose healthcheck 使用 `/readyz`" in deployment_doc
+    assert "/healthz" in deployment_doc
+    assert "/readyz" in deployment_doc
     assert "/audit/events" in deployment_doc

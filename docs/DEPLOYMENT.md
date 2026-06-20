@@ -52,6 +52,7 @@ Compose 默认行为：
 - 容器监听 `0.0.0.0:8010`，宿主机端口可用 `ZHIFUTONG_PORT` 调整。
 - `outputs/` 和 `logs/` 使用 Docker named volume，避免运行产物进入 Git。
 - 审计日志默认写入 `logs/audit.log`，保留 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 天。
+- Compose healthcheck 使用 `/readyz`，会检查脱敏样例、工作台构建、输出目录和审计日志目录是否可用。
 - 未设置 `ZHIFUTONG_API_TOKEN` 时 Compose 会拒绝启动。
 
 ## 3. 关键环境变量
@@ -80,7 +81,7 @@ Compose 默认行为：
 - `outputs/` 和 `logs/` 不挂载到公开静态目录。
 - `/excel/analyze`、`/notice/generate`、`/consult/ask` 和 Prompt 处理端点在公开配置下必须要求 API token。
 - `/audit/events` 只允许 `admin` 或 `auditor` 角色访问。
-- 演示前先用脱敏样例跑通 `/api/status`、`/demo/status`、`/sample-data/employment.xlsx`、`/files`。
+- 演示前先用脱敏样例跑通 `/healthz`、`/readyz`、`/api/status`、`/demo/status`、`/sample-data/employment.xlsx`、`/files`。
 - 后端放到平台可访问的域名后，运行 `scripts/remote_platform_smoke.py` 验证远程插件链路；公开地址应使用 HTTPS。
 
 ## 5. 验证命令

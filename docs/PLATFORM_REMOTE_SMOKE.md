@@ -14,13 +14,15 @@ cd excel_dify_project
 
 脚本会检查：
 
+- `/healthz`
+- `/readyz`
 - `/api/status`
 - `/demo/status`
 - `/excel/analyze`
 - `/notice/generate`
 - `/consult/ask`
 
-其中 `/excel/analyze` 会上传仓库内置脱敏样例 `sample_data/employment_sample_anonymized.xlsx`。
+其中 `/readyz` 会确认样例数据、工作台构建、输出目录和审计日志目录就绪；`/excel/analyze` 会上传仓库内置脱敏样例 `sample_data/employment_sample_anonymized.xlsx`。
 
 ## 2. 结果口径
 

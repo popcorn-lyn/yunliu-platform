@@ -96,7 +96,40 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 
 错误码定义见 `docs/ERROR_CODES.md`。
 
-## 2. GET /api/status
+## 2. GET /healthz 和 /readyz
+
+用于容器、部署平台和反向代理做轻量健康检查。两个接口不需要业务 token，不返回敏感配置或文件路径。
+
+### GET /healthz
+
+存活探针，只说明进程已启动并能响应 HTTP 请求。
+
+```json
+{
+  "status": "ok",
+  "service": "智服通学生服务中心智能办公系统",
+  "version": "3.1.0"
+}
+```
+
+### GET /readyz
+
+就绪探针，确认演示样例、静态工作台、Vue 构建产物、输出目录和审计日志目录可用。全部通过时返回 HTTP 200；任一失败时返回 HTTP 503。
+
+```json
+{
+  "status": "ready",
+  "service": "智服通学生服务中心智能办公系统",
+  "version": "3.1.0",
+  "checks": [
+    {"id": "sample_data", "label": "脱敏就业样例数据", "status": "pass"},
+    {"id": "frontend_build", "label": "Vue 工作台构建产物", "status": "pass"}
+  ],
+  "api_auth_enabled": true
+}
+```
+
+## 3. GET /api/status
 
 用于健康检查、Dify HTTP 节点连通性测试和演示页启动检查。
 
@@ -113,6 +146,8 @@ GET /api/status
   "status": "ok",
   "message": "智服通学生服务中心智能办公系统已启动",
   "version": "3.1.0",
+  "health": "/healthz",
+  "readiness": "/readyz",
   "docs": "/docs",
   "upload_api": "/excel/analyze",
   "files_api": "/files",
@@ -130,7 +165,7 @@ GET /api/status
 
 服务不可达时由 Dify HTTP 节点捕获网络错误，不进入 FastAPI JSON 响应。
 
-## 3. GET /audit/events
+## 4. GET /audit/events
 
 查询已脱敏审计日志。该接口必须配置并通过 `ZHIFUTONG_API_TOKEN`；只有 `admin` 和 `auditor` 角色可以访问。
 
@@ -180,7 +215,7 @@ X-Zhifutong-Role: auditor
 - 文件名只允许以 `name_hash`、`suffix`、`name_length` 等安全摘要形式出现。
 - 非 `admin` / `auditor` 角色返回 403，并产生 `rbac.denied` 审计事件。
 
-## 4. GET /audit/summary
+## 5. GET /audit/summary
 
 查询已脱敏审计日志的聚合摘要。该接口必须配置并通过 `ZHIFUTONG_API_TOKEN`；只有 `admin` 和 `auditor` 角色可以访问。
 
@@ -238,7 +273,7 @@ X-Zhifutong-Role: auditor
 - 非 `admin` / `auditor` 角色返回 403，并产生 `rbac.denied` 审计事件。
 - 成功查询产生 `audit.summary.view` 审计事件，只记录窗口天数和摘要总数。
 
-## 5. GET /demo/status
+## 6. GET /demo/status
 
 用于阶段 4 工作台演示模式。该接口不读取学生数据，只返回演示步骤、脱敏样例地址和安全提示，方便前端或 Dify 做 5 分钟演示引导。
 
@@ -276,7 +311,7 @@ GET /demo/status
 - `steps[]`：演示模式导航顺序。
 - `privacy[]`：演示讲解时可展示的隐私保护提示。
 
-## 6. GET /sample-data/employment.xlsx
+## 7. GET /sample-data/employment.xlsx
 
 下载仓库内置脱敏就业样例数据，用于本地演示和测试。该文件为合成样例，不包含真实学生个人信息。
 
@@ -295,7 +330,7 @@ Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```
 
-## 7. POST /excel/analyze
+## 8. POST /excel/analyze
 
 上传就业 Excel，生成统计表、就业简报初稿和 Dify/LLM 可使用的结构化字段。
 
@@ -577,7 +612,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 
 后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_FILE_TOO_LARGE`。
 
-## 8. POST /consult/ask
+## 9. POST /consult/ask
 
 面向 Dify 的稳定契约名，用于学生咨询问答。
 
@@ -737,7 +772,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `llm_prompt`：咨询回答 LLM 节点输入。
 - `status=not_found`：必须走人工核实或资料补充分支，不允许 LLM 自行编造。
 
-## 9. POST /notice/generate
+## 10. POST /notice/generate
 
 面向 Dify 的稳定契约名，用于通知生成。
 
@@ -809,7 +844,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 }
 ```
 
-## 10. GET /files
+## 11. GET /files
 
 列出可下载的公开输出文件。
 
@@ -853,7 +888,7 @@ GET /files
 
 默认仅展示当前服务进程启动后生成且当前角色有权访问的文件。只有 `admin` 或 `employment_admin` 显式设置 `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=1` 时才允许展示历史输出。`college_operator` 必须带匹配的 `X-Zhifutong-Resource-Scope` 才能看到授权文件。
 
-## 11. GET /download/{filename}
+## 12. GET /download/{filename}
 
 下载统计 Excel 或就业简报 DOCX。
 
@@ -914,7 +949,7 @@ GET /download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx
 
 Dify 通常不需要解析该接口响应，只需把 `download_url` 作为最终链接返回给用户。`college_operator` 下载时必须带与文件元数据匹配的 `X-Zhifutong-Resource-Scope`。
 
-## 12. Dify Workflow 字段建议
+## 13. Dify Workflow 字段建议
 
 ### 就业数据分析智能体
 

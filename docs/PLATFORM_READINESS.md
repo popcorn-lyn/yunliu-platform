@@ -43,7 +43,7 @@ repo_ready_platform_pending
 - 培训要求是否可追溯：`training_alignment.json` 将培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限映射到仓库证据。
 - 产品验收是否可追溯：`product_acceptance_matrix.json` 将平台入口、知识库、插件、代码块、工作流、权限、安全和端到端任务映射到平台证据和自动检查。
 - 平台操作包是否可生成：`prepare_platform_operator_pack.py` 可汇总单页复制包、证据缺口、部署审计、培训对齐和核心文档，供平台配置人员使用。
-- API 插件是否可跑：`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
+- API 插件是否可跑：`/healthz`、`/readyz`、`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
 - 远程插件链路是否可验证：`remote_platform_smoke.py` 可用真实部署地址检查状态、就业分析、通知生成和咨询问答。
 - 发布安全是否通过：`preflight_release.py` 和 Git 工作区状态。
 - 部署配置审计是否可执行：`audit_deployment_config.py` 可检查公开部署 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置。

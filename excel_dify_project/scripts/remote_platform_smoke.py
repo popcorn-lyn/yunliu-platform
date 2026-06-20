@@ -164,6 +164,39 @@ def run_remote_smoke(
             "details": {"message": warning},
         })
 
+    health = send_request(
+        f"{normalized_base}/healthz",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    checks.append(
+        check_result(
+            "healthz",
+            "/healthz 存活探针",
+            health,
+            lambda payload: payload.get("status") == "ok",
+            {"version": health.get("json", {}).get("version")},
+        )
+    )
+
+    readiness = send_request(
+        f"{normalized_base}/readyz",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    checks.append(
+        check_result(
+            "readyz",
+            "/readyz 就绪探针",
+            readiness,
+            lambda payload: payload.get("status") == "ready"
+            and all(item.get("status") == "pass" for item in payload.get("checks", [])),
+            {"check_count": len(readiness.get("json", {}).get("checks", []))},
+        )
+    )
+
     api_status = send_request(
         f"{normalized_base}/api/status",
         token=token,

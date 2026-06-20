@@ -140,6 +140,7 @@ cd excel_dify_project
 
 如不使用 Docker，可用浏览器访问本地服务并检查：
 
+- `/healthz` 返回存活状态，`/readyz` 返回就绪状态。
 - `/api/status` 返回服务状态。
 - `/demo/status` 返回演示能力状态。
 - `/sample-data/employment.xlsx` 可下载脱敏样例。

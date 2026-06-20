@@ -1,5 +1,6 @@
 """FastAPI application wiring."""
 
+import os
 import traceback
 import uuid
 from contextlib import asynccontextmanager
@@ -190,6 +191,63 @@ async def demo_status():
     }
 
 
+def build_readiness_checks() -> list[dict[str, Any]]:
+    sample_path = settings.sample_data_dir / "employment_sample_anonymized.xlsx"
+    checks = [
+        {
+            "id": "sample_data",
+            "label": "脱敏就业样例数据",
+            "status": "pass" if sample_path.is_file() else "fail",
+        },
+        {
+            "id": "static_workbench",
+            "label": "静态兜底工作台",
+            "status": "pass" if (settings.static_dir / "index.html").is_file() else "fail",
+        },
+        {
+            "id": "frontend_build",
+            "label": "Vue 工作台构建产物",
+            "status": "pass" if (settings.frontend_dist / "index.html").is_file() else "fail",
+        },
+        {
+            "id": "output_dir",
+            "label": "输出目录可写",
+            "status": "pass" if settings.output_dir.is_dir() and os.access(settings.output_dir, os.W_OK) else "fail",
+        },
+        {
+            "id": "audit_log_dir",
+            "label": "审计日志目录可写",
+            "status": "pass"
+            if settings.audit_log_file.parent.is_dir() and os.access(settings.audit_log_file.parent, os.W_OK)
+            else "fail",
+        },
+    ]
+    return checks
+
+
+@app.get("/healthz")
+async def healthz():
+    return {
+        "status": "ok",
+        "service": settings.app_name,
+        "version": settings.app_version,
+    }
+
+
+@app.get("/readyz")
+async def readyz():
+    checks = build_readiness_checks()
+    ready = all(item["status"] == "pass" for item in checks)
+    payload = {
+        "status": "ready" if ready else "not_ready",
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "checks": checks,
+        "api_auth_enabled": settings.api_auth_enabled,
+    }
+    return payload if ready else JSONResponse(payload, status_code=503)
+
+
 @app.get("/docs", include_in_schema=False)
 async def swagger_docs(request: Request, _: None = Depends(require_api_token)):
     return get_swagger_ui_html(
@@ -334,6 +392,8 @@ async def api_status():
         "status": "ok",
         "message": "智服通学生服务中心智能办公系统已启动",
         "version": settings.app_version,
+        "health": "/healthz",
+        "readiness": "/readyz",
         "docs": "/docs",
         "upload_api": "/excel/analyze",
         "files_api": "/files",

@@ -64,6 +64,38 @@ def test_demo_status_exposes_sample_and_steps():
     assert any("脱敏" in item for item in payload["privacy"])
 
 
+def test_health_and_readiness_probes_are_public_and_stable():
+    client = TestClient(app)
+
+    health = client.get("/healthz")
+    readiness = client.get("/readyz")
+
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert readiness.status_code == 200
+    payload = readiness.json()
+    assert payload["status"] == "ready"
+    assert {item["id"] for item in payload["checks"]} >= {
+        "sample_data",
+        "static_workbench",
+        "frontend_build",
+        "output_dir",
+        "audit_log_dir",
+    }
+    assert all(item["status"] == "pass" for item in payload["checks"])
+
+
+def test_api_status_links_health_and_readiness():
+    client = TestClient(app)
+
+    response = client.get("/api/status")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["health"] == "/healthz"
+    assert payload["readiness"] == "/readyz"
+
+
 def test_sample_employment_data_downloads_anonymized_workbook():
     client = TestClient(app)
 

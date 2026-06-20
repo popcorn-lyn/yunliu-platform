@@ -282,6 +282,36 @@ def check_api_smoke() -> dict[str, Any]:
     auth_headers = {"Authorization": f"Bearer {settings.api_token}"} if settings.api_token else {}
     checks: list[dict[str, Any]] = []
 
+    def health_check() -> dict[str, Any]:
+        response = client.get("/healthz")
+        payload = response.json()
+        return check_item(
+            "healthz",
+            "/healthz 存活探针",
+            "pass" if response.status_code == 200 and payload.get("status") == "ok" else "fail",
+            {"status_code": response.status_code, "version": payload.get("version")},
+        )
+
+    checks.append(call_check("healthz", health_check))
+
+    def ready_check() -> dict[str, Any]:
+        response = client.get("/readyz")
+        payload = response.json()
+        readiness_checks = payload.get("checks", [])
+        failed = [
+            item.get("id")
+            for item in readiness_checks
+            if isinstance(item, dict) and item.get("status") != "pass"
+        ]
+        return check_item(
+            "readyz",
+            "/readyz 就绪探针",
+            "pass" if response.status_code == 200 and payload.get("status") == "ready" and not failed else "fail",
+            {"status_code": response.status_code, "failed": failed, "check_count": len(readiness_checks)},
+        )
+
+    checks.append(call_check("readyz", ready_check))
+
     def status_check() -> dict[str, Any]:
         response = client.get("/api/status")
         payload = response.json()

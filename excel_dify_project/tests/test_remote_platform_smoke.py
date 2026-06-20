@@ -45,6 +45,18 @@ def fake_opener(request, timeout=20):
     assert request.headers.get("Authorization") == "Bearer expected-token"
     path = urlparse(request.full_url).path
 
+    if path == "/healthz":
+        return FakeResponse({"status": "ok", "version": "3.1.0"})
+    if path == "/readyz":
+        return FakeResponse(
+            {
+                "status": "ready",
+                "checks": [
+                    {"id": "sample_data", "status": "pass"},
+                    {"id": "frontend_build", "status": "pass"},
+                ],
+            }
+        )
     if path == "/api/status":
         return FakeResponse({"status": "ok", "api_auth_enabled": True, "raw_detail_export_enabled": False})
     if path == "/demo/status":
@@ -82,6 +94,8 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     serialized = json.dumps(report, ensure_ascii=False)
     assert report["overall_status"] == "ready"
     assert {check["id"] for check in report["checks"]} >= {
+        "healthz",
+        "readyz",
         "api_status",
         "demo_status",
         "employment_analyze",
