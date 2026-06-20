@@ -5,13 +5,14 @@
 ## 1. 评委阅读顺序
 
 1. `docs/PLATFORM_AGENT_BUILD_GUIDE.md`：先看按大工智能体平台口径重新梳理后的应用形态、知识库、插件/API 和工作流。
-2. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
-3. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
-4. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
-5. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
-6. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
-7. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
-8. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
+2. `docs/PLATFORM_CONFIGURATION_CHECKLIST.md`：照着配置平台智能体、知识库、插件、工作流和团队权限。
+3. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
+4. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
+5. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
+6. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
+7. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
+8. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
+9. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
 
 ## 2. 演示主线
 
@@ -30,6 +31,7 @@
 | 类型 | 文件 | 用途 |
 | --- | --- | --- |
 | 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
+| 平台配置清单 | `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` | 平台实际配置、验收和截图留证 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
 | 演示脚本 | `docs/DEMO_SCRIPT.md` | 5 分钟现场演示 |
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
@@ -62,6 +64,7 @@ yunliu-platform/
     tests/
   docs/
     PLATFORM_AGENT_BUILD_GUIDE.md
+    PLATFORM_CONFIGURATION_CHECKLIST.md
     COMPETITION_PACKAGE.md
     PROJECT_BRIEF.md
     DEMO_SCRIPT.md
