@@ -13,11 +13,12 @@ def test_pitch_deck_outline_covers_judging_storyline():
     content = read_doc("PITCH_DECK_OUTLINE.md")
 
     assert "## 1. 封面" in content
-    assert "## 12. 收尾" in content
+    assert "## 12. 落地价值与收尾" in content
     assert "mermaid" in content
-    assert "多智能体" in content
-    assert "安全与隐私" in content
-    assert "工程质量" in content
+    assert "平台智能体" in content
+    assert "插件/API" in content
+    assert "安全与权限" in content
+    assert "工程支撑" in content
     assert "演示路线" in content
 
 
@@ -49,6 +50,9 @@ def test_competition_package_links_all_core_materials():
     content = read_doc("COMPETITION_PACKAGE.md")
 
     expected_docs = [
+        "PLATFORM_AGENT_BUILD_GUIDE.md",
+        "PLATFORM_CONFIGURATION_CHECKLIST.md",
+        "PLATFORM_PLUGIN_SPEC.md",
         "PROJECT_BRIEF.md",
         "DEMO_SCRIPT.md",
         "PITCH_DECK_OUTLINE.md",
@@ -66,4 +70,5 @@ def test_competition_package_links_all_core_materials():
 
     assert "评委阅读顺序" in content
     assert "建议提交包结构" in content
-    assert "学生服务中心多智能体办公系统" in content
+    assert "大工智能体平台" in content
+    assert "平台智能体" in content

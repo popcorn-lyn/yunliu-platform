@@ -15,6 +15,7 @@
 - 已在 `https://chat.dlut.edu.cn/` 创建“智服通学生服务中心智能体”。
 - 已按 `docs/PLATFORM_AGENT_BUILD_GUIDE.md` 回答清楚四个问题：谁来用、解决什么、输入什么、输出什么。
 - 已按 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 完成平台配置、验收和截图留证。
+- 已按 `docs/PLATFORM_PLUGIN_SPEC.md` 配置三个插件/API 节点，字段名与 manifest 一致。
 - 已上传脱敏且版本清晰的知识库资料，旧版和新版政策不混放。
 - 已配置就业数据分析、通知生成、咨询问答三个插件/API 节点或等价能力。
 - 已配置意图判断、就业分析、通知生成、咨询问答和人工复核分支。
@@ -57,6 +58,8 @@ docker compose up --build
 
 - 平台搭建指南：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
+- 平台插件规格：`docs/PLATFORM_PLUGIN_SPEC.md`
+- 平台插件 manifest：`docs/platform/plugin_manifest.json`
 - 项目简介：`docs/PROJECT_BRIEF.md`
 - 5 分钟演示脚本：`docs/DEMO_SCRIPT.md`
 - 答辩 PPT 大纲：`docs/PITCH_DECK_OUTLINE.md`

@@ -1,0 +1,153 @@
+{
+  "id": "zhifutong-platform-plugins",
+  "name": "智服通平台插件清单",
+  "version": "2026.06",
+  "base_url_variable": "ZHIFUTONG_API_BASE_URL",
+  "auth": {
+    "type": "bearer",
+    "header": "Authorization",
+    "value_template": "Bearer ${ZHIFUTONG_API_TOKEN}",
+    "required_for_public_deploy": true,
+    "secret_handling": "Store token as a platform secret. Do not paste real tokens into docs, screenshots, or logs."
+  },
+  "default_headers": [
+    {
+      "name": "X-Request-ID",
+      "value_template": "${workflow_run_id}",
+      "required": false,
+      "description": "可选请求追踪 ID，便于后端审计串联。"
+    }
+  ],
+  "plugins": [
+    {
+      "id": "employment_analyze",
+      "display_name": "就业数据分析插件",
+      "method": "POST",
+      "path": "/excel/analyze",
+      "content_type": "multipart/form-data",
+      "description": "上传脱敏就业 Excel，返回确定性统计、质量提醒、简报初稿和下载链接。",
+      "inputs": [
+        {
+          "name": "excel_file",
+          "type": "file",
+          "location": "form",
+          "required": true,
+          "source": "平台上传文件节点"
+        },
+        {
+          "name": "college_scope",
+          "type": "string",
+          "location": "query",
+          "required": false,
+          "source": "学院经办人授权范围",
+          "example": "计算机学院"
+        }
+      ],
+      "outputs": [
+        {"field": "status", "variable": "analysis_status", "type": "string", "required": true},
+        {"field": "total_count", "variable": "total_count", "type": "number", "required": true},
+        {"field": "implemented_count", "variable": "implemented_count", "type": "number", "required": true},
+        {"field": "unimplemented_count", "variable": "unimplemented_count", "type": "number", "required": true},
+        {"field": "implementation_rate", "variable": "implementation_rate", "type": "string", "required": true},
+        {"field": "data_quality_score", "variable": "data_quality_score", "type": "number", "required": true},
+        {"field": "warnings", "variable": "quality_warnings", "type": "array", "required": false},
+        {"field": "abnormal_data", "variable": "abnormal_data", "type": "array", "required": false},
+        {"field": "brief_text", "variable": "brief_text", "type": "string", "required": true},
+        {"field": "brief_quality_checks", "variable": "brief_quality_checks", "type": "array", "required": false},
+        {"field": "download_url", "variable": "statistics_download_url", "type": "string", "required": true},
+        {"field": "brief_download_url", "variable": "brief_download_url", "type": "string", "required": true},
+        {"field": "llm_brief_prompt", "variable": "llm_brief_prompt", "type": "string", "required": false},
+        {"field": "llm_brief_prompt_redaction", "variable": "brief_prompt_redaction", "type": "object", "required": false}
+      ],
+      "success_condition": "analysis_status == 'success'",
+      "branch_hints": [
+        {"condition": "data_quality_score < 80", "target": "human_data_review"},
+        {"condition": "abnormal_data.length > 0", "target": "human_data_review"},
+        {"condition": "analysis_status != 'success'", "target": "fail_api_unavailable"}
+      ],
+      "privacy": [
+        "Do not send raw Excel rows to LLM nodes.",
+        "Only pass summary fields, warnings, redaction metadata, and download URLs downstream.",
+        "Use college_scope only when supplied by a trusted gateway or controlled workflow variable."
+      ]
+    },
+    {
+      "id": "notice_generate",
+      "display_name": "通知生成插件",
+      "method": "POST",
+      "path": "/notice/generate",
+      "content_type": "application/json",
+      "description": "根据事项、对象、截止时间和通知类型生成高校行政通知初稿。",
+      "inputs": [
+        {"name": "topic", "type": "string", "location": "json", "required": false, "source": "用户输入或代码块提取"},
+        {"name": "audience", "type": "string", "location": "json", "required": false, "source": "用户输入或默认值"},
+        {"name": "deadline", "type": "string", "location": "json", "required": false, "source": "用户输入"},
+        {"name": "notice_type", "type": "string", "location": "json", "required": false, "source": "选择器或用户输入", "enum": ["催报通知", "会议通知", "核查通知", "情况通报", "工作总结"]}
+      ],
+      "outputs": [
+        {"field": "status", "variable": "notice_status", "type": "string", "required": true},
+        {"field": "notice_text", "variable": "notice_text", "type": "string", "required": true},
+        {"field": "notice_type", "variable": "notice_type_resolved", "type": "string", "required": true},
+        {"field": "notice_template", "variable": "notice_template", "type": "object", "required": true},
+        {"field": "notice_metadata", "variable": "notice_metadata", "type": "object", "required": true},
+        {"field": "llm_prompt", "variable": "notice_llm_prompt", "type": "string", "required": false},
+        {"field": "llm_prompt_redaction", "variable": "notice_prompt_redaction", "type": "object", "required": false}
+      ],
+      "success_condition": "notice_status == 'success'",
+      "branch_hints": [
+        {"condition": "notice_template.fallback == true", "target": "human_material_review"},
+        {"condition": "notice_metadata.deadline is empty", "target": "human_material_review"}
+      ],
+      "privacy": [
+        "Do not let LLM nodes add contacts, phone numbers, locations, attachments, or policy basis not present in inputs.",
+        "Use llm_prompt_redaction to decide whether to show a redaction notice."
+      ]
+    },
+    {
+      "id": "consult_ask",
+      "display_name": "咨询问答插件",
+      "method": "POST",
+      "path": "/consult/ask",
+      "content_type": "application/json",
+      "description": "基于学生服务中心知识资料回答咨询问题，返回来源引用、置信状态和转人工标记。",
+      "inputs": [
+        {
+          "name": "question",
+          "type": "string",
+          "location": "json",
+          "required": true,
+          "source": "用户当前问题"
+        }
+      ],
+      "outputs": [
+        {"field": "status", "variable": "consult_status", "type": "string", "required": true},
+        {"field": "answer", "variable": "consult_answer", "type": "string", "required": true},
+        {"field": "answer_llm", "variable": "consult_answer_llm", "type": "string", "required": false},
+        {"field": "retrieval_status", "variable": "retrieval_status", "type": "string", "required": true},
+        {"field": "sources_detail", "variable": "sources_detail", "type": "array", "required": false},
+        {"field": "citations", "variable": "citations", "type": "array", "required": false},
+        {"field": "handoff_required", "variable": "handoff_required", "type": "boolean", "required": true},
+        {"field": "redaction", "variable": "redaction", "type": "object", "required": true},
+        {"field": "llm_prompt", "variable": "consult_llm_prompt", "type": "string", "required": false}
+      ],
+      "success_condition": "consult_status in ['success', 'not_found']",
+      "branch_hints": [
+        {"condition": "retrieval_status != 'hit'", "target": "human_consult_handoff"},
+        {"condition": "handoff_required == true", "target": "human_consult_handoff"},
+        {"condition": "redaction.contains_sensitive_data == true", "target": "safe_redaction_notice"},
+        {"condition": "citations.length == 0", "target": "human_consult_handoff"}
+      ],
+      "privacy": [
+        "Never display or log original sensitive values.",
+        "If redaction.contains_sensitive_data is true, only say the question was redacted.",
+        "Do not answer as school policy when retrieval_status is not hit."
+      ]
+    }
+  ],
+  "required_platform_checks": [
+    "All plugins use a platform secret for Authorization.",
+    "All LLM nodes consume summary or redacted prompt fields only.",
+    "All low-confidence or sensitive branches reach a human review or handoff node.",
+    "All modules are published to team members only during the competition."
+  ]
+}

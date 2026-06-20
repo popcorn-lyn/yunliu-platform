@@ -75,6 +75,8 @@
 
 ## 4. 插件/API 配置
 
+插件字段以 `docs/PLATFORM_PLUGIN_SPEC.md` 和 `docs/platform/plugin_manifest.json` 为准；平台配置时不要手工改字段名，避免工作流变量和后端响应脱节。
+
 ### 4.1 就业数据分析插件
 
 | 配置项 | 建议值 |
@@ -284,6 +286,8 @@
 
 平台配置完成后，需要回填或核对：
 
+- [ ] `docs/PLATFORM_PLUGIN_SPEC.md` 与平台插件实际字段一致。
+- [ ] `docs/platform/plugin_manifest.json` 通过结构校验测试。
 - [ ] `docs/DEMO_SCRIPT.md` 与实际平台演示一致。
 - [ ] `docs/PITCH_DECK_OUTLINE.md` 与平台截图一致。
 - [ ] `docs/DEFENSE_SCRIPT.md` 与最终口径一致。
