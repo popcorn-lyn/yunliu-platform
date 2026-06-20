@@ -65,6 +65,7 @@ def test_release_manifest_selects_safe_product_files_only():
     assert "excel_dify_project/scripts/record_remote_smoke_evidence.py" in files
     assert "excel_dify_project/scripts/remote_platform_smoke.py" in files
     assert "excel_dify_project/scripts/validate_env_template.py" in files
+    assert "excel_dify_project/scripts/verify_release_package.py" in files
     assert "excel_dify_project/scripts/verify_final_artifacts.py" in files
     assert "excel_dify_project/scripts/validate_training_alignment.py" in files
     assert "excel_dify_project/zhifutong/app.py" in files
@@ -130,6 +131,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + "excel_dify_project/scripts/record_remote_smoke_evidence.py" in names
         assert root + "excel_dify_project/scripts/remote_platform_smoke.py" in names
         assert root + "excel_dify_project/scripts/validate_env_template.py" in names
+        assert root + "excel_dify_project/scripts/verify_release_package.py" in names
         assert root + "excel_dify_project/scripts/verify_final_artifacts.py" in names
         assert root + "excel_dify_project/scripts/validate_training_alignment.py" in names
         assert root + "excel_dify_project/zhifutong/app.py" in names
@@ -137,6 +139,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert not any("/咨询/" in name or "/简报/" in name for name in names)
 
         metadata = json.loads(archive.read(metadata_name).decode("utf-8"))
+        assert metadata["schema_version"] == "zhifutong.release_contents.v1"
         assert metadata["package_name"] == manifest["package_name"]
         assert metadata["file_count"] == len(files)
         assert metadata["manual_review_materials_excluded"] == manifest["manual_review_materials"]
@@ -236,10 +239,16 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
         assert metadata["platform_evidence_included"] is True
         assert metadata["remote_smoke_included"] is True
         assert metadata["remote_smoke_file"] == "remote_smoke.json"
+        assert metadata["remote_smoke_sha256"]
         assert metadata["platform_evidence_files"] == [
             "evidence.json",
             "screenshots/01_agent_home.png",
         ]
+        assert [item["path"] for item in metadata["platform_evidence_file_hashes"]] == [
+            "evidence.json",
+            "screenshots/01_agent_home.png",
+        ]
+        assert all(item["sha256"] for item in metadata["platform_evidence_file_hashes"])
 
 
 def test_release_package_rejects_failed_remote_smoke(tmp_path):

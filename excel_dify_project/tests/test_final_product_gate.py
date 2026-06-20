@@ -47,6 +47,9 @@ class FakeRunner:
         if "build_release_package.py" in command_text:
             assert "--remote-smoke" in command
             return subprocess.CompletedProcess(command, 0, "Release package written: /tmp/release.zip\nIncluded files: 131\n", "")
+        if "verify_release_package.py" in command_text:
+            assert "/tmp/release.zip" in command
+            return subprocess.CompletedProcess(command, 0, "Release package verification passed: /tmp/release.zip", "")
         if "verify_final_artifacts.py" in command_text:
             assert "/tmp/release.zip" in command
             return subprocess.CompletedProcess(command, 0, "Final artifact verification passed: 4 artifact(s) scanned.", "")
@@ -72,6 +75,7 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
         "quality_gate",
         "final_readiness",
         "release_package",
+        "release_integrity",
         "artifact_verification",
     ]
     assert report["release_package"] == "/tmp/release.zip"

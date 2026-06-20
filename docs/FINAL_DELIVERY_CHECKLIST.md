@@ -22,6 +22,7 @@
 - 平台截图填写过程中执行 `./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md`，核对配置证据、验收用例和安全确认缺口。
 - 平台证据和远程冒烟都完成后，执行 `./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`，只在 `overall_status=ready` 时生成最终 release 包。
 - 最终闸门会自动运行 `verify_final_artifacts.py`，确认 zip、证据和远程冒烟报告中没有真实 token/secret 泄露。
+- 最终闸门会自动运行 `verify_release_package.py`，确认 zip 内文件清单和 sha256 与 `RELEASE_CONTENTS.json` 一致。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
 - 如需要提交平台截图证据和远程冒烟报告，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，校验证据 JSON、文本证据内容和证据文件路径无明显敏感值，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
@@ -91,6 +92,7 @@ docker compose up --build
 - 平台插件 manifest：`docs/platform/plugin_manifest.json`
 - 平台插件 OpenAPI：`docs/platform/openapi.json`
 - 交付包白名单：`docs/release_manifest.json`
+- 交付包完整性校验：`excel_dify_project/scripts/verify_release_package.py`
 - 环境模板校验：`excel_dify_project/scripts/validate_env_template.py`
 - 项目简介：`docs/PROJECT_BRIEF.md`
 - 5 分钟演示脚本：`docs/DEMO_SCRIPT.md`

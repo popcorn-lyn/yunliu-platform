@@ -208,6 +208,7 @@ def build_package_metadata(
 ) -> dict:
     evidence_files = evidence_files or []
     return {
+        "schema_version": "zhifutong.release_contents.v1",
         "package_name": manifest["package_name"],
         "version": manifest["version"],
         "git_commit": git_short_sha(),
@@ -216,8 +217,16 @@ def build_package_metadata(
         "file_count": len(files),
         "platform_evidence_included": bool(evidence_files),
         "platform_evidence_files": [relative_path for _, relative_path in evidence_files],
+        "platform_evidence_file_hashes": [
+            {
+                "path": relative_path,
+                "sha256": file_sha256(source_path),
+            }
+            for source_path, relative_path in evidence_files
+        ],
         "remote_smoke_included": remote_smoke_file is not None,
         "remote_smoke_file": remote_smoke_file[1] if remote_smoke_file else "",
+        "remote_smoke_sha256": file_sha256(remote_smoke_file[0]) if remote_smoke_file else "",
         "manual_review_materials_excluded": manifest.get("manual_review_materials", []),
         "files": [
             {

@@ -51,14 +51,17 @@ def test_release_package_script_and_manifest_are_available():
     script = PROJECT_ROOT / "scripts" / "build_release_package.py"
     gate_script = PROJECT_ROOT / "scripts" / "final_product_gate.py"
     verify_script = PROJECT_ROOT / "scripts" / "verify_final_artifacts.py"
+    package_verify_script = PROJECT_ROOT / "scripts" / "verify_release_package.py"
     manifest = REPO_ROOT / "docs" / "release_manifest.json"
     content = script.read_text(encoding="utf-8")
     gate_content = gate_script.read_text(encoding="utf-8")
     verify_content = verify_script.read_text(encoding="utf-8")
+    package_verify_content = package_verify_script.read_text(encoding="utf-8")
 
     assert script.exists()
     assert gate_script.exists()
     assert verify_script.exists()
+    assert package_verify_script.exists()
     assert manifest.exists()
     assert "Build a curated Zhifutong release package" in content
     assert "select_release_files" in content
@@ -68,6 +71,8 @@ def test_release_package_script_and_manifest_are_available():
     assert "Run the final Zhifutong product gate" in gate_content
     assert "build_release_package.py" in gate_content
     assert "Scan final Zhifutong artifacts for token and secret leakage" in verify_content
+    assert "Verify a Zhifutong release zip" in package_verify_content
+    assert "RELEASE_CONTENTS.json" in package_verify_content
 
 
 def test_platform_evidence_validator_and_template_are_available():

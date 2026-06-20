@@ -162,8 +162,22 @@ def run_final_product_gate(
     if release_package and steps and all(step["status"] == "pass" for step in steps):
         steps.append(
             run_step(
+                "release_integrity",
+                "release 包完整性校验",
+                [
+                    sys.executable,
+                    str(PROJECT_ROOT / "scripts" / "verify_release_package.py"),
+                    release_package,
+                ],
+                runner=runner,
+            )
+        )
+
+    if release_package and steps and all(step["status"] == "pass" for step in steps):
+        steps.append(
+            run_step(
                 "artifact_verification",
-                "最终交付物 token 泄露扫描",
+                "最终交付物 token/secret 泄露扫描",
                 [
                     sys.executable,
                     str(PROJECT_ROOT / "scripts" / "verify_final_artifacts.py"),
