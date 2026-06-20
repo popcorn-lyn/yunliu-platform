@@ -220,6 +220,7 @@
 - [ ] 已配置低置信、敏感信息、质量风险的人工复核分支。
 - [ ] 已配置推荐问题。
 - [ ] 已完成团队成员权限设置，参赛期间不对非团队成员开放模块权限。
+- [ ] 已运行 `scripts/init_platform_evidence.py` 生成本地证据包和截图清单。
 - [ ] 已用脱敏样例完成一次端到端平台演示。
 - [ ] 已按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 填写并校验平台截图证据包。
 - [ ] 已按 `docs/PLATFORM_READINESS.md` 生成最终平台产品自检报告。

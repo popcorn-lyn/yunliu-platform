@@ -26,7 +26,8 @@ docs/platform/code_blocks/decide_consult_handoff.php
 6. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
 7. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
 8. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
-9. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
+9. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
+10. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
 
 ## 2. 校验命令
 
@@ -34,6 +35,13 @@ docs/platform/code_blocks/decide_consult_handoff.php
 cd excel_dify_project
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+```
+
+首次准备平台截图留证前运行：
+
+```bash
+cd excel_dify_project
+./scripts/init_platform_evidence.py
 ```
 
 远程后端已部署后运行：

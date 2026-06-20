@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Initialize a local platform evidence package from the checked template."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+DEFAULT_TEMPLATE = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+DEFAULT_OUTPUT = REPO_ROOT / "platform_evidence" / "evidence.json"
+
+
+def git_short_sha() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def load_template(path: Path = DEFAULT_TEMPLATE) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def iter_evidence_items(data: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    items: list[tuple[str, dict[str, Any]]] = []
+    for section_name in ("configuration_evidence", "acceptance_cases"):
+        for item in data.get(section_name, []):
+            if isinstance(item, dict):
+                items.append((section_name, item))
+    return items
+
+
+def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rows = [
+        "# 智服通平台证据截图清单",
+        "",
+        f"- 生成时间：`{generated_at}`",
+        f"- 证据 JSON：`{evidence_path.name}`",
+        "- 截图目录：`screenshots/`",
+        "",
+        "截图前请先确认画面中没有 token、手机号、身份证号、邮箱、真实学生姓名、成员隐私或非公开材料。",
+        "",
+        "| 类型 | ID | 文件名 | 要证明什么 |",
+        "| --- | --- | --- | --- |",
+    ]
+    for section_name, item in iter_evidence_items(data):
+        item_type = "配置证据" if section_name == "configuration_evidence" else "验收用例"
+        label = item.get("label") or item.get("expected") or item.get("input") or ""
+        evidence_files = item.get("evidence_files", [])
+        for relative_path in evidence_files:
+            rows.append(
+                f"| {item_type} | `{item.get('id', '')}` | `{relative_path}` | {label} |"
+            )
+    rows.extend(
+        [
+            "",
+            "完成截图后，把对应条目的 `status` 改为 `passed`，补充必要 `notes`，并把",
+            "`security_confirmations` 全部确认成 `true` 后运行：",
+            "",
+            "```bash",
+            "cd excel_dify_project",
+            "./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json",
+            "```",
+        ]
+    )
+    return "\n".join(rows) + "\n"
+
+
+def init_evidence_package(
+    output: Path = DEFAULT_OUTPUT,
+    *,
+    template: Path = DEFAULT_TEMPLATE,
+    platform_app_id: str = "",
+    configured_by: str = "",
+    configured_at: str = "",
+    repo_commit: str | None = None,
+    force: bool = False,
+) -> dict[str, Path]:
+    output = output.expanduser()
+    evidence_dir = output.parent
+    screenshots_dir = evidence_dir / "screenshots"
+    manifest_path = evidence_dir / "screenshot_manifest.md"
+
+    if output.exists() and not force:
+        raise FileExistsError(f"{output} already exists; use --force to overwrite")
+
+    data = load_template(template)
+    agent = data.setdefault("agent", {})
+    if platform_app_id:
+        agent["platform_app_id"] = platform_app_id
+    if configured_by:
+        agent["configured_by"] = configured_by
+    if configured_at:
+        agent["configured_at"] = configured_at
+    agent["repo_commit"] = repo_commit if repo_commit is not None else git_short_sha()
+
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    screenshots_dir.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(build_screenshot_manifest(data, output), encoding="utf-8")
+
+    return {
+        "evidence": output,
+        "screenshots": screenshots_dir,
+        "manifest": manifest_path,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Initialize a Zhifutong platform evidence package.")
+    parser.add_argument("--template", type=Path, default=DEFAULT_TEMPLATE)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--platform-app-id", default="")
+    parser.add_argument("--configured-by", default="")
+    parser.add_argument("--configured-at", default="")
+    parser.add_argument("--repo-commit", default=None)
+    parser.add_argument("--force", action="store_true", help="Overwrite an existing evidence.json.")
+    args = parser.parse_args()
+
+    try:
+        paths = init_evidence_package(
+            args.output,
+            template=args.template,
+            platform_app_id=args.platform_app_id,
+            configured_by=args.configured_by,
+            configured_at=args.configured_at,
+            repo_commit=args.repo_commit,
+            force=args.force,
+        )
+    except Exception as exc:
+        print(f"platform evidence scaffold failed: {exc}", file=sys.stderr)
+        return 1
+
+    print("Platform evidence scaffold written:")
+    for label in ("evidence", "screenshots", "manifest"):
+        print(f"- {label}: {paths[label]}")
+    print("Next: capture real platform screenshots, mark statuses passed, then run validate_platform_evidence.py.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

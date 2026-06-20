@@ -1,0 +1,91 @@
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+SCRIPT_PATH = PROJECT_ROOT / "scripts" / "init_platform_evidence.py"
+VALIDATOR_PATH = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
+
+
+def load_init_module():
+    spec = importlib.util.spec_from_file_location("init_platform_evidence", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
+    output = tmp_path / "platform_evidence" / "evidence.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--output",
+            str(output),
+            "--repo-commit",
+            "abc1234",
+            "--platform-app-id",
+            "app-demo",
+        ],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert output.is_file()
+    assert (output.parent / "screenshots").is_dir()
+    assert (output.parent / "screenshot_manifest.md").is_file()
+    assert not list((output.parent / "screenshots").glob("*.png"))
+
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["agent"]["repo_commit"] == "abc1234"
+    assert data["agent"]["platform_app_id"] == "app-demo"
+    assert data["configuration_evidence"][0]["status"] == "pending"
+
+    manifest = (output.parent / "screenshot_manifest.md").read_text(encoding="utf-8")
+    assert "screenshots/01_agent_home.png" in manifest
+    assert "validate_platform_evidence.py" in manifest
+
+
+def test_initialized_evidence_passes_pending_shape_validation(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+    init.init_evidence_package(output, repo_commit="abc1234")
+
+    result = subprocess.run(
+        [sys.executable, str(VALIDATOR_PATH), str(output), "--allow-pending"],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Platform evidence validated" in result.stdout
+
+
+def test_init_platform_evidence_refuses_to_overwrite_without_force(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+    init.init_evidence_package(output, repo_commit="abc1234")
+
+    try:
+        init.init_evidence_package(output, repo_commit="def5678")
+    except FileExistsError as exc:
+        assert "--force" in str(exc)
+    else:
+        raise AssertionError("existing evidence.json must require --force")
+
+    init.init_evidence_package(output, repo_commit="def5678", force=True)
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["agent"]["repo_commit"] == "def5678"

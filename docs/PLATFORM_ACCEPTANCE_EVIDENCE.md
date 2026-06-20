@@ -13,11 +13,17 @@ docs/platform/evidence_template.json
 现场配置完成后，建议复制到仓库外或被忽略目录：
 
 ```bash
-mkdir -p platform_evidence/screenshots
-cp docs/platform/evidence_template.json platform_evidence/evidence.json
+cd excel_dify_project
+./scripts/init_platform_evidence.py
 ```
 
-`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。若确需提交截图，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。
+脚本会生成：
+
+- `platform_evidence/evidence.json`
+- `platform_evidence/screenshots/`
+- `platform_evidence/screenshot_manifest.md`
+
+`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。
 
 ## 2. 必填证据
 

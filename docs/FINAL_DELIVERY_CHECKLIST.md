@@ -11,6 +11,7 @@
 - 执行 `./scripts/validate_platform_setup.py`，确认平台配置包和代码块素材与插件 manifest 一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
 - 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json`，确认远程插件链路可用。
+- 平台配置前执行 `./scripts/init_platform_evidence.py`，生成被忽略的本地证据包目录和截图清单。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
 - 如需要提交平台截图证据，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。

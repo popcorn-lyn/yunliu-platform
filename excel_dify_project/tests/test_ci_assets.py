@@ -46,16 +46,21 @@ def test_release_package_script_and_manifest_are_available():
 
 def test_platform_evidence_validator_and_template_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
+    init_script = PROJECT_ROOT / "scripts" / "init_platform_evidence.py"
     template = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
     doc = REPO_ROOT / "docs" / "PLATFORM_ACCEPTANCE_EVIDENCE.md"
     content = script.read_text(encoding="utf-8")
+    init_content = init_script.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert init_script.exists()
     assert template.exists()
     assert doc.exists()
     assert "Validate platform configuration evidence" in content
     assert "REQUIRED_CONFIGURATION_IDS" in content
     assert "security_confirmations" in content
+    assert "Initialize a local platform evidence package" in init_content
+    assert "screenshot_manifest.md" in init_content
 
 
 def test_platform_readiness_script_and_doc_are_available():

@@ -269,7 +269,14 @@
 
 ## 8. 截图留证清单
 
-建议复制 `docs/platform/evidence_template.json` 到被忽略的 `platform_evidence/evidence.json`，按本节截图逐项填写，并在最终提交前运行：
+建议先生成被忽略的本地证据包和截图清单：
+
+```bash
+cd excel_dify_project
+./scripts/init_platform_evidence.py
+```
+
+按本节截图逐项填写后，在最终提交前运行校验：
 
 ```bash
 cd excel_dify_project
