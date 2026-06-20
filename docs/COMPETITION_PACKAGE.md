@@ -6,7 +6,7 @@
 
 1. `docs/PLATFORM_AGENT_BUILD_GUIDE.md`：先看按大工智能体平台口径重新梳理后的应用形态、知识库、插件/API 和工作流。
 2. `docs/PLATFORM_CONFIGURATION_CHECKLIST.md`：照着配置平台智能体、知识库、插件、工作流和团队权限。
-3. `docs/PLATFORM_SETUP_PACKAGE.md`：复制智能体基础信息、系统提示词、推荐问题、知识库参数、工作流路由和代码块。
+3. `docs/PLATFORM_SETUP_PACKAGE.md`：复制智能体基础信息、系统提示词、推荐问题、知识库参数、工作流路由和代码块；也可用 `excel_dify_project/scripts/export_platform_setup_bundle.py` 生成单页复制包。
 4. `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`：按证据模板整理平台截图、验收用例和安全确认。
 5. `docs/PLATFORM_READINESS.md`：运行平台产品自检，生成仓库侧和平台证据状态报告。
 6. `docs/PLATFORM_REMOTE_SMOKE.md`：后端部署到平台可访问地址后，先做真实远程冒烟。
@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | 平台搭建指南 | `docs/PLATFORM_AGENT_BUILD_GUIDE.md` | 按大工智能体平台配置应用、知识库、插件和工作流 |
 | 平台配置清单 | `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` | 平台实际配置、验收和截图留证 |
-| 平台配置包 | `docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/` | 可复制到平台的智能体信息、提示词、推荐问题、工作流路由和代码块素材 |
+| 平台配置包 | `docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py` | 可复制到平台的智能体信息、提示词、推荐问题、工作流路由和代码块素材，可导出单页 Markdown |
 | 平台验收证据包 | `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json` | 收集并校验平台截图、端到端用例和安全确认 |
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
 | 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、就业分析、通知生成和咨询问答 |
@@ -64,6 +64,7 @@
 
 ```bash
 cd excel_dify_project
+./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/build_release_package.py
 ```
 
@@ -95,6 +96,7 @@ yunliu-platform/
     requirements.txt
     requirements-dev.txt
     scripts/check.sh
+    scripts/export_platform_setup_bundle.py
     sample_data/
     static/
     zhifutong/

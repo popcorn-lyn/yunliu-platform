@@ -133,6 +133,7 @@
   ],
   "acceptance": {
     "evidence_template": "docs/platform/evidence_template.json",
+    "setup_bundle_command": "cd excel_dify_project && ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md",
     "evidence_init_command": "cd excel_dify_project && ./scripts/init_platform_evidence.py",
     "readiness_command": "cd excel_dify_project && ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json",
     "remote_smoke_command": "cd excel_dify_project && ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token \"$ZHIFUTONG_API_TOKEN\" --output /tmp/zhifutong_remote_smoke.json",

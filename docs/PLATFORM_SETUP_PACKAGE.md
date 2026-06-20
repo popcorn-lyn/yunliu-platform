@@ -8,6 +8,13 @@
 docs/platform/app_config.json
 ```
 
+如需生成单页复制包，运行：
+
+```bash
+cd excel_dify_project
+./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
+```
+
 代码块素材见：
 
 ```text
@@ -19,20 +26,22 @@ docs/platform/code_blocks/decide_consult_handoff.php
 ## 1. 使用顺序
 
 1. 在平台创建“智服通学生服务中心智能体”，复制 `app.name`、`app.description`、`app.opening_message`。
-2. 在模型配置里复制 `model.system_prompt`，温度建议设为 `0.2`。
-3. 配置 `recommended_questions` 的 6 个推荐问题。
-4. 新建 `knowledge_base.name`，按 `knowledge_base.folders` 建目录，并按 `quality_rules` 清理资料。
-5. 导入或手工配置 `plugins` 中的三个插件，字段以 `docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
-6. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
-7. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
-8. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
-9. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
-10. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
+2. 可先运行 `export_platform_setup_bundle.py`，从单页 Markdown 复制基础信息、系统提示词、推荐问题、知识库、插件字段和代码块。
+3. 在模型配置里复制 `model.system_prompt`，温度建议设为 `0.2`。
+4. 配置 `recommended_questions` 的 6 个推荐问题。
+5. 新建 `knowledge_base.name`，按 `knowledge_base.folders` 建目录，并按 `quality_rules` 清理资料。
+6. 导入或手工配置 `plugins` 中的三个插件，字段以 `docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
+7. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
+8. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
+9. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
+10. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
+11. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
 
 ## 2. 校验命令
 
 ```bash
 cd excel_dify_project
+./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ```

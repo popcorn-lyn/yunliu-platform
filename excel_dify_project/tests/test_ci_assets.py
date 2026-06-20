@@ -100,16 +100,21 @@ def test_remote_platform_smoke_script_and_doc_are_available():
 
 def test_platform_setup_package_validator_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_setup.py"
+    export_script = PROJECT_ROOT / "scripts" / "export_platform_setup_bundle.py"
     config = REPO_ROOT / "docs" / "platform" / "app_config.json"
     doc = REPO_ROOT / "docs" / "PLATFORM_SETUP_PACKAGE.md"
     content = script.read_text(encoding="utf-8")
+    export_content = export_script.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert export_script.exists()
     assert config.exists()
     assert doc.exists()
     assert "Validate the copy-paste platform setup package" in content
     assert "REQUIRED_PLUGIN_IDS" in content
     assert "REQUIRED_CODE_BLOCKS" in content
+    assert "Export a single copy-paste platform setup bundle" in export_content
+    assert "render_code_blocks" in export_content
 
 
 def test_github_actions_uses_shared_check_script_and_dependency_cache():

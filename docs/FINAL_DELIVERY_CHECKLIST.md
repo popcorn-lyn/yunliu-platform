@@ -8,6 +8,7 @@
 - 执行 `git status --short`，确认没有误提交的运行产物、日志、缓存、虚拟环境或真实学生数据。
 - 执行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
+- 执行 `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md`，生成平台端复制材料单页包。
 - 执行 `./scripts/validate_platform_setup.py`，确认平台配置包和代码块素材与插件 manifest 一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
 - 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json`，确认远程插件链路可用。
@@ -24,7 +25,7 @@
 - 已在 `https://chat.dlut.edu.cn/` 创建“智服通学生服务中心智能体”。
 - 已按 `docs/PLATFORM_AGENT_BUILD_GUIDE.md` 回答清楚四个问题：谁来用、解决什么、输入什么、输出什么。
 - 已按 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 完成平台配置、验收和截图留证。
-- 已按 `docs/PLATFORM_SETUP_PACKAGE.md` 复制并校验平台配置包、推荐问题、系统提示词、工作流路由和代码块。
+- 已按 `docs/PLATFORM_SETUP_PACKAGE.md` 复制并校验平台配置包、推荐问题、系统提示词、工作流路由和代码块；优先使用 `export_platform_setup_bundle.py` 生成的单页复制包。
 - 已按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 整理并校验平台验收证据包。
 - 已按 `docs/PLATFORM_READINESS.md` 生成最终平台产品自检报告，且 `overall_status=ready`。
 - 已按 `docs/PLATFORM_REMOTE_SMOKE.md` 使用平台可访问后端地址完成远程冒烟。
@@ -71,7 +72,7 @@ docker compose up --build
 
 - 平台搭建指南：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
-- 平台配置包：`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`
+- 平台配置包：`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py`
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`
 - 平台产品自检：`docs/PLATFORM_READINESS.md`
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md`
@@ -103,6 +104,7 @@ docker compose up --build
 cd excel_dify_project
 ./scripts/preflight_release.py --require-clean
 ./scripts/check.sh
+./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
