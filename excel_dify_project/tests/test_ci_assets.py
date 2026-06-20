@@ -19,6 +19,16 @@ def test_local_check_script_runs_all_quality_gates():
     assert "workflow_blueprint.json" in content
 
 
+def test_release_preflight_script_is_available_for_public_submission():
+    script = PROJECT_ROOT / "scripts" / "preflight_release.py"
+    content = script.read_text(encoding="utf-8")
+
+    assert script.exists()
+    assert "Release preflight checks" in content
+    assert "--require-clean" in content
+    assert "git_tracked_files" in content
+
+
 def test_github_actions_uses_shared_check_script_and_dependency_cache():
     workflow = (REPO_ROOT / ".github" / "workflows" / "python-ci.yml").read_text(encoding="utf-8")
 

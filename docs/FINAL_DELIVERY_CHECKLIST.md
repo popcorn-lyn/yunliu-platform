@@ -6,6 +6,7 @@
 
 - 目标提交分支为 `platform-agent-alignment` 或合并后的参赛分支，所有参赛改动已经提交。
 - 执行 `git status --short`，确认没有误提交的运行产物、日志、缓存、虚拟环境或真实学生数据。
+- 执行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
 - 保留 `main.py`、`mainback.py` 兼容入口，核心实现位于 `excel_dify_project/zhifutong/`。
@@ -80,6 +81,7 @@ docker compose up --build
 
 ```bash
 cd excel_dify_project
+./scripts/preflight_release.py --require-clean
 ./scripts/check.sh
 docker compose config
 ```
