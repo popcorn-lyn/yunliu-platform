@@ -33,15 +33,20 @@ def test_release_preflight_script_is_available_for_public_submission():
 
 def test_release_package_script_and_manifest_are_available():
     script = PROJECT_ROOT / "scripts" / "build_release_package.py"
+    gate_script = PROJECT_ROOT / "scripts" / "final_product_gate.py"
     manifest = REPO_ROOT / "docs" / "release_manifest.json"
     content = script.read_text(encoding="utf-8")
+    gate_content = gate_script.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert gate_script.exists()
     assert manifest.exists()
     assert "Build a curated Zhifutong release package" in content
     assert "select_release_files" in content
     assert "RELEASE_CONTENTS.json" in content
     assert "--evidence" in content
+    assert "Run the final Zhifutong product gate" in gate_content
+    assert "build_release_package.py" in gate_content
 
 
 def test_platform_evidence_validator_and_template_are_available():

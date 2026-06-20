@@ -47,6 +47,7 @@
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
 | 答辩稿 | `docs/DEFENSE_SCRIPT.md` | 8 分钟正式陈述 |
 | 最终清单 | `docs/FINAL_DELIVERY_CHECKLIST.md` | 提交前核对 |
+| 最终产品闸门 | `docs/FINAL_PRODUCT_GATE.md`、`excel_dify_project/scripts/final_product_gate.py` | 真实证据、远程冒烟和 release 打包的一键最终门禁 |
 | 交接说明 | `docs/HANDOVER.md` | 当前分支状态、验证命令和发布前必做 |
 | 架构说明 | `docs/ARCHITECTURE.md` | 技术方案说明 |
 | 部署说明 | `docs/DEPLOYMENT.md` | 本地和容器部署 |
@@ -81,7 +82,7 @@ cd excel_dify_project
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json
-./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
+./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --gate-output /tmp/zhifutong_final_product_gate.json
 ```
 
 ```text
@@ -106,6 +107,7 @@ yunliu-platform/
     PLATFORM_ACCEPTANCE_EVIDENCE.md
     PLATFORM_READINESS.md
     PLATFORM_REMOTE_SMOKE.md
+    FINAL_PRODUCT_GATE.md
     PLATFORM_PLUGIN_SPEC.md
     platform/
       app_config.json

@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Run the final Zhifutong product gate and build a release package only when ready."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+DEFAULT_EVIDENCE = REPO_ROOT / "platform_evidence" / "evidence.json"
+DEFAULT_REMOTE_SMOKE = Path("/tmp/zhifutong_remote_smoke.json")
+DEFAULT_READINESS_OUTPUT = Path("/tmp/zhifutong_platform_readiness_final.json")
+DEFAULT_GATE_OUTPUT = Path("/tmp/zhifutong_final_product_gate.json")
+
+Runner = Callable[..., subprocess.CompletedProcess[str]]
+
+
+def command_text(command: list[str]) -> str:
+    return " ".join(command)
+
+
+def output_tail(text: str, limit: int = 4000) -> str:
+    return text[-limit:] if len(text) > limit else text
+
+
+def run_step(
+    step_id: str,
+    label: str,
+    command: list[str],
+    *,
+    cwd: Path = PROJECT_ROOT,
+    runner: Runner = subprocess.run,
+) -> dict[str, Any]:
+    result = runner(
+        command,
+        cwd=cwd,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    return {
+        "id": step_id,
+        "label": label,
+        "status": "pass" if result.returncode == 0 else "fail",
+        "command": command_text(command),
+        "returncode": result.returncode,
+        "stdout_tail": output_tail(result.stdout),
+        "stderr_tail": output_tail(result.stderr),
+    }
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def parse_release_path(stdout: str) -> str:
+    for line in stdout.splitlines():
+        if line.startswith("Release package written:"):
+            return line.split(":", 1)[1].strip()
+    return ""
+
+
+def build_overall_status(steps: list[dict[str, Any]], readiness_report: dict[str, Any] | None) -> str:
+    if any(step["status"] == "fail" for step in steps):
+        return "failed"
+    if readiness_report and readiness_report.get("overall_status") != "ready":
+        return "failed"
+    return "ready"
+
+
+def run_final_product_gate(
+    *,
+    evidence: Path = DEFAULT_EVIDENCE,
+    remote_smoke: Path = DEFAULT_REMOTE_SMOKE,
+    readiness_output: Path = DEFAULT_READINESS_OUTPUT,
+    gate_output: Path | None = DEFAULT_GATE_OUTPUT,
+    release_output: Path | None = None,
+    skip_check: bool = False,
+    runner: Runner = subprocess.run,
+) -> dict[str, Any]:
+    steps: list[dict[str, Any]] = []
+    readiness_report: dict[str, Any] | None = None
+    release_package = ""
+
+    if not skip_check:
+        steps.append(
+            run_step(
+                "quality_gate",
+                "本地质量门禁",
+                [str(PROJECT_ROOT / "scripts" / "check.sh")],
+                runner=runner,
+            )
+        )
+
+    if not steps or steps[-1]["status"] == "pass":
+        readiness_command = [
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "platform_readiness.py"),
+            "--evidence",
+            str(evidence),
+            "--remote-smoke",
+            str(remote_smoke),
+            "--require-evidence",
+            "--require-remote-smoke",
+            "--require-clean",
+            "--output",
+            str(readiness_output),
+        ]
+        readiness_step = run_step(
+            "final_readiness",
+            "最终平台产品自检",
+            readiness_command,
+            runner=runner,
+        )
+        if readiness_step["status"] == "pass":
+            try:
+                readiness_report = load_json(readiness_output)
+            except Exception as exc:
+                readiness_step["status"] = "fail"
+                readiness_step["stderr_tail"] = (readiness_step["stderr_tail"] + f"\nreadiness report error: {exc}").strip()
+            else:
+                readiness_status = readiness_report.get("overall_status")
+                readiness_step["details"] = {"overall_status": readiness_status}
+                if readiness_status != "ready":
+                    readiness_step["status"] = "fail"
+                    readiness_step["stderr_tail"] = (
+                        readiness_step["stderr_tail"]
+                        + f"\nreadiness overall_status must be ready, got {readiness_status}"
+                    ).strip()
+        steps.append(readiness_step)
+
+    if steps and all(step["status"] == "pass" for step in steps):
+        package_command = [
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "build_release_package.py"),
+            "--evidence",
+            str(evidence),
+        ]
+        if release_output:
+            package_command.extend(["--output", str(release_output)])
+        package_step = run_step(
+            "release_package",
+            "白名单 release 包生成",
+            package_command,
+            runner=runner,
+        )
+        release_package = parse_release_path(package_step["stdout_tail"])
+        if release_package:
+            package_step["details"] = {"release_package": release_package}
+        steps.append(package_step)
+
+    report = {
+        "schema_version": "zhifutong.final_product_gate.v1",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "overall_status": build_overall_status(steps, readiness_report),
+        "inputs": {
+            "evidence": str(evidence),
+            "remote_smoke": str(remote_smoke),
+            "readiness_output": str(readiness_output),
+            "release_output": str(release_output) if release_output else "",
+            "skip_check": skip_check,
+        },
+        "readiness_overall_status": readiness_report.get("overall_status") if readiness_report else "",
+        "release_package": release_package,
+        "steps": steps,
+    }
+    if gate_output:
+        gate_output.parent.mkdir(parents=True, exist_ok=True)
+        gate_output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run the final Zhifutong product gate.")
+    parser.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE)
+    parser.add_argument("--remote-smoke", type=Path, default=DEFAULT_REMOTE_SMOKE)
+    parser.add_argument("--readiness-output", type=Path, default=DEFAULT_READINESS_OUTPUT)
+    parser.add_argument("--gate-output", type=Path, default=DEFAULT_GATE_OUTPUT)
+    parser.add_argument("--release-output", type=Path, default=None)
+    parser.add_argument("--skip-check", action="store_true", help="Skip ./scripts/check.sh when it has already passed.")
+    args = parser.parse_args()
+
+    report = run_final_product_gate(
+        evidence=args.evidence,
+        remote_smoke=args.remote_smoke,
+        readiness_output=args.readiness_output,
+        gate_output=args.gate_output,
+        release_output=args.release_output,
+        skip_check=args.skip_check,
+    )
+
+    print(f"Final product gate: {report['overall_status']}")
+    for step in report["steps"]:
+        print(f"- {step['id']}: {step['status']}")
+    if report["release_package"]:
+        print(f"Release package: {report['release_package']}")
+    if args.gate_output:
+        print(f"Gate report written: {args.gate_output}")
+    return 0 if report["overall_status"] == "ready" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

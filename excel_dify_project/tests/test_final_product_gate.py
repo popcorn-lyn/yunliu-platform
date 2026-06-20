@@ -1,0 +1,110 @@
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SCRIPT_PATH = PROJECT_ROOT / "scripts" / "final_product_gate.py"
+
+
+def load_gate_module():
+    spec = importlib.util.spec_from_file_location("final_product_gate", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class FakeRunner:
+    def __init__(self, readiness_output: Path, readiness_status: str = "ready", fail_check: bool = False):
+        self.readiness_output = readiness_output
+        self.readiness_status = readiness_status
+        self.fail_check = fail_check
+        self.commands: list[list[str]] = []
+
+    def __call__(self, command, cwd, check, text, stdout, stderr):
+        self.commands.append(list(command))
+        command_text = " ".join(str(item) for item in command)
+        if "check.sh" in command_text and self.fail_check:
+            return subprocess.CompletedProcess(command, 1, "quality failed", "")
+        if "platform_readiness.py" in command_text:
+            self.readiness_output.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "zhifutong.platform_readiness.v1",
+                        "overall_status": self.readiness_status,
+                        "sections": [],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            return subprocess.CompletedProcess(command, 0, "Platform readiness: " + self.readiness_status, "")
+        if "build_release_package.py" in command_text:
+            return subprocess.CompletedProcess(command, 0, "Release package written: /tmp/release.zip\nIncluded files: 131\n", "")
+        return subprocess.CompletedProcess(command, 0, "ok", "")
+
+
+def test_final_product_gate_builds_release_only_when_ready(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    gate_output = tmp_path / "gate.json"
+    runner = FakeRunner(readiness_output)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=gate_output,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "ready"
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "release_package",
+    ]
+    assert report["release_package"] == "/tmp/release.zip"
+    assert gate_output.is_file()
+    assert "--require-remote-smoke" in " ".join(runner.commands[1])
+
+
+def test_final_product_gate_does_not_package_when_readiness_is_pending(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, readiness_status="repo_ready_platform_pending")
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert [step["id"] for step in report["steps"]] == ["quality_gate", "final_readiness"]
+    assert report["steps"][-1]["status"] == "fail"
+    assert not any("build_release_package.py" in " ".join(command) for command in runner.commands)
+
+
+def test_final_product_gate_stops_when_quality_gate_fails(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, fail_check=True)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert [step["id"] for step in report["steps"]] == ["quality_gate"]

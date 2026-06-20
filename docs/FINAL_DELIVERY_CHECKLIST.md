@@ -12,6 +12,7 @@
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
 - 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json`，确认远程插件链路可用。
 - 平台配置前执行 `./scripts/init_platform_evidence.py`，生成被忽略的本地证据包目录和截图清单。
+- 平台证据和远程冒烟都完成后，执行 `./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json`，只在 `overall_status=ready` 时生成最终 release 包。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
 - 如需要提交平台截图证据，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
@@ -73,6 +74,7 @@ docker compose up --build
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`
 - 平台产品自检：`docs/PLATFORM_READINESS.md`
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md`
+- 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md`
 - 平台插件规格：`docs/PLATFORM_PLUGIN_SPEC.md`
 - 平台插件 manifest：`docs/platform/plugin_manifest.json`
 - 平台插件 OpenAPI：`docs/platform/openapi.json`
@@ -113,7 +115,7 @@ docker compose config
 cd excel_dify_project
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
 ./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json
-./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
+./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --gate-output /tmp/zhifutong_final_product_gate.json
 ```
 
 如不使用 Docker，可用浏览器访问本地服务并检查：

@@ -1,0 +1,41 @@
+# 智服通最终产品闸门
+
+本文用于在真实平台配置、远程冒烟和截图证据完成后，统一判断项目是否可以交付。
+
+## 1. 运行命令
+
+```bash
+cd excel_dify_project
+./scripts/final_product_gate.py \
+  --evidence ../platform_evidence/evidence.json \
+  --remote-smoke /tmp/zhifutong_remote_smoke.json \
+  --gate-output /tmp/zhifutong_final_product_gate.json
+```
+
+脚本会按顺序执行：
+
+- `./scripts/check.sh`
+- `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
+- `build_release_package.py --evidence ../platform_evidence/evidence.json`
+
+只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。
+
+## 2. 报告口径
+
+闸门报告默认写入：
+
+```text
+/tmp/zhifutong_final_product_gate.json
+```
+
+关键字段：
+
+- `overall_status=ready`：可以进入最终人工复核和提交。
+- `overall_status=failed`：至少一个关键步骤失败，不应提交。
+- `release_package`：最终白名单交付包路径。
+
+## 3. 安全边界
+
+- 真实 token 只通过环境变量或平台 Secret 使用，不写入闸门报告。
+- 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
+- 如果远程冒烟报告缺失、失败或只有非最终状态，闸门不会生成 release 包。
