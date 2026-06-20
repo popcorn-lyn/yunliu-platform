@@ -25,7 +25,8 @@ docs/platform/code_blocks/decide_consult_handoff.php
 5. 导入或手工配置 `plugins` 中的三个插件，字段以 `docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
 6. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
 7. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
-8. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
+8. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
+9. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
 
 ## 2. 校验命令
 
@@ -33,6 +34,15 @@ docs/platform/code_blocks/decide_consult_handoff.php
 cd excel_dify_project
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+```
+
+远程后端已部署后运行：
+
+```bash
+./scripts/remote_platform_smoke.py \
+  --base-url https://your-demo-domain.example \
+  --token "$ZHIFUTONG_API_TOKEN" \
+  --output /tmp/zhifutong_remote_smoke.json
 ```
 
 平台截图证据完成后再运行最终自检：
@@ -49,5 +59,6 @@ cd excel_dify_project
 
 - `app_config.json` 只保存占位配置，不保存真实 API token。
 - 插件鉴权必须使用平台 Secret。
+- 远程冒烟命令通过环境变量传入 token，不把 token 写入 URL、文档或截图。
 - 代码块只处理插件返回的汇总字段，不处理原始学生明细。
 - 敏感信息、知识库未命中、质量风险和简报审核失败都必须进入人工复核或转人工节点。

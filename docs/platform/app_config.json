@@ -134,6 +134,7 @@
   "acceptance": {
     "evidence_template": "docs/platform/evidence_template.json",
     "readiness_command": "cd excel_dify_project && ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json",
+    "remote_smoke_command": "cd excel_dify_project && ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token \"$ZHIFUTONG_API_TOKEN\" --output /tmp/zhifutong_remote_smoke.json",
     "final_readiness_command": "cd excel_dify_project && ./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --require-evidence --require-clean --output /tmp/zhifutong_platform_readiness_final.json"
   }
 }

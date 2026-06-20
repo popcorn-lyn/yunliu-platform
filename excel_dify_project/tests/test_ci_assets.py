@@ -70,6 +70,18 @@ def test_platform_readiness_script_and_doc_are_available():
     assert "repo_ready_platform_pending" in content
 
 
+def test_remote_platform_smoke_script_and_doc_are_available():
+    script = PROJECT_ROOT / "scripts" / "remote_platform_smoke.py"
+    doc = REPO_ROOT / "docs" / "PLATFORM_REMOTE_SMOKE.md"
+    content = script.read_text(encoding="utf-8")
+
+    assert script.exists()
+    assert doc.exists()
+    assert "Smoke test a deployed Zhifutong backend" in content
+    assert "run_remote_smoke" in content
+    assert "platform token" not in content.lower()
+
+
 def test_platform_setup_package_validator_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_setup.py"
     config = REPO_ROOT / "docs" / "platform" / "app_config.json"

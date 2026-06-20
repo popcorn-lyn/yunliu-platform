@@ -55,6 +55,7 @@ def test_competition_package_links_all_core_materials():
         "PLATFORM_SETUP_PACKAGE.md",
         "PLATFORM_ACCEPTANCE_EVIDENCE.md",
         "PLATFORM_READINESS.md",
+        "PLATFORM_REMOTE_SMOKE.md",
         "PLATFORM_PLUGIN_SPEC.md",
         "openapi.json",
         "release_manifest.json",

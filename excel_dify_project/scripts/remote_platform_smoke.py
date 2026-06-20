@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""Smoke test a deployed Zhifutong backend from the platform side."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import secrets
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
+
+
+def normalize_base_url(base_url: str) -> str:
+    cleaned = base_url.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("base URL must be an absolute http(s) URL")
+    if parsed.query or parsed.fragment:
+        raise ValueError("base URL must not contain query strings, fragments, or tokens")
+    return cleaned.rstrip("/")
+
+
+def safe_url_warning(base_url: str) -> str:
+    parsed = urlparse(base_url)
+    if parsed.scheme == "https":
+        return ""
+    if parsed.hostname in {"127.0.0.1", "localhost", "::1"}:
+        return ""
+    return "Public platform callbacks should use HTTPS."
+
+
+def auth_headers(token: str) -> dict[str, str]:
+    token = token.strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def read_response_body(response) -> tuple[int, str, bytes]:
+    status_code = int(getattr(response, "status", getattr(response, "code", 0)) or 0)
+    content_type = response.headers.get("content-type", "") if getattr(response, "headers", None) else ""
+    body = response.read()
+    return status_code, content_type, body
+
+
+def parse_json_body(body: bytes) -> dict[str, Any]:
+    try:
+        payload = json.loads(body.decode("utf-8"))
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def send_request(
+    url: str,
+    *,
+    method: str = "GET",
+    token: str = "",
+    headers: dict[str, str] | None = None,
+    body: bytes | None = None,
+    timeout: float = 20,
+    opener: Callable[..., Any] = urlopen,
+) -> dict[str, Any]:
+    request_headers = {**auth_headers(token), **(headers or {})}
+    request = Request(url, data=body, headers=request_headers, method=method)
+    try:
+        with opener(request, timeout=timeout) as response:
+            status_code, content_type, raw_body = read_response_body(response)
+            return {
+                "status_code": status_code,
+                "content_type": content_type,
+                "body": raw_body,
+                "json": parse_json_body(raw_body),
+                "transport_error": "",
+            }
+    except HTTPError as exc:
+        raw_body = exc.read()
+        return {
+            "status_code": int(exc.code),
+            "content_type": exc.headers.get("content-type", "") if exc.headers else "",
+            "body": raw_body,
+            "json": parse_json_body(raw_body),
+            "transport_error": "",
+        }
+    except URLError as exc:
+        return {
+            "status_code": 0,
+            "content_type": "",
+            "body": b"",
+            "json": {},
+            "transport_error": str(exc.reason),
+        }
+    except OSError as exc:
+        return {
+            "status_code": 0,
+            "content_type": "",
+            "body": b"",
+            "json": {},
+            "transport_error": str(exc),
+        }
+
+
+def build_multipart_file_body(field_name: str, file_path: Path) -> tuple[bytes, str]:
+    boundary = "----zhifutong-" + secrets.token_hex(12)
+    content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+    head = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="{field_name}"; filename="{file_path.name}"\r\n'
+        f"Content-Type: {content_type}\r\n\r\n"
+    ).encode("utf-8")
+    tail = f"\r\n--{boundary}--\r\n".encode("utf-8")
+    return head + file_path.read_bytes() + tail, f"multipart/form-data; boundary={boundary}"
+
+
+def check_result(
+    check_id: str,
+    label: str,
+    response: dict[str, Any],
+    predicate: Callable[[dict[str, Any]], bool],
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    payload = response.get("json", {})
+    passed = response.get("transport_error") == "" and predicate(payload)
+    safe_details = {
+        "status_code": response.get("status_code"),
+        "content_type": response.get("content_type"),
+        **(details or {}),
+    }
+    if response.get("transport_error"):
+        safe_details["transport_error"] = response["transport_error"]
+    return {
+        "id": check_id,
+        "label": label,
+        "status": "pass" if passed else "fail",
+        "details": safe_details,
+    }
+
+
+def run_remote_smoke(
+    base_url: str,
+    *,
+    token: str = "",
+    sample_excel: Path = DEFAULT_SAMPLE_EXCEL,
+    timeout: float = 20,
+    opener: Callable[..., Any] = urlopen,
+) -> dict[str, Any]:
+    normalized_base = normalize_base_url(base_url)
+    checks: list[dict[str, Any]] = []
+
+    warning = safe_url_warning(normalized_base)
+    if warning:
+        checks.append({
+            "id": "public_https",
+            "label": "公开平台回调地址应使用 HTTPS",
+            "status": "warn",
+            "details": {"message": warning},
+        })
+
+    api_status = send_request(
+        f"{normalized_base}/api/status",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    checks.append(
+        check_result(
+            "api_status",
+            "/api/status 服务状态",
+            api_status,
+            lambda payload: payload.get("status") == "ok",
+            {
+                "api_auth_enabled": api_status.get("json", {}).get("api_auth_enabled"),
+                "raw_detail_export_enabled": api_status.get("json", {}).get("raw_detail_export_enabled"),
+            },
+        )
+    )
+
+    demo_status = send_request(
+        f"{normalized_base}/demo/status",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    checks.append(
+        check_result(
+            "demo_status",
+            "/demo/status 演示能力",
+            demo_status,
+            lambda payload: payload.get("status") == "ready",
+            {"step_count": len(demo_status.get("json", {}).get("steps", []))},
+        )
+    )
+
+    body, multipart_type = build_multipart_file_body("excel_file", sample_excel)
+    employment = send_request(
+        f"{normalized_base}/excel/analyze",
+        method="POST",
+        token=token,
+        headers={"Content-Type": multipart_type},
+        body=body,
+        timeout=timeout,
+        opener=opener,
+    )
+    employment_payload = employment.get("json", {})
+    checks.append(
+        check_result(
+            "employment_analyze",
+            "/excel/analyze 就业数据分析插件",
+            employment,
+            lambda payload: payload.get("status") == "success" and int(payload.get("total_count", 0)) > 0,
+            {
+                "total_count": employment_payload.get("total_count"),
+                "data_quality_score": employment_payload.get("data_quality_score"),
+                "has_download_url": bool(employment_payload.get("download_url")),
+            },
+        )
+    )
+
+    notice_body = json.dumps(
+        {
+            "topic": "就业数据核查",
+            "audience": "各学部、学院",
+            "deadline": "2026年6月20日17:00前",
+            "notice_type": "核查通知",
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    notice = send_request(
+        f"{normalized_base}/notice/generate",
+        method="POST",
+        token=token,
+        headers={"Content-Type": "application/json"},
+        body=notice_body,
+        timeout=timeout,
+        opener=opener,
+    )
+    notice_payload = notice.get("json", {})
+    checks.append(
+        check_result(
+            "notice_generate",
+            "/notice/generate 通知生成插件",
+            notice,
+            lambda payload: payload.get("status") == "success" and bool(payload.get("notice_text")),
+            {
+                "notice_type": notice_payload.get("notice_type"),
+                "has_llm_prompt": bool(notice_payload.get("llm_prompt")),
+            },
+        )
+    )
+
+    consult_body = json.dumps(
+        {"question": "学生网签后还需要纸质三方吗？"},
+        ensure_ascii=False,
+    ).encode("utf-8")
+    consult = send_request(
+        f"{normalized_base}/consult/ask",
+        method="POST",
+        token=token,
+        headers={"Content-Type": "application/json"},
+        body=consult_body,
+        timeout=timeout,
+        opener=opener,
+    )
+    consult_payload = consult.get("json", {})
+    checks.append(
+        check_result(
+            "consult_ask",
+            "/consult/ask 咨询问答插件",
+            consult,
+            lambda payload: payload.get("status") in {"success", "not_found"}
+            and payload.get("retrieval_status") in {"hit", "partial", "not_found", "blocked"},
+            {
+                "retrieval_status": consult_payload.get("retrieval_status"),
+                "handoff_required": consult_payload.get("handoff_required"),
+                "citation_count": len(consult_payload.get("citations", [])),
+            },
+        )
+    )
+
+    statuses = {item["status"] for item in checks}
+    overall = "failed" if "fail" in statuses else "ready_with_warnings" if "warn" in statuses else "ready"
+    return {
+        "schema_version": "zhifutong.remote_platform_smoke.v1",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "base_url": normalized_base,
+        "overall_status": overall,
+        "checks": checks,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Smoke test a deployed Zhifutong backend.")
+    parser.add_argument("--base-url", required=True, help="Public backend base URL without query string or fragment.")
+    parser.add_argument("--token", default="", help="API token. Prefer environment expansion; never commit it.")
+    parser.add_argument("--sample-excel", type=Path, default=DEFAULT_SAMPLE_EXCEL)
+    parser.add_argument("--timeout", type=float, default=20)
+    parser.add_argument("--output", type=Path, default=None)
+    args = parser.parse_args()
+
+    try:
+        report = run_remote_smoke(
+            args.base_url,
+            token=args.token,
+            sample_excel=args.sample_excel,
+            timeout=args.timeout,
+        )
+    except Exception as exc:
+        print(f"remote smoke failed: {exc}", file=sys.stderr)
+        return 1
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Remote smoke report written: {args.output}")
+
+    print(f"Remote platform smoke: {report['overall_status']}")
+    for item in report["checks"]:
+        print(f"- {item['id']}: {item['status']}")
+    return 1 if report["overall_status"] == "failed" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -18,6 +18,8 @@ repo_ready_platform_pending
 
 这表示本地支撑能力就绪，仍需到 `https://chat.dlut.edu.cn/` 完成真实智能体、知识库、插件、工作流、推荐问题和团队权限配置。
 
+若后端已经部署到平台可访问的 HTTPS 地址，先按 `docs/PLATFORM_REMOTE_SMOKE.md` 运行远程冒烟，确认平台将要调用的真实 `base_url` 可访问，再进入平台插件配置和截图留证。
+
 ## 2. 平台证据完成后的最终自检
 
 平台配置完成并按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 填写 `platform_evidence/evidence.json` 后，运行：
@@ -37,6 +39,7 @@ repo_ready_platform_pending
 - 交付材料是否齐全：平台搭建指南、配置清单、插件规格、OpenAPI、工作流蓝图、安全基线、部署说明等。
 - 平台资产是否可读：配置包、插件 manifest、OpenAPI、工作流 JSON、证据模板和代码块素材。
 - API 插件是否可跑：`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
+- 远程插件链路是否可验证：`remote_platform_smoke.py` 可用真实部署地址检查状态、就业分析、通知生成和咨询问答。
 - 发布安全是否通过：`preflight_release.py` 和 Git 工作区状态。
 - 平台证据是否齐全：真实截图、验收用例、安全确认和证据文件存在性。
 

@@ -9,14 +9,15 @@
 3. `docs/PLATFORM_SETUP_PACKAGE.md`：复制智能体基础信息、系统提示词、推荐问题、知识库参数、工作流路由和代码块。
 4. `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`：按证据模板整理平台截图、验收用例和安全确认。
 5. `docs/PLATFORM_READINESS.md`：运行平台产品自检，生成仓库侧和平台证据状态报告。
-6. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
-7. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
-8. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
-9. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
-10. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
-11. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
-12. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
-13. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
+6. `docs/PLATFORM_REMOTE_SMOKE.md`：后端部署到平台可访问地址后，先做真实远程冒烟。
+7. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
+8. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
+9. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
+10. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
+11. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
+12. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
+13. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
+14. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
 
 ## 2. 演示主线
 
@@ -39,6 +40,7 @@
 | 平台配置包 | `docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/` | 可复制到平台的智能体信息、提示词、推荐问题、工作流路由和代码块素材 |
 | 平台验收证据包 | `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json` | 收集并校验平台截图、端到端用例和安全确认 |
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
+| 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、就业分析、通知生成和咨询问答 |
 | 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json` | 插件/API 节点字段、分支、manifest 和 OpenAPI 导入规格 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
 | 演示脚本 | `docs/DEMO_SCRIPT.md` | 5 分钟现场演示 |
@@ -69,6 +71,7 @@ cd excel_dify_project
 ```bash
 cd excel_dify_project
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
+./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --require-evidence --require-clean --output /tmp/zhifutong_platform_readiness_final.json
 ./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json
@@ -95,6 +98,7 @@ yunliu-platform/
     PLATFORM_SETUP_PACKAGE.md
     PLATFORM_ACCEPTANCE_EVIDENCE.md
     PLATFORM_READINESS.md
+    PLATFORM_REMOTE_SMOKE.md
     PLATFORM_PLUGIN_SPEC.md
     platform/
       app_config.json

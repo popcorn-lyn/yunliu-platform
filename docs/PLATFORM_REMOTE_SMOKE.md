@@ -1,0 +1,37 @@
+# 智服通远程平台冒烟
+
+本文用于验证“平台能访问的后端地址”是否真的可用。它适合在后端部署到 HTTPS 域名或受控内网地址后、接入 `https://chat.dlut.edu.cn/` 平台前运行。
+
+## 1. 运行命令
+
+```bash
+cd excel_dify_project
+./scripts/remote_platform_smoke.py \
+  --base-url https://your-demo-domain.example \
+  --token "$ZHIFUTONG_API_TOKEN" \
+  --output /tmp/zhifutong_remote_smoke.json
+```
+
+脚本会检查：
+
+- `/api/status`
+- `/demo/status`
+- `/excel/analyze`
+- `/notice/generate`
+- `/consult/ask`
+
+其中 `/excel/analyze` 会上传仓库内置脱敏样例 `sample_data/employment_sample_anonymized.xlsx`。
+
+## 2. 结果口径
+
+| 状态 | 含义 |
+| --- | --- |
+| `ready` | 远程后端可访问，三个平台插件冒烟通过 |
+| `ready_with_warnings` | 远程后端可访问，但存在非阻断提示，例如公开地址不是 HTTPS |
+| `failed` | 至少一个关键接口失败，暂不应接入平台 |
+
+报告不会输出 API token，也不会保存原始敏感输入。
+
+## 3. 与平台配置的关系
+
+远程冒烟通过后，再把同一个 `base_url` 配入平台插件/API 节点，并在平台 Secret 中保存 `ZHIFUTONG_API_TOKEN`。随后按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 填写截图证据，再运行最终产品自检。

@@ -80,6 +80,7 @@ Compose 默认行为：
 - `/excel/analyze`、`/notice/generate`、`/consult/ask` 和 Prompt 处理端点在公开配置下必须要求 API token。
 - `/audit/events` 只允许 `admin` 或 `auditor` 角色访问。
 - 演示前先用脱敏样例跑通 `/api/status`、`/demo/status`、`/sample-data/employment.xlsx`、`/files`。
+- 后端放到平台可访问的域名后，运行 `scripts/remote_platform_smoke.py` 验证远程插件链路；公开地址应使用 HTTPS。
 
 ## 5. 验证命令
 
@@ -99,6 +100,18 @@ cd excel_dify_project
 ```
 
 GitHub Actions 的 `Zhifutong CI` 会调用同一脚本，避免本地和 CI 检查口径不一致。
+
+后端已部署到平台可访问地址后，再额外运行：
+
+```bash
+cd excel_dify_project
+./scripts/remote_platform_smoke.py \
+  --base-url https://your-demo-domain.example \
+  --token "$ZHIFUTONG_API_TOKEN" \
+  --output /tmp/zhifutong_remote_smoke.json
+```
+
+该命令会上传内置脱敏样例并验证 `/api/status`、`/demo/status`、`/excel/analyze`、`/notice/generate` 和 `/consult/ask`，报告不会输出 API token。
 
 如果本机安装了 Docker，可额外执行：
 
