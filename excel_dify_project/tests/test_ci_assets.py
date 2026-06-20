@@ -17,6 +17,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert 'scripts/validate_product_acceptance_matrix.py' in content
     assert 'scripts/validate_env_template.py' in content
     assert 'scripts/validate_platform_setup.py' in content
+    assert 'scripts/validate_platform_contract.py' in content
     assert 'scripts/audit_deployment_config.py --profile local' in content
     assert 'scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force' in content
     assert 'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json' in content
@@ -137,6 +138,7 @@ def test_remote_platform_smoke_script_and_doc_are_available():
 
 def test_platform_setup_package_validator_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_setup.py"
+    contract_script = PROJECT_ROOT / "scripts" / "validate_platform_contract.py"
     alignment_script = PROJECT_ROOT / "scripts" / "validate_training_alignment.py"
     acceptance_script = PROJECT_ROOT / "scripts" / "validate_product_acceptance_matrix.py"
     export_script = PROJECT_ROOT / "scripts" / "export_platform_setup_bundle.py"
@@ -148,12 +150,14 @@ def test_platform_setup_package_validator_and_doc_are_available():
     acceptance_doc = REPO_ROOT / "docs" / "PRODUCT_ACCEPTANCE_MATRIX.md"
     doc = REPO_ROOT / "docs" / "PLATFORM_SETUP_PACKAGE.md"
     content = script.read_text(encoding="utf-8")
+    contract_content = contract_script.read_text(encoding="utf-8")
     alignment_content = alignment_script.read_text(encoding="utf-8")
     acceptance_content = acceptance_script.read_text(encoding="utf-8")
     export_content = export_script.read_text(encoding="utf-8")
     operator_pack_content = operator_pack_script.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert contract_script.exists()
     assert alignment_script.exists()
     assert acceptance_script.exists()
     assert export_script.exists()
@@ -165,6 +169,8 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert acceptance_doc.exists()
     assert doc.exists()
     assert "Validate the copy-paste platform setup package" in content
+    assert "Validate platform plugin contracts" in contract_content
+    assert "validate_platform_contract" in contract_content
     assert "REQUIRED_PLUGIN_IDS" in content
     assert "REQUIRED_CODE_BLOCKS" in content
     assert "Validate alignment with the DLUT agent platform training requirements" in alignment_content

@@ -15,6 +15,7 @@
 - 执行 `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md`，生成平台端复制材料单页包。
 - 执行 `./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force`，生成平台配置人员操作包。
 - 执行 `./scripts/validate_platform_setup.py`，确认平台配置包和代码块素材与插件 manifest 一致。
+- 执行 `./scripts/validate_platform_contract.py`，确认平台插件 manifest、OpenAPI、真实 FastAPI 路由和脱敏样例响应一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
 - 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json`，确认远程插件链路可用。
 - 平台配置前执行 `./scripts/init_platform_evidence.py`，生成被忽略的本地证据包目录和截图清单。
@@ -91,6 +92,7 @@ docker compose up --build
 - 平台插件规格：`docs/PLATFORM_PLUGIN_SPEC.md`
 - 平台插件 manifest：`docs/platform/plugin_manifest.json`
 - 平台插件 OpenAPI：`docs/platform/openapi.json`
+- 平台插件契约校验：`excel_dify_project/scripts/validate_platform_contract.py`
 - 交付包白名单：`docs/release_manifest.json`
 - 交付包完整性校验：`excel_dify_project/scripts/verify_release_package.py`
 - 环境模板校验：`excel_dify_project/scripts/validate_env_template.py`
@@ -126,6 +128,7 @@ cd excel_dify_project
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 ./scripts/platform_evidence_report.py --output /tmp/zhifutong_platform_evidence_gap_report.md
 ./scripts/validate_platform_setup.py
+./scripts/validate_platform_contract.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
 ./scripts/build_release_package.py

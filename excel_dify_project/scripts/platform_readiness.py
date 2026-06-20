@@ -176,6 +176,21 @@ def check_platform_assets() -> dict[str, Any]:
         checks.append(check_item("platform_setup_package_readable", "平台配置包可读取", "fail", {"error": str(exc)}))
 
     try:
+        from scripts.validate_platform_contract import validate_platform_contract
+
+        errors = validate_platform_contract()
+        checks.append(
+            check_item(
+                "platform_contract_valid",
+                "平台插件契约与真实 API 可校验",
+                "pass" if not errors else "fail",
+                {"errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("platform_contract_readable", "平台插件契约可读取", "fail", {"error": str(exc)}))
+
+    try:
         manifest = load_json(manifest_path)
         plugin_ids = {plugin["id"] for plugin in manifest.get("plugins", [])}
         checks.append(

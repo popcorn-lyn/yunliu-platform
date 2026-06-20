@@ -186,6 +186,7 @@ Content-Type: application/json
 - [ ] LLM 节点没有消费原始 Excel 明细。
 - [ ] 低置信、敏感信息、质量风险都有人工复核或转人工分支。
 - [ ] 推荐问题能覆盖三个主要工作流。
+- [ ] 运行 `excel_dify_project/scripts/validate_platform_contract.py`，确认 manifest、OpenAPI、真实 FastAPI 路由和脱敏样例响应一致。
 - [ ] 运行 `tests/test_platform_plugin_contract.py`，确认 manifest 输出字段与真实 API 响应一致。
 - [ ] 参赛期间模块权限只开放给本团队成员。
 - [ ] 用脱敏样例跑通过一次平台端到端演示。

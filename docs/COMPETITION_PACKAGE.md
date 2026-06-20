@@ -47,7 +47,7 @@
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
 | 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、就业分析、通知生成和咨询问答 |
 | 培训要求对齐 | `docs/PLATFORM_TRAINING_ALIGNMENT.md`、`docs/platform/training_alignment.json`、`excel_dify_project/scripts/validate_training_alignment.py` | 将培训材料要求映射到仓库证据，并纳入质量门禁 |
-| 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json` | 插件/API 节点字段、分支、manifest 和 OpenAPI 导入规格 |
+| 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`、`excel_dify_project/scripts/validate_platform_contract.py` | 插件/API 节点字段、分支、manifest、OpenAPI 导入规格和真实 API 契约校验 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
 | 演示脚本 | `docs/DEMO_SCRIPT.md` | 5 分钟现场演示 |
 | PPT 大纲 | `docs/PITCH_DECK_OUTLINE.md` | 制作答辩幻灯片 |
@@ -75,6 +75,7 @@ cd excel_dify_project
 ./scripts/validate_training_alignment.py
 ./scripts/validate_product_acceptance_matrix.py
 ./scripts/validate_env_template.py
+./scripts/validate_platform_contract.py
 ./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force

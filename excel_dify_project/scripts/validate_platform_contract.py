@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Validate platform plugin contracts against docs and the live FastAPI app."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+DEFAULT_MANIFEST = REPO_ROOT / "docs" / "platform" / "plugin_manifest.json"
+DEFAULT_OPENAPI = REPO_ROOT / "docs" / "platform" / "openapi.json"
+SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
+REQUIRED_PLUGIN_IDS = {"employment_analyze", "notice_generate", "consult_ask"}
+OPENAPI_TYPE_BY_MANIFEST_TYPE = {
+    "array": "array",
+    "boolean": "boolean",
+    "number": "number",
+    "object": "object",
+    "string": "string",
+}
+PYTHON_TYPE_BY_MANIFEST_TYPE = {
+    "array": list,
+    "boolean": bool,
+    "number": (int, float),
+    "object": dict,
+    "string": str,
+}
+
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+
+def reexec_with_project_venv() -> None:
+    venv_python = PROJECT_ROOT / ".venv" / "bin" / "python"
+    if not venv_python.is_file():
+        return
+    if Path(sys.prefix).resolve() == (PROJECT_ROOT / ".venv").resolve():
+        return
+    os.execv(str(venv_python), [str(venv_python), *sys.argv])
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def schema_from_ref(openapi: dict[str, Any], ref: str) -> dict[str, Any]:
+    prefix = "#/components/schemas/"
+    if not ref.startswith(prefix):
+        raise RuntimeError(f"unsupported schema ref: {ref}")
+    return openapi["components"]["schemas"][ref.removeprefix(prefix)]
+
+
+def plugins_by_id(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    plugins = manifest.get("plugins", [])
+    if not isinstance(plugins, list):
+        return {}
+    return {str(plugin.get("id", "")): plugin for plugin in plugins if isinstance(plugin, dict)}
+
+
+def validate_manifest_shape(manifest: dict[str, Any], errors: list[str]) -> None:
+    plugins = plugins_by_id(manifest)
+    missing = REQUIRED_PLUGIN_IDS - set(plugins)
+    if missing:
+        errors.append("plugin_manifest missing required plugin ids: " + ", ".join(sorted(missing)))
+    if manifest.get("auth", {}).get("required_for_public_deploy") is not True:
+        errors.append("plugin_manifest.auth.required_for_public_deploy must be true")
+    for plugin_id, plugin in sorted(plugins.items()):
+        if plugin.get("method") != "POST":
+            errors.append(f"{plugin_id}.method must be POST")
+        if not str(plugin.get("path", "")).startswith("/"):
+            errors.append(f"{plugin_id}.path must be absolute")
+        if not plugin.get("inputs"):
+            errors.append(f"{plugin_id}.inputs must not be empty")
+        if not plugin.get("outputs"):
+            errors.append(f"{plugin_id}.outputs must not be empty")
+
+
+def validate_openapi_contract(manifest: dict[str, Any], openapi: dict[str, Any], errors: list[str]) -> None:
+    if not str(openapi.get("openapi", "")).startswith("3."):
+        errors.append("openapi version must start with 3.")
+    security = openapi.get("components", {}).get("securitySchemes", {}).get("ZhifutongBearer", {})
+    if security.get("type") != "http" or security.get("scheme") != "bearer":
+        errors.append("openapi must declare ZhifutongBearer bearer auth")
+
+    paths = openapi.get("paths", {})
+    for plugin in plugins_by_id(manifest).values():
+        plugin_id = plugin["id"]
+        path = plugin.get("path")
+        method = str(plugin.get("method", "")).lower()
+        operation = paths.get(path, {}).get(method)
+        if not operation:
+            errors.append(f"openapi missing operation for {plugin_id}: {method.upper()} {path}")
+            continue
+        if operation.get("operationId") != plugin_id:
+            errors.append(f"openapi operationId for {plugin_id} must match plugin id")
+        if "200" not in operation.get("responses", {}):
+            errors.append(f"openapi operation for {plugin_id} must declare 200 response")
+        validate_openapi_inputs(plugin, operation, openapi, errors)
+        validate_openapi_outputs(plugin, operation, openapi, errors)
+
+
+def validate_openapi_inputs(
+    plugin: dict[str, Any],
+    operation: dict[str, Any],
+    openapi: dict[str, Any],
+    errors: list[str],
+) -> None:
+    plugin_id = plugin["id"]
+    parameters = {parameter["name"]: parameter for parameter in operation.get("parameters", [])}
+    request_body = operation.get("requestBody", {})
+    request_content = request_body.get("content", {})
+
+    if plugin.get("content_type") == "multipart/form-data":
+        schema = request_content.get("multipart/form-data", {}).get("schema", {})
+        properties = schema.get("properties", {})
+        required = set(schema.get("required", []))
+    else:
+        json_schema = request_content.get("application/json", {}).get("schema", {})
+        schema = schema_from_ref(openapi, json_schema.get("$ref", ""))
+        properties = schema.get("properties", {})
+        required = set(schema.get("required", []))
+
+    for input_item in plugin.get("inputs", []):
+        name = input_item["name"]
+        location = input_item["location"]
+        if location == "query":
+            parameter = parameters.get(name)
+            if not parameter:
+                errors.append(f"openapi {plugin_id} missing query parameter {name}")
+                continue
+            if parameter.get("required") is not input_item.get("required"):
+                errors.append(f"openapi {plugin_id}.{name} query required flag differs from manifest")
+            continue
+
+        if name not in properties:
+            errors.append(f"openapi {plugin_id} missing request field {name}")
+        if input_item.get("required") and name not in required:
+            errors.append(f"openapi {plugin_id}.{name} must be required")
+        if input_item.get("type") == "file" and properties.get(name, {}).get("format") != "binary":
+            errors.append(f"openapi {plugin_id}.{name} must be binary file")
+
+
+def validate_openapi_outputs(
+    plugin: dict[str, Any],
+    operation: dict[str, Any],
+    openapi: dict[str, Any],
+    errors: list[str],
+) -> None:
+    plugin_id = plugin["id"]
+    response_schema = (
+        operation.get("responses", {})
+        .get("200", {})
+        .get("content", {})
+        .get("application/json", {})
+        .get("schema", {})
+    )
+    schema = schema_from_ref(openapi, response_schema.get("$ref", ""))
+    properties = schema.get("properties", {})
+    required = set(schema.get("required", []))
+
+    for output in plugin.get("outputs", []):
+        field = output["field"]
+        if field not in properties:
+            errors.append(f"openapi {plugin_id} missing response field {field}")
+            continue
+        expected_type = OPENAPI_TYPE_BY_MANIFEST_TYPE[output["type"]]
+        if properties[field].get("type") != expected_type:
+            errors.append(f"openapi {plugin_id}.{field} type differs from manifest")
+        if output.get("required") and field not in required:
+            errors.append(f"openapi {plugin_id}.{field} must be required")
+
+
+def validate_live_routes(manifest: dict[str, Any], errors: list[str]) -> None:
+    from zhifutong.app import app
+
+    live_paths = app.openapi().get("paths", {})
+    for plugin in plugins_by_id(manifest).values():
+        path = plugin.get("path")
+        method = str(plugin.get("method", "")).lower()
+        if method not in live_paths.get(path, {}):
+            errors.append(f"FastAPI app missing live route for {plugin['id']}: {method.upper()} {path}")
+
+
+def assert_manifest_outputs_match_payload(plugin: dict[str, Any], payload: dict[str, Any], errors: list[str]) -> None:
+    plugin_id = plugin["id"]
+    for output in plugin.get("outputs", []):
+        field = output["field"]
+        if field not in payload:
+            errors.append(f"live response {plugin_id} missing manifest output field: {field}")
+            continue
+        if not output.get("required"):
+            continue
+        expected_type = output["type"]
+        if not isinstance(payload[field], PYTHON_TYPE_BY_MANIFEST_TYPE[expected_type]):
+            errors.append(f"live response {plugin_id}.{field} type differs from manifest")
+            continue
+        if expected_type == "number" and isinstance(payload[field], bool):
+            errors.append(f"live response {plugin_id}.{field} must be a number, not boolean")
+        if expected_type == "string" and not payload[field].strip():
+            errors.append(f"live response {plugin_id}.{field} must be a non-empty string")
+
+
+def validate_live_smoke(manifest: dict[str, Any], errors: list[str]) -> None:
+    from fastapi.testclient import TestClient
+
+    from zhifutong import consult
+    from zhifutong.app import app
+
+    plugins = plugins_by_id(manifest)
+    client = TestClient(app)
+
+    employment = plugins.get("employment_analyze")
+    if employment:
+        with SAMPLE_EXCEL.open("rb") as file_obj:
+            response = client.post(
+                employment["path"],
+                files={
+                    "excel_file": (
+                        SAMPLE_EXCEL.name,
+                        file_obj,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    )
+                },
+            )
+        validate_live_response(employment, response, errors)
+
+    notice = plugins.get("notice_generate")
+    if notice:
+        response = client.post(
+            notice["path"],
+            json={
+                "topic": "就业数据核查",
+                "audience": "各学部、学院",
+                "deadline": "2026年6月20日17:00前",
+                "notice_type": "核查通知",
+            },
+        )
+        validate_live_response(notice, response, errors)
+
+    consult_plugin = plugins.get("consult_ask")
+    if consult_plugin:
+        original_loader = consult.load_consult_knowledge
+        original_provider = consult.get_default_embedding_provider
+        consult.load_consult_knowledge = lambda: [
+            {
+                "source": "网签三方说明.md",
+                "section": "网上签约后纸质三方",
+                "content": "网签完成后，如学校或单位要求纸质三方，学生可在就业网下载协议并按学院、学校盖章流程办理。",
+            }
+        ]
+        consult.get_default_embedding_provider = lambda: None
+        try:
+            response = client.post(consult_plugin["path"], json={"question": "网签后还需要纸质三方吗？"})
+        finally:
+            consult.load_consult_knowledge = original_loader
+            consult.get_default_embedding_provider = original_provider
+        validate_live_response(consult_plugin, response, errors)
+
+
+def validate_live_response(plugin: dict[str, Any], response: Any, errors: list[str]) -> None:
+    if response.status_code != 200:
+        errors.append(f"live response {plugin['id']} returned HTTP {response.status_code}")
+        return
+    try:
+        payload = response.json()
+    except Exception as exc:
+        errors.append(f"live response {plugin['id']} is not JSON: {exc}")
+        return
+    assert_manifest_outputs_match_payload(plugin, payload, errors)
+
+
+def validate_platform_contract(
+    manifest_path: Path = DEFAULT_MANIFEST,
+    openapi_path: Path = DEFAULT_OPENAPI,
+    *,
+    run_live_smoke: bool = True,
+) -> list[str]:
+    errors: list[str] = []
+    manifest = load_json(manifest_path)
+    openapi = load_json(openapi_path)
+    validate_manifest_shape(manifest, errors)
+    validate_openapi_contract(manifest, openapi, errors)
+    validate_live_routes(manifest, errors)
+    if run_live_smoke:
+        validate_live_smoke(manifest, errors)
+    return errors
+
+
+def main() -> int:
+    reexec_with_project_venv()
+
+    parser = argparse.ArgumentParser(description="Validate Zhifutong platform plugin contracts.")
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--openapi", type=Path, default=DEFAULT_OPENAPI)
+    parser.add_argument(
+        "--skip-live-smoke",
+        action="store_true",
+        help="Only validate manifest/OpenAPI/live route shape, without sample API calls.",
+    )
+    args = parser.parse_args()
+
+    try:
+        errors = validate_platform_contract(
+            args.manifest,
+            args.openapi,
+            run_live_smoke=not args.skip_live_smoke,
+        )
+    except Exception as exc:
+        print(f"platform contract validation failed: {exc}", file=sys.stderr)
+        return 1
+
+    if errors:
+        print("Platform contract validation failed:", file=sys.stderr)
+        for error in errors:
+            print(f"- {error}", file=sys.stderr)
+        return 1
+
+    print("Platform contract validation passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
