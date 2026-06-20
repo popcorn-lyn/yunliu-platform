@@ -159,6 +159,23 @@ def run_final_product_gate(
             package_step["details"] = {"release_package": release_package}
         steps.append(package_step)
 
+    if release_package and steps and all(step["status"] == "pass" for step in steps):
+        steps.append(
+            run_step(
+                "artifact_verification",
+                "最终交付物 token 泄露扫描",
+                [
+                    sys.executable,
+                    str(PROJECT_ROOT / "scripts" / "verify_final_artifacts.py"),
+                    release_package,
+                    str(evidence),
+                    str(remote_smoke),
+                    str(readiness_output),
+                ],
+                runner=runner,
+            )
+        )
+
     report = {
         "schema_version": "zhifutong.final_product_gate.v1",
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),

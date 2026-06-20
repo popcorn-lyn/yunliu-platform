@@ -13,6 +13,7 @@
 - 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json`，确认远程插件链路可用。
 - 平台配置前执行 `./scripts/init_platform_evidence.py`，生成被忽略的本地证据包目录和截图清单。
 - 平台证据和远程冒烟都完成后，执行 `./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json`，只在 `overall_status=ready` 时生成最终 release 包。
+- 最终闸门会自动运行 `verify_final_artifacts.py`，确认 zip、证据和远程冒烟报告中没有真实 token 泄露。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
 - 如需要提交平台截图证据，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。

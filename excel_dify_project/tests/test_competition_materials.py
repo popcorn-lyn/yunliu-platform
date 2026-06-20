@@ -43,6 +43,7 @@ def test_final_delivery_checklist_covers_release_safety():
     assert "Dify" in content
     assert "init_platform_evidence.py" in content
     assert "final_product_gate.py" in content
+    assert "verify_final_artifacts.py" in content
     assert "--require-remote-smoke" in content
     assert "脱敏样例" in content
     assert "仍待生产化" in content
@@ -84,3 +85,4 @@ def test_competition_package_links_all_core_materials():
     assert "大工智能体平台" in content
     assert "平台智能体" in content
     assert "final_product_gate.py" in content
+    assert "verify_final_artifacts.py" in content

@@ -130,7 +130,7 @@ def test_remote_platform_smoke_rejects_base_url_with_query_token():
     smoke = load_smoke_module()
 
     try:
-        smoke.normalize_base_url("https://example.edu?api_token=secret")
+        smoke.normalize_base_url("https://example.edu?api_token=<token>")
     except ValueError as exc:
         assert "must not contain query" in str(exc)
     else:

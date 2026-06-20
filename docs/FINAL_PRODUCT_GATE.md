@@ -17,6 +17,7 @@ cd excel_dify_project
 - `./scripts/check.sh`
 - `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
 - `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json`
+- `verify_final_artifacts.py` 扫描最终 zip、证据 JSON、远程冒烟报告和 readiness 报告中的 token 泄露风险
 
 只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据和 `platform_evidence/remote_smoke.json`。
 
@@ -39,3 +40,4 @@ cd excel_dify_project
 - 真实 token 只通过环境变量或平台 Secret 使用，不写入闸门报告。
 - 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
 - 如果远程冒烟报告缺失、失败或只有非最终状态，闸门不会生成 release 包。
+- 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=真实值` 或 `ZHIFUTONG_API_TOKEN=真实值`，闸门会失败。
