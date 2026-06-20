@@ -488,6 +488,24 @@ def check_release_safety(require_clean: bool) -> dict[str, Any]:
         )
     )
 
+    try:
+        from scripts.audit_deployment_config import build_audit_report
+
+        audit_report = build_audit_report(profile="local")
+        checks.append(
+            check_item(
+                "deployment_config_audit",
+                "部署配置审计可执行",
+                "pass" if audit_report.get("overall_status") != "failed" else "fail",
+                {
+                    "profile": audit_report.get("profile"),
+                    "overall_status": audit_report.get("overall_status"),
+                },
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("deployment_config_audit", "部署配置审计可执行", "fail", {"error": str(exc)}))
+
     return section("release_safety", "发布安全", checks)
 
 

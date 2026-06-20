@@ -43,6 +43,7 @@ def test_final_delivery_checklist_covers_release_safety():
     assert "Dify" in content
     assert "init_platform_evidence.py" in content
     assert "platform_evidence_report.py" in content
+    assert "audit_deployment_config.py" in content
     assert "final_product_gate.py" in content
     assert "verify_final_artifacts.py" in content
     assert "export_platform_setup_bundle.py" in content
@@ -92,3 +93,4 @@ def test_competition_package_links_all_core_materials():
     assert "final_product_gate.py" in content
     assert "verify_final_artifacts.py" in content
     assert "validate_training_alignment.py" in content
+    assert "audit_deployment_config.py" in content

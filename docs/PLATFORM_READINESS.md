@@ -44,6 +44,7 @@ repo_ready_platform_pending
 - API 插件是否可跑：`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
 - 远程插件链路是否可验证：`remote_platform_smoke.py` 可用真实部署地址检查状态、就业分析、通知生成和咨询问答。
 - 发布安全是否通过：`preflight_release.py` 和 Git 工作区状态。
+- 部署配置审计是否可执行：`audit_deployment_config.py` 可检查公开部署 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置。
 - 平台证据是否齐全：真实截图、验收用例、安全确认和证据文件存在性。
 - 证据包脚手架是否可用：`init_platform_evidence.py` 可生成被忽略的本地证据目录和截图清单。
 

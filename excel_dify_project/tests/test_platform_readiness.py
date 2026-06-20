@@ -94,6 +94,8 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     assert section_by_id(report, "api_smoke")["status"] == "pass"
     assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
     assert section_by_id(report, "platform_evidence")["status"] == "manual_required"
+    release_safety = section_by_id(report, "release_safety")
+    assert check_by_id(release_safety, "deployment_config_audit")["status"] == "pass"
 
 
 def test_platform_readiness_requires_final_evidence_when_requested():

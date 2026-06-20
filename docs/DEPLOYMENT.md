@@ -72,6 +72,7 @@ Compose 默认行为：
 
 - `.env` 不进入 Git，真实 token 只保存在本地或部署平台密钥管理。
 - 公开发布前运行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
+- 公开发布前运行 `scripts/audit_deployment_config.py --profile public --env-file <env-file>`，确认 token、CORS、debug、原始明细导出、历史输出、审计和代理 header 配置安全。
 - 公开环境必须设置 `ZHIFUTONG_API_TOKEN`。
 - CORS 不使用 `*`，只允许演示域名或内网域名。
 - `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
@@ -96,6 +97,7 @@ node --check static/app.js
 ```bash
 cd excel_dify_project
 ./scripts/preflight_release.py --require-clean
+./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json
 ./scripts/check.sh
 ```
 

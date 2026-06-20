@@ -15,6 +15,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert '"$PYTHON_BIN" -m compileall main.py mainback.py zhifutong' in content
     assert 'scripts/validate_training_alignment.py' in content
     assert 'scripts/validate_platform_setup.py' in content
+    assert 'scripts/audit_deployment_config.py --profile local' in content
     assert 'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json' in content
     assert "node --check static/app.js" in content
     assert "bash -n start.sh" in content
@@ -24,12 +25,18 @@ def test_local_check_script_runs_all_quality_gates():
 
 def test_release_preflight_script_is_available_for_public_submission():
     script = PROJECT_ROOT / "scripts" / "preflight_release.py"
+    deploy_audit_script = PROJECT_ROOT / "scripts" / "audit_deployment_config.py"
     content = script.read_text(encoding="utf-8")
+    deploy_audit_content = deploy_audit_script.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert deploy_audit_script.exists()
     assert "Release preflight checks" in content
     assert "--require-clean" in content
     assert "git_tracked_files" in content
+    assert "Audit Zhifutong deployment environment" in deploy_audit_content
+    assert "--profile" in deploy_audit_content
+    assert "public" in deploy_audit_content
 
 
 def test_release_package_script_and_manifest_are_available():
