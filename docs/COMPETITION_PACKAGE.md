@@ -51,6 +51,13 @@
 
 ## 4. 建议提交包结构
 
+可用以下命令生成默认交付包。脚本只打包白名单文件，并默认排除本地原始知识库材料、简报范文、日志、运行产物和本地配置：
+
+```bash
+cd excel_dify_project
+./scripts/build_release_package.py
+```
+
 ```text
 yunliu-platform/
   README.md
@@ -66,6 +73,7 @@ yunliu-platform/
     zhifutong/
     tests/
   docs/
+    release_manifest.json
     PLATFORM_AGENT_BUILD_GUIDE.md
     PLATFORM_CONFIGURATION_CHECKLIST.md
     PLATFORM_PLUGIN_SPEC.md
@@ -93,3 +101,4 @@ yunliu-platform/
 - 平台工作流用于编排就业数据分析、咨询问答、材料生成和审核校验；`docs/dify/` 是可视化工作流蓝图参考。
 - 脱敏样例用于演示，真实学生数据不应进入仓库或外部模型。
 - 审计日志用于追踪行为，不记录原始个人信息。
+- 默认 release 包不包含 `excel_dify_project/咨询/`、`excel_dify_project/简报/` 和 `excel_dify_project/0615.txt`；这些本地材料如需提交，必须先由业务负责人确认来源、版本、授权和脱敏状态。

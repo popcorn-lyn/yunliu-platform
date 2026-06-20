@@ -54,6 +54,7 @@ def test_competition_package_links_all_core_materials():
         "PLATFORM_CONFIGURATION_CHECKLIST.md",
         "PLATFORM_PLUGIN_SPEC.md",
         "openapi.json",
+        "release_manifest.json",
         "PROJECT_BRIEF.md",
         "DEMO_SCRIPT.md",
         "PITCH_DECK_OUTLINE.md",

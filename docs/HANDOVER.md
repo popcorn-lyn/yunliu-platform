@@ -17,6 +17,7 @@
 - 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
 - 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
 - 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
+- 交付包生成：`docs/release_manifest.json` 与 `scripts/build_release_package.py` 可生成白名单 release 包，默认排除原始 `咨询/`、`简报/` 和本地运行产物。
 - 公开部署加固：启用 API token 后，默认不信任客户端自传角色、资源范围和学院范围；只有 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入。
 - 前端适配 token 部署：Vue 工作台可从 `api_token` 查询参数或浏览器存储读取 token，为 API 请求、接口文档和下载链接自动补鉴权。
 - 数据质量修正：重复记录只基于可靠身份字段判断；“无/空”只在精确匹配时归为未登记，避免误伤“无就业意愿”“无单位就业”等状态。
@@ -28,13 +29,15 @@
 ```bash
 ./scripts/preflight_release.py
 ./scripts/check.sh
+./scripts/build_release_package.py --allow-dirty --dry-run
 ```
 
 当前已验证：
 
 - `./scripts/preflight_release.py` 通过。
 - `./scripts/check.sh` 通过。
-- `pytest` 当前为 `140 passed`。
+- `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
+- `pytest` 当前为 `150 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

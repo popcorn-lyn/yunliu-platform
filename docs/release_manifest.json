@@ -1,0 +1,55 @@
+{
+  "package_name": "zhifutong-platform-agent",
+  "version": "2026.06",
+  "description": "智服通平台智能体参赛/交付包白名单。默认排除本地原始知识库资料、简报范文、运行产物、日志和本地配置。",
+  "include_paths": [
+    ".github/workflows/python-ci.yml",
+    ".gitignore",
+    "excel_dify_project/.dockerignore",
+    "excel_dify_project/.env.example",
+    "excel_dify_project/.gitignore",
+    "excel_dify_project/Dockerfile",
+    "excel_dify_project/README.md",
+    "excel_dify_project/docker-compose.yml",
+    "excel_dify_project/frontend/index.html",
+    "excel_dify_project/frontend/package-lock.json",
+    "excel_dify_project/frontend/package.json",
+    "excel_dify_project/frontend/vite.config.js",
+    "excel_dify_project/main.py",
+    "excel_dify_project/mainback.py",
+    "excel_dify_project/pytest.ini",
+    "excel_dify_project/requirements-dev.txt",
+    "excel_dify_project/requirements.txt",
+    "excel_dify_project/start.bat",
+    "excel_dify_project/start.sh"
+  ],
+  "include_prefixes": [
+    "docs/",
+    "excel_dify_project/frontend/dist/",
+    "excel_dify_project/frontend/public/",
+    "excel_dify_project/frontend/scripts/",
+    "excel_dify_project/frontend/src/",
+    "excel_dify_project/sample_data/",
+    "excel_dify_project/scripts/",
+    "excel_dify_project/static/",
+    "excel_dify_project/tests/",
+    "excel_dify_project/zhifutong/"
+  ],
+  "exclude_paths": [
+    "excel_dify_project/0615.txt",
+    "excel_dify_project/logs/.gitkeep",
+    "excel_dify_project/outputs/.gitkeep"
+  ],
+  "exclude_prefixes": [
+    "excel_dify_project/咨询/",
+    "excel_dify_project/简报/",
+    "excel_dify_project/logs/",
+    "excel_dify_project/outputs/",
+    "release/"
+  ],
+  "manual_review_materials": [
+    "excel_dify_project/咨询/",
+    "excel_dify_project/简报/",
+    "excel_dify_project/0615.txt"
+  ]
+}

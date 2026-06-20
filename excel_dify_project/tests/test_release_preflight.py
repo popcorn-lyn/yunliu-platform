@@ -43,6 +43,7 @@ def test_release_preflight_rejects_tracked_runtime_and_secret_paths():
             "excel_dify_project/outputs/result.xlsx",
             "excel_dify_project/outputs/.gitkeep",
             "excel_dify_project/data/consult_vectors.npz",
+            "release/zhifutong-platform-agent.zip",
             "docs/PROJECT_BRIEF.md",
         ]
     )
@@ -52,6 +53,7 @@ def test_release_preflight_rejects_tracked_runtime_and_secret_paths():
         "excel_dify_project/logs/audit.log",
         "excel_dify_project/outputs/result.xlsx",
         "excel_dify_project/data/consult_vectors.npz",
+        "release/zhifutong-platform-agent.zip",
     ]
 
 
