@@ -195,6 +195,7 @@ def test_github_actions_uses_shared_check_script_and_dependency_cache():
     assert "name: Zhifutong CI" in workflow
     assert "branches:" in workflow
     assert "- lianghao" in workflow
+    assert "- platform-agent-alignment" in workflow
     assert "actions/setup-python@v5" in workflow
     assert 'cache: "pip"' in workflow
     assert "actions/setup-node@v4" in workflow

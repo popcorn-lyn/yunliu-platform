@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - lianghao
+      - platform-agent-alignment
   pull_request:
 
 jobs:
