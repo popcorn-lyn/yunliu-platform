@@ -17,10 +17,15 @@ class FakeHeaders(dict):
 
 
 class FakeResponse:
-    def __init__(self, payload, status=200, content_type="application/json"):
+    def __init__(self, payload=None, status=200, content_type="application/json", body=None):
         self.status = status
         self.headers = FakeHeaders({"content-type": content_type})
-        self._body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        if body is None:
+            self._body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        elif isinstance(body, bytes):
+            self._body = body
+        else:
+            self._body = str(body).encode("utf-8")
 
     def read(self):
         return self._body
@@ -57,6 +62,26 @@ def fake_opener(request, timeout=20):
                 ],
             }
         )
+    if path == "/app/":
+        return FakeResponse(
+            content_type="text/html; charset=utf-8",
+            body="""<!doctype html>
+<html>
+  <head>
+    <link rel="icon" href="/app/favicon.svg">
+    <script type="module" src="/app/assets/index.js"></script>
+    <link rel="stylesheet" href="/app/assets/index.css">
+  </head>
+  <body><div id="app"></div></body>
+</html>
+""",
+        )
+    if path == "/app/assets/index.js":
+        return FakeResponse(content_type="application/javascript", body="console.log('ok')")
+    if path == "/app/assets/index.css":
+        return FakeResponse(content_type="text/css", body="body { color: #111; }")
+    if path == "/app/favicon.svg":
+        return FakeResponse(content_type="image/svg+xml", body="<svg></svg>")
     if path == "/api/status":
         return FakeResponse({"status": "ok", "api_auth_enabled": True, "raw_detail_export_enabled": False})
     if path == "/demo/status":
@@ -96,6 +121,8 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     assert {check["id"] for check in report["checks"]} >= {
         "healthz",
         "readyz",
+        "frontend_app",
+        "frontend_assets",
         "api_status",
         "demo_status",
         "employment_analyze",
@@ -138,6 +165,55 @@ def test_remote_platform_smoke_fails_on_plugin_error():
     notice = next(check for check in report["checks"] if check["id"] == "notice_generate")
     assert report["overall_status"] == "failed"
     assert notice["status"] == "fail"
+
+
+def test_remote_platform_smoke_fails_when_frontend_asset_is_missing():
+    smoke = load_smoke_module()
+
+    def missing_asset_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/app/assets/index.css":
+            return FakeResponse({"status": "not_found"}, status=404)
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        sample_excel=SAMPLE_EXCEL,
+        opener=missing_asset_opener,
+    )
+
+    frontend_assets = next(check for check in report["checks"] if check["id"] == "frontend_assets")
+    assert report["overall_status"] == "failed"
+    assert frontend_assets["status"] == "fail"
+    assert "/app/assets/index.css" in frontend_assets["details"]["failed_paths"]
+
+
+def test_remote_platform_smoke_fails_when_frontend_html_exposes_token_marker():
+    smoke = load_smoke_module()
+
+    def leaking_frontend_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/app/":
+            return FakeResponse(
+                content_type="text/html; charset=utf-8",
+                body="""<!doctype html>
+<html>
+  <head><script type="module" src="/app/assets/index.js"></script></head>
+  <body><div id="app" data-href="/app/?api_token=expected-token"></div></body>
+</html>
+""",
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        sample_excel=SAMPLE_EXCEL,
+        opener=leaking_frontend_opener,
+    )
+
+    frontend_app = next(check for check in report["checks"] if check["id"] == "frontend_app")
+    assert report["overall_status"] == "failed"
+    assert frontend_app["status"] == "fail"
 
 
 def test_remote_platform_smoke_rejects_base_url_with_query_token():

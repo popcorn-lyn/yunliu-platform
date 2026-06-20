@@ -16,19 +16,20 @@ cd excel_dify_project
 
 - `/healthz`
 - `/readyz`
+- `/app/` 和页面引用的前端资源
 - `/api/status`
 - `/demo/status`
 - `/excel/analyze`
 - `/notice/generate`
 - `/consult/ask`
 
-其中 `/readyz` 会确认样例数据、工作台构建、输出目录和审计日志目录就绪；`/excel/analyze` 会上传仓库内置脱敏样例 `sample_data/employment_sample_anonymized.xlsx`。
+其中 `/readyz` 会确认样例数据、工作台构建、输出目录和审计日志目录就绪；`/app/` 会确认远程 Vue 工作台首页和 JS/CSS/favicon 等引用资源可访问；`/excel/analyze` 会上传仓库内置脱敏样例 `sample_data/employment_sample_anonymized.xlsx`。
 
 ## 2. 结果口径
 
 | 状态 | 含义 |
 | --- | --- |
-| `ready` | 远程后端可访问，三个平台插件冒烟通过 |
+| `ready` | 远程后端、Vue 工作台和三个平台插件冒烟通过 |
 | `ready_with_warnings` | 远程后端可访问，但存在非阻断提示，例如公开地址不是 HTTPS |
 | `failed` | 至少一个关键接口失败，暂不应接入平台 |
 

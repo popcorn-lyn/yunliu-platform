@@ -9,15 +9,40 @@ import mimetypes
 import secrets
 import sys
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
+IGNORED_FRONTEND_REFS = ("data:", "mailto:", "tel:", "#")
+SENSITIVE_FRONTEND_MARKERS = ("api_token=", "Authorization: Bearer", "Bearer ")
+
+
+class FrontendReferenceParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.references: list[str] = []
+        self.has_app_root = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._collect(tag, attrs)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._collect(tag, attrs)
+
+    def _collect(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = {key.lower(): value for key, value in attrs if value is not None}
+        if tag.lower() == "div" and attr_map.get("id") == "app":
+            self.has_app_root = True
+        for attribute in ("href", "src"):
+            value = attr_map.get(attribute)
+            if value:
+                self.references.append(value.strip())
 
 
 def normalize_base_url(base_url: str) -> str:
@@ -144,6 +169,62 @@ def check_result(
     }
 
 
+def check_http_result(
+    check_id: str,
+    label: str,
+    response: dict[str, Any],
+    predicate: Callable[[dict[str, Any]], bool],
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    passed = response.get("transport_error") == "" and predicate(response)
+    safe_details = {
+        "status_code": response.get("status_code"),
+        "content_type": response.get("content_type"),
+        **(details or {}),
+    }
+    if response.get("transport_error"):
+        safe_details["transport_error"] = response["transport_error"]
+    return {
+        "id": check_id,
+        "label": label,
+        "status": "pass" if passed else "fail",
+        "details": safe_details,
+    }
+
+
+def body_text(response: dict[str, Any]) -> str:
+    try:
+        return response.get("body", b"").decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+
+
+def frontend_ref_urls(html: str, page_url: str, base_url: str) -> tuple[list[str], list[str], bool]:
+    parser = FrontendReferenceParser()
+    parser.feed(html)
+    base = urlparse(base_url)
+    urls: list[str] = []
+    rejected: list[str] = []
+    for reference in parser.references:
+        lowered = reference.lower()
+        if not reference or lowered.startswith(IGNORED_FRONTEND_REFS):
+            continue
+        resolved = urljoin(page_url, reference)
+        parsed = urlparse(resolved)
+        if parsed.scheme != base.scheme or parsed.netloc != base.netloc:
+            rejected.append(urlparse(reference).path or reference)
+            continue
+        if parsed.query or parsed.fragment:
+            rejected.append(parsed.path)
+            continue
+        urls.append(resolved)
+    return sorted(dict.fromkeys(urls)), sorted(dict.fromkeys(rejected)), parser.has_app_root
+
+
+def path_labels(urls: list[str]) -> list[str]:
+    return [urlparse(url).path for url in urls]
+
+
 def run_remote_smoke(
     base_url: str,
     *,
@@ -195,6 +276,60 @@ def run_remote_smoke(
             and all(item.get("status") == "pass" for item in payload.get("checks", [])),
             {"check_count": len(readiness.get("json", {}).get("checks", []))},
         )
+    )
+
+    frontend_app = send_request(
+        f"{normalized_base}/app/",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    frontend_html = body_text(frontend_app)
+    asset_urls, rejected_refs, has_app_root = frontend_ref_urls(
+        frontend_html,
+        f"{normalized_base}/app/",
+        normalized_base,
+    )
+    checks.append(
+        check_http_result(
+            "frontend_app",
+            "/app/ Vue 工作台入口",
+            frontend_app,
+            lambda response: response.get("status_code") == 200
+            and "html" in str(response.get("content_type", "")).lower()
+            and has_app_root
+            and not any(marker in frontend_html for marker in SENSITIVE_FRONTEND_MARKERS),
+            {
+                "has_app_root": has_app_root,
+                "asset_reference_count": len(asset_urls),
+                "rejected_reference_count": len(rejected_refs),
+            },
+        )
+    )
+
+    asset_results = [
+        (url, send_request(url, token=token, timeout=timeout, opener=opener))
+        for url in asset_urls
+    ]
+    failed_asset_paths = [
+        urlparse(url).path
+        for url, response in asset_results
+        if response.get("transport_error")
+        or response.get("status_code") != 200
+        or not response.get("body")
+    ]
+    checks.append(
+        {
+            "id": "frontend_assets",
+            "label": "/app/ 引用资源可访问",
+            "status": "pass" if asset_urls and not rejected_refs and not failed_asset_paths else "fail",
+            "details": {
+                "asset_count": len(asset_urls),
+                "checked_paths": path_labels(asset_urls),
+                "rejected_paths": rejected_refs,
+                "failed_paths": failed_asset_paths,
+            },
+        }
     )
 
     api_status = send_request(

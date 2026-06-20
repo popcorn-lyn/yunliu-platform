@@ -375,7 +375,7 @@
       ],
       "input_fixture": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token \"$ZHIFUTONG_API_TOKEN\" --output /tmp/zhifutong_remote_smoke.json",
       "expected_user_outcome": [
-        "远程 /api/status、就业分析、通知生成和咨询问答均通过。",
+        "远程 /app/ 工作台、引用资源、/api/status、就业分析、通知生成和咨询问答均通过。",
         "platform_readiness.py 在 require 模式下 overall_status=ready。",
         "final_product_gate.py 只在真实证据和远程冒烟都通过时生成 release 包。"
       ],
