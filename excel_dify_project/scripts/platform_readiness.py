@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""Generate a platform product readiness report for Zhifutong."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+REQUIRED_DELIVERY_FILES = [
+    "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
+    "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+    "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
+    "docs/PLATFORM_PLUGIN_SPEC.md",
+    "docs/platform/plugin_manifest.json",
+    "docs/platform/openapi.json",
+    "docs/platform/evidence_template.json",
+    "docs/dify/WORKFLOW_BLUEPRINT.md",
+    "docs/dify/API_VARIABLES.md",
+    "docs/dify/workflow_blueprint.json",
+    "docs/FINAL_DELIVERY_CHECKLIST.md",
+    "docs/SECURITY_BASELINE.md",
+    "docs/DEPLOYMENT.md",
+]
+
+REQUIRED_PLUGIN_IDS = {"employment_analyze", "notice_generate", "consult_ask"}
+REQUIRED_WORKFLOW_APPS = {
+    "employment_data_analysis_agent",
+    "student_consultation_qa_assistant",
+    "material_generation_assistant",
+}
+
+
+def run_git(args: list[str]) -> str:
+    result = subprocess.run(
+        ["git", *args],
+        cwd=REPO_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if result.returncode != 0:
+        return ""
+    return result.stdout.strip()
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def reexec_with_project_venv() -> None:
+    venv_python = PROJECT_ROOT / ".venv" / "bin" / "python"
+    if not venv_python.is_file():
+        return
+    if Path(sys.prefix).resolve() == (PROJECT_ROOT / ".venv").resolve():
+        return
+    os.execv(str(venv_python), [str(venv_python), *sys.argv])
+
+
+def check_item(
+    item_id: str,
+    label: str,
+    status: str,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": item_id,
+        "label": label,
+        "status": status,
+        "details": details or {},
+    }
+
+
+def section(section_id: str, label: str, checks: list[dict[str, Any]]) -> dict[str, Any]:
+    statuses = {item["status"] for item in checks}
+    if "fail" in statuses:
+        status = "fail"
+    elif "manual_required" in statuses:
+        status = "manual_required"
+    elif "warn" in statuses:
+        status = "warn"
+    else:
+        status = "pass"
+    return {"id": section_id, "label": label, "status": status, "checks": checks}
+
+
+def check_delivery_materials() -> dict[str, Any]:
+    checks = []
+    for relative_path in REQUIRED_DELIVERY_FILES:
+        path = REPO_ROOT / relative_path
+        checks.append(
+            check_item(
+                relative_path.replace("/", "_"),
+                relative_path,
+                "pass" if path.is_file() else "fail",
+                {"path": relative_path},
+            )
+        )
+    return section("delivery_materials", "交付材料", checks)
+
+
+def check_platform_assets() -> dict[str, Any]:
+    checks: list[dict[str, Any]] = []
+    manifest_path = REPO_ROOT / "docs" / "platform" / "plugin_manifest.json"
+    openapi_path = REPO_ROOT / "docs" / "platform" / "openapi.json"
+    workflow_path = REPO_ROOT / "docs" / "dify" / "workflow_blueprint.json"
+    evidence_template = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+
+    try:
+        manifest = load_json(manifest_path)
+        plugin_ids = {plugin["id"] for plugin in manifest.get("plugins", [])}
+        checks.append(
+            check_item(
+                "plugin_manifest_required_plugins",
+                "插件 manifest 声明三个平台插件",
+                "pass" if REQUIRED_PLUGIN_IDS <= plugin_ids else "fail",
+                {"plugin_ids": sorted(plugin_ids)},
+            )
+        )
+        checks.append(
+            check_item(
+                "plugin_manifest_secret_auth",
+                "插件 manifest 要求平台 Secret 保存 token",
+                "pass" if manifest.get("auth", {}).get("required_for_public_deploy") is True else "fail",
+                {"auth_type": manifest.get("auth", {}).get("type")},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("plugin_manifest_readable", "插件 manifest 可读取", "fail", {"error": str(exc)}))
+
+    try:
+        openapi = load_json(openapi_path)
+        paths = set(openapi.get("paths", {}))
+        expected_paths = {"/excel/analyze", "/notice/generate", "/consult/ask"}
+        bearer = openapi.get("components", {}).get("securitySchemes", {}).get("ZhifutongBearer", {})
+        checks.append(
+            check_item(
+                "openapi_required_paths",
+                "OpenAPI 可导入三个插件路径",
+                "pass" if expected_paths <= paths else "fail",
+                {"paths": sorted(paths & expected_paths)},
+            )
+        )
+        checks.append(
+            check_item(
+                "openapi_bearer_security",
+                "OpenAPI 声明 Bearer 鉴权",
+                "pass" if bearer.get("type") == "http" and bearer.get("scheme") == "bearer" else "fail",
+                {"security_scheme": bearer.get("type")},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("openapi_readable", "OpenAPI 可读取", "fail", {"error": str(exc)}))
+
+    try:
+        workflow = load_json(workflow_path)
+        app_ids = {app["id"] for app in workflow.get("apps", [])}
+        guard_ids = {guard["id"] for guard in workflow.get("guards", [])}
+        checks.append(
+            check_item(
+                "workflow_required_apps",
+                "工作流蓝图覆盖三个业务智能体",
+                "pass" if REQUIRED_WORKFLOW_APPS <= app_ids else "fail",
+                {"app_ids": sorted(app_ids)},
+            )
+        )
+        checks.append(
+            check_item(
+                "workflow_security_guards",
+                "工作流蓝图包含 LLM 和咨询安全守卫",
+                "pass"
+                if {"guard_no_raw_student_data_to_llm", "guard_consult_requires_sources"} <= guard_ids
+                else "fail",
+                {"guard_ids": sorted(guard_ids)},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("workflow_readable", "工作流蓝图可读取", "fail", {"error": str(exc)}))
+
+    try:
+        from scripts.validate_platform_evidence import validate_platform_evidence
+
+        _, evidence_files, errors = validate_platform_evidence(evidence_template, allow_pending=True)
+        checks.append(
+            check_item(
+                "evidence_template_valid",
+                "平台证据模板结构可校验",
+                "pass" if not errors else "fail",
+                {"evidence_file_count": len(evidence_files), "errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("evidence_template_readable", "平台证据模板可读取", "fail", {"error": str(exc)}))
+
+    return section("platform_assets", "平台资产", checks)
+
+
+def call_check(label: str, callback: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    try:
+        return callback()
+    except Exception as exc:
+        return check_item(label, label, "fail", {"error": str(exc)})
+
+
+def check_api_smoke() -> dict[str, Any]:
+    from fastapi.testclient import TestClient
+
+    from zhifutong import consult
+    from zhifutong.app import app
+
+    client = TestClient(app)
+    checks: list[dict[str, Any]] = []
+
+    def status_check() -> dict[str, Any]:
+        response = client.get("/api/status")
+        payload = response.json()
+        return check_item(
+            "api_status",
+            "/api/status 服务状态",
+            "pass" if response.status_code == 200 and payload.get("status") == "ok" else "fail",
+            {
+                "status_code": response.status_code,
+                "api_auth_enabled": payload.get("api_auth_enabled"),
+                "raw_detail_export_enabled": payload.get("raw_detail_export_enabled"),
+            },
+        )
+
+    checks.append(call_check("api_status", status_check))
+
+    def demo_check() -> dict[str, Any]:
+        response = client.get("/demo/status")
+        payload = response.json()
+        return check_item(
+            "demo_status",
+            "/demo/status 演示能力",
+            "pass"
+            if response.status_code == 200 and payload.get("status") == "ready" and payload.get("sample_data_url")
+            else "fail",
+            {"status_code": response.status_code, "step_count": len(payload.get("steps", []))},
+        )
+
+    checks.append(call_check("demo_status", demo_check))
+
+    def sample_check() -> dict[str, Any]:
+        response = client.get("/sample-data/employment.xlsx")
+        return check_item(
+            "sample_data",
+            "脱敏就业样例可下载",
+            "pass" if response.status_code == 200 and response.content.startswith(b"PK") else "fail",
+            {"status_code": response.status_code, "bytes": len(response.content)},
+        )
+
+    checks.append(call_check("sample_data", sample_check))
+
+    def employment_check() -> dict[str, Any]:
+        sample_path = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
+        with sample_path.open("rb") as file_obj:
+            response = client.post(
+                "/excel/analyze",
+                files={
+                    "excel_file": (
+                        sample_path.name,
+                        file_obj,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    )
+                },
+            )
+        payload = response.json()
+        ok = (
+            response.status_code == 200
+            and payload.get("status") == "success"
+            and payload.get("total_count", 0) > 0
+            and payload.get("data_quality_score") is not None
+            and payload.get("brief_text")
+        )
+        return check_item(
+            "employment_plugin_smoke",
+            "就业数据分析插件脱敏样例冒烟",
+            "pass" if ok else "fail",
+            {
+                "status_code": response.status_code,
+                "total_count": payload.get("total_count"),
+                "data_quality_score": payload.get("data_quality_score"),
+                "has_brief": bool(payload.get("brief_text")),
+            },
+        )
+
+    checks.append(call_check("employment_plugin_smoke", employment_check))
+
+    def notice_check() -> dict[str, Any]:
+        response = client.post(
+            "/notice/generate",
+            json={
+                "topic": "就业数据核查",
+                "audience": "各学部、学院",
+                "deadline": "2026年6月20日17:00前",
+                "notice_type": "核查通知",
+            },
+        )
+        payload = response.json()
+        ok = response.status_code == 200 and payload.get("status") == "success" and payload.get("notice_text")
+        return check_item(
+            "notice_plugin_smoke",
+            "通知生成插件冒烟",
+            "pass" if ok else "fail",
+            {
+                "status_code": response.status_code,
+                "notice_type": payload.get("notice_type"),
+                "has_llm_prompt": bool(payload.get("llm_prompt")),
+            },
+        )
+
+    checks.append(call_check("notice_plugin_smoke", notice_check))
+
+    original_loader = consult.load_consult_knowledge
+    original_provider = consult.get_default_embedding_provider
+    consult.load_consult_knowledge = lambda: [
+        {
+            "source": "synthetic_consult_policy.md",
+            "section": "网上签约后纸质三方",
+            "content": "网签完成后，如学校或单位要求纸质三方，学生可在就业网下载协议并按学院、学校盖章流程办理。推荐表补办需按学院审核流程提交材料。",
+        }
+    ]
+    consult.get_default_embedding_provider = lambda: None
+    try:
+        def consult_hit_check() -> dict[str, Any]:
+            response = client.post("/consult/ask", json={"question": "网签后还需要纸质三方吗？"})
+            payload = response.json()
+            ok = (
+                response.status_code == 200
+                and payload.get("retrieval_status") == "hit"
+                and payload.get("handoff_required") is False
+                and len(payload.get("citations", [])) > 0
+            )
+            return check_item(
+                "consult_plugin_hit_smoke",
+                "咨询问答插件命中知识库冒烟",
+                "pass" if ok else "fail",
+                {
+                    "status_code": response.status_code,
+                    "retrieval_status": payload.get("retrieval_status"),
+                    "citation_count": len(payload.get("citations", [])),
+                },
+            )
+
+        checks.append(call_check("consult_plugin_hit_smoke", consult_hit_check))
+
+        def consult_miss_check() -> dict[str, Any]:
+            response = client.post("/consult/ask", json={"question": "火星校区通行证如何办理？"})
+            payload = response.json()
+            ok = (
+                response.status_code == 200
+                and payload.get("retrieval_status") == "not_found"
+                and payload.get("handoff_required") is True
+                and payload.get("citations") == []
+            )
+            return check_item(
+                "consult_plugin_miss_smoke",
+                "咨询问答插件未命中转人工冒烟",
+                "pass" if ok else "fail",
+                {"status_code": response.status_code, "retrieval_status": payload.get("retrieval_status")},
+            )
+
+        checks.append(call_check("consult_plugin_miss_smoke", consult_miss_check))
+
+        def consult_sensitive_check() -> dict[str, Any]:
+            sensitive_question = "手机号 " + "13800138000" + " 想咨询推荐表"
+            response = client.post("/consult/ask", json={"question": sensitive_question})
+            payload = response.json()
+            redaction = payload.get("redaction", {})
+            ok = response.status_code == 200 and redaction.get("contains_sensitive_data") is True
+            return check_item(
+                "consult_plugin_redaction_smoke",
+                "咨询问答插件敏感信息脱敏冒烟",
+                "pass" if ok else "fail",
+                {
+                    "status_code": response.status_code,
+                    "contains_sensitive_data": redaction.get("contains_sensitive_data"),
+                    "redacted_fields": redaction.get("redacted_fields", []),
+                },
+            )
+
+        checks.append(call_check("consult_plugin_redaction_smoke", consult_sensitive_check))
+    finally:
+        consult.load_consult_knowledge = original_loader
+        consult.get_default_embedding_provider = original_provider
+
+    return section("api_smoke", "API 插件冒烟", checks)
+
+
+def check_release_safety(require_clean: bool) -> dict[str, Any]:
+    checks: list[dict[str, Any]] = []
+
+    preflight_cmd = [sys.executable, str(PROJECT_ROOT / "scripts" / "preflight_release.py")]
+    if require_clean:
+        preflight_cmd.append("--require-clean")
+    preflight = subprocess.run(
+        preflight_cmd,
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    checks.append(
+        check_item(
+            "release_preflight",
+            "发布预检通过",
+            "pass" if preflight.returncode == 0 else "fail",
+            {"output": (preflight.stdout + preflight.stderr).strip()},
+        )
+    )
+
+    status_lines = [line for line in run_git(["status", "--porcelain"]).splitlines() if line]
+    checks.append(
+        check_item(
+            "git_worktree_clean",
+            "工作区干净",
+            "pass" if not status_lines else ("fail" if require_clean else "warn"),
+            {"dirty_count": len(status_lines)},
+        )
+    )
+
+    return section("release_safety", "发布安全", checks)
+
+
+def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> dict[str, Any]:
+    from scripts.validate_platform_evidence import validate_platform_evidence
+
+    if evidence is None:
+        return section(
+            "platform_evidence",
+            "平台验收证据",
+            [
+                check_item(
+                    "platform_evidence_pending",
+                    "真实平台截图和端到端证据待补齐",
+                    "fail" if require_evidence else "manual_required",
+                    {
+                        "template": "docs/platform/evidence_template.json",
+                        "suggested_path": "platform_evidence/evidence.json",
+                    },
+                )
+            ],
+        )
+
+    try:
+        _, evidence_files, errors = validate_platform_evidence(evidence, allow_pending=False)
+    except Exception as exc:
+        errors = [str(exc)]
+        evidence_files = []
+
+    return section(
+        "platform_evidence",
+        "平台验收证据",
+        [
+            check_item(
+                "platform_evidence_valid",
+                "真实平台证据包校验通过",
+                "pass" if not errors else "fail",
+                {"evidence_file_count": len(evidence_files), "errors": errors},
+            )
+        ],
+    )
+
+
+def overall_status(sections: list[dict[str, Any]]) -> str:
+    statuses = {item["status"] for item in sections}
+    if "fail" in statuses:
+        return "failed"
+    if "manual_required" in statuses:
+        return "repo_ready_platform_pending"
+    if "warn" in statuses:
+        return "ready_with_warnings"
+    return "ready"
+
+
+def build_readiness_report(
+    evidence: Path | None = None,
+    require_evidence: bool = False,
+    require_clean: bool = False,
+) -> dict[str, Any]:
+    sections = [
+        check_delivery_materials(),
+        check_platform_assets(),
+        check_api_smoke(),
+        check_release_safety(require_clean=require_clean),
+        check_platform_evidence(evidence=evidence, require_evidence=require_evidence),
+    ]
+    status = overall_status(sections)
+    return {
+        "schema_version": "zhifutong.platform_readiness.v1",
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "overall_status": status,
+        "git": {
+            "branch": run_git(["branch", "--show-current"]),
+            "commit": run_git(["rev-parse", "--short", "HEAD"]),
+        },
+        "sections": sections,
+        "next_action": (
+            "在大工平台完成真实配置并校验 platform_evidence/evidence.json。"
+            if status == "repo_ready_platform_pending"
+            else "修复 failed 检查项后重新运行平台产品自检。"
+            if status == "failed"
+            else "可进入平台发布前人工复核。"
+        ),
+    }
+
+
+def print_summary(report: dict[str, Any]) -> None:
+    print(f"Platform readiness: {report['overall_status']}")
+    for item in report["sections"]:
+        print(f"- {item['id']}: {item['status']}")
+        for check in item["checks"]:
+            if check["status"] != "pass":
+                print(f"  - {check['id']}: {check['status']}")
+    print(f"Next action: {report['next_action']}")
+
+
+def main() -> int:
+    reexec_with_project_venv()
+
+    parser = argparse.ArgumentParser(description="Generate Zhifutong platform product readiness report.")
+    parser.add_argument("--output", type=Path, default=None, help="Optional JSON report output path.")
+    parser.add_argument("--evidence", type=Path, default=None, help="Optional final platform evidence.json path.")
+    parser.add_argument(
+        "--require-evidence",
+        action="store_true",
+        help="Fail when final platform evidence is missing or incomplete.",
+    )
+    parser.add_argument(
+        "--require-clean",
+        action="store_true",
+        help="Fail when the Git working tree is not clean.",
+    )
+    args = parser.parse_args()
+
+    report = build_readiness_report(
+        evidence=args.evidence,
+        require_evidence=args.require_evidence,
+        require_clean=args.require_clean,
+    )
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Platform readiness report written: {args.output}")
+
+    print_summary(report)
+    return 1 if report["overall_status"] == "failed" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

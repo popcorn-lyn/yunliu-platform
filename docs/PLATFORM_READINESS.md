@@ -1,0 +1,52 @@
+# 智服通平台产品自检
+
+本文用于在平台配置前后快速判断仓库侧是否已经具备“可交付产品”条件。它不替代真实平台配置和截图留证，而是把材料、插件契约、工作流蓝图、API 冒烟、发布安全和平台证据状态汇总成一份机器可读报告。
+
+## 1. 仓库侧自检
+
+在 `excel_dify_project/` 下运行：
+
+```bash
+./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+```
+
+若仓库侧材料、API 插件和发布预检均通过，但尚未提供真实平台截图证据，报告的 `overall_status` 会是：
+
+```text
+repo_ready_platform_pending
+```
+
+这表示本地支撑能力就绪，仍需到 `https://chat.dlut.edu.cn/` 完成真实智能体、知识库、插件、工作流、推荐问题和团队权限配置。
+
+## 2. 平台证据完成后的最终自检
+
+平台配置完成并按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 填写 `platform_evidence/evidence.json` 后，运行：
+
+```bash
+./scripts/platform_readiness.py \
+  --evidence ../platform_evidence/evidence.json \
+  --require-evidence \
+  --require-clean \
+  --output /tmp/zhifutong_platform_readiness_final.json
+```
+
+最终自检必须达到 `overall_status=ready`，才表示仓库侧证据和平台侧证据均已闭环。
+
+## 3. 自检覆盖范围
+
+- 交付材料是否齐全：平台搭建指南、配置清单、插件规格、OpenAPI、工作流蓝图、安全基线、部署说明等。
+- 平台资产是否可读：插件 manifest、OpenAPI、工作流 JSON、证据模板。
+- API 插件是否可跑：`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
+- 发布安全是否通过：`preflight_release.py` 和 Git 工作区状态。
+- 平台证据是否齐全：真实截图、验收用例、安全确认和证据文件存在性。
+
+## 4. 报告口径
+
+| 状态 | 含义 |
+| --- | --- |
+| `ready` | 仓库侧与平台证据均通过，可进入最终人工复核 |
+| `repo_ready_platform_pending` | 仓库侧通过，真实平台配置和截图证据仍待补齐 |
+| `ready_with_warnings` | 核心能力通过，但存在非阻断提示 |
+| `failed` | 存在阻断项，不能作为最终交付 |
+
+报告不会写入真实 API token，也不会保存用户输入的敏感原值。

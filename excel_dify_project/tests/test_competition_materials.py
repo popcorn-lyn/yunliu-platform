@@ -53,6 +53,7 @@ def test_competition_package_links_all_core_materials():
         "PLATFORM_AGENT_BUILD_GUIDE.md",
         "PLATFORM_CONFIGURATION_CHECKLIST.md",
         "PLATFORM_ACCEPTANCE_EVIDENCE.md",
+        "PLATFORM_READINESS.md",
         "PLATFORM_PLUGIN_SPEC.md",
         "openapi.json",
         "release_manifest.json",

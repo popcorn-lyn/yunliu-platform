@@ -16,6 +16,7 @@
 
 - 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
 - 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/validate_platform_evidence.py` 可在提交前校验。
+- 平台产品自检：`docs/PLATFORM_READINESS.md` 和 `scripts/platform_readiness.py` 可生成材料、插件、工作流、API 冒烟、发布安全和平台证据状态报告。
 - 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
 - 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
 - 交付包生成：`docs/release_manifest.json` 与 `scripts/build_release_package.py` 可生成白名单 release 包，默认排除原始 `咨询/`、`简报/` 和本地运行产物。
@@ -31,6 +32,7 @@
 ./scripts/preflight_release.py
 ./scripts/check.sh
 ./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
+./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ./scripts/build_release_package.py --allow-dirty --dry-run
 ```
 
@@ -39,7 +41,8 @@
 - `./scripts/preflight_release.py` 通过。
 - `./scripts/check.sh` 通过。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
-- `pytest` 当前为 `156 passed`。
+- `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
+- `pytest` 当前为 `161 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

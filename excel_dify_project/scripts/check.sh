@@ -19,6 +19,7 @@ cd "$PROJECT_DIR"
 
 "$PYTHON_BIN" -m pytest
 env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.py mainback.py zhifutong
+"$PYTHON_BIN" scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 node --check static/app.js
 bash -n start.sh
 "$PYTHON_BIN" -m json.tool "$REPO_DIR/docs/dify/workflow_blueprint.json" >/tmp/workflow_blueprint.pretty.json
