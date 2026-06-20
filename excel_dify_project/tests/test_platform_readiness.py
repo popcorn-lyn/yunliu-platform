@@ -131,7 +131,7 @@ def test_platform_readiness_accepts_complete_evidence(tmp_path):
 
     evidence_section = section_by_id(report, "platform_evidence")
     assert evidence_section["status"] == "pass"
-    assert evidence_section["checks"][0]["details"]["evidence_file_count"] == 13
+    assert evidence_section["checks"][0]["details"]["evidence_file_count"] == 15
     assert section_by_id(report, "remote_platform_smoke")["status"] == "pass"
     assert report["overall_status"] in {"ready", "ready_with_warnings"}
 

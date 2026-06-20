@@ -43,6 +43,7 @@ def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert output.is_file()
     assert (output.parent / "screenshots").is_dir()
+    assert (output.parent / "reports").is_dir()
     assert (output.parent / "screenshot_manifest.md").is_file()
     assert not list((output.parent / "screenshots").glob("*.png"))
 
@@ -53,6 +54,7 @@ def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
 
     manifest = (output.parent / "screenshot_manifest.md").read_text(encoding="utf-8")
     assert "screenshots/01_agent_home.png" in manifest
+    assert "reports/remote_smoke.json" in manifest
     assert "validate_platform_evidence.py" in manifest
 
 

@@ -45,7 +45,7 @@ cd excel_dify_project
 
 ## 3. 与证据包的关系
 
-`docs/platform/evidence_template.json` 负责收集真实平台截图和验收状态；`product_acceptance_matrix.json` 负责说明每个截图和用例证明了哪个产品任务。
+`docs/platform/evidence_template.json` 使用同名 `acceptance_cases` 收集这 10 个场景的真实平台截图、远程冒烟报告和验收状态；`product_acceptance_matrix.json` 负责说明每个证据条目证明了哪个产品任务。
 
 平台配置完成后，应按以下顺序运行：
 

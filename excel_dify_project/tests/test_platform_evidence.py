@@ -90,7 +90,8 @@ def test_complete_platform_evidence_passes_and_lists_files(tmp_path):
     assert errors == []
     assert data["agent"]["name"] == "智服通学生服务中心智能体"
     assert "screenshots/01_agent_home.png" in evidence_files
-    assert "screenshots/13_sensitive_redaction.png" in evidence_files
+    assert "screenshots/14_sensitive_redaction.png" in evidence_files
+    assert "reports/remote_smoke.json" in evidence_files
 
 
 def test_platform_evidence_rejects_sensitive_notes(tmp_path):

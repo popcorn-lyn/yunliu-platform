@@ -23,11 +23,16 @@ REQUIRED_CONFIGURATION_IDS = {
 }
 
 REQUIRED_ACCEPTANCE_CASE_IDS = {
-    "employment_analysis",
-    "notice_generation",
-    "consult_hit",
-    "consult_miss",
-    "sensitive_redaction",
+    "product_scope_and_platform_entry",
+    "knowledge_base_quality_review",
+    "employment_analysis_happy_path",
+    "employment_quality_review",
+    "notice_generation_review",
+    "consult_hit_with_citations",
+    "consult_miss_handoff",
+    "sensitive_input_redaction",
+    "team_permission_boundary",
+    "remote_plugin_chain_and_final_gate",
 }
 
 REQUIRED_SECURITY_CONFIRMATIONS = {

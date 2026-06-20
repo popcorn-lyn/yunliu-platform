@@ -66,3 +66,18 @@ def test_product_acceptance_matrix_rejects_unknown_evidence_ref(tmp_path):
     errors = validator.validate_product_acceptance_matrix(matrix)
 
     assert any("acceptance_cases.fake_case" in error for error in errors)
+
+
+def test_product_acceptance_matrix_requires_matching_evidence_case_ref(tmp_path):
+    data = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
+    case = data["acceptance_cases"][0]
+    case["evidence_refs"] = [
+        ref for ref in case["evidence_refs"] if ref != f"acceptance_cases.{case['id']}"
+    ]
+    matrix = tmp_path / "product_acceptance_matrix.json"
+    matrix.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_matrix_module()
+    errors = validator.validate_product_acceptance_matrix(matrix)
+
+    assert any(f"acceptance_cases.{case['id']}" in error for error in errors)

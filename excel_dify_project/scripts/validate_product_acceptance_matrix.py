@@ -55,11 +55,16 @@ REQUIRED_EVIDENCE_REFS = {
     "configuration_evidence.consult_plugin",
     "configuration_evidence.workflow_overview",
     "configuration_evidence.team_permissions",
-    "acceptance_cases.employment_analysis",
-    "acceptance_cases.notice_generation",
-    "acceptance_cases.consult_hit",
-    "acceptance_cases.consult_miss",
-    "acceptance_cases.sensitive_redaction",
+    "acceptance_cases.product_scope_and_platform_entry",
+    "acceptance_cases.knowledge_base_quality_review",
+    "acceptance_cases.employment_analysis_happy_path",
+    "acceptance_cases.employment_quality_review",
+    "acceptance_cases.notice_generation_review",
+    "acceptance_cases.consult_hit_with_citations",
+    "acceptance_cases.consult_miss_handoff",
+    "acceptance_cases.sensitive_input_redaction",
+    "acceptance_cases.team_permission_boundary",
+    "acceptance_cases.remote_plugin_chain_and_final_gate",
     "security_confirmations.team_only_permissions",
     "security_confirmations.api_token_stored_as_secret",
     "security_confirmations.screenshots_redacted",
@@ -188,6 +193,9 @@ def validate_case(
     unknown_refs = sorted(evidence_refs - allowed_evidence_refs)
     if unknown_refs:
         errors.append(f"{case_id}.evidence_refs has unknown refs: {', '.join(unknown_refs)}")
+    required_case_ref = f"acceptance_cases.{case_id}"
+    if case_id in REQUIRED_CASE_IDS and required_case_ref not in evidence_refs:
+        errors.append(f"{case_id}.evidence_refs must include {required_case_ref}")
     coverage["evidence"].update(evidence_refs)
 
     validate_non_empty_string_list(case_id, "expected_user_outcome", case.get("expected_user_outcome"), errors)

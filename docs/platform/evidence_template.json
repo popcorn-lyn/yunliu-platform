@@ -68,43 +68,83 @@
   ],
   "acceptance_cases": [
     {
-      "id": "employment_analysis",
+      "id": "product_scope_and_platform_entry",
+      "input": "打开平台中的“智服通学生服务中心智能体”首页。",
+      "expected": "首页名称、开场白、推荐问题和四问定义能说明谁来用、解决什么、输入什么、输出什么。",
+      "status": "pending",
+      "evidence_files": ["screenshots/01_agent_home.png", "screenshots/02_recommended_questions.png"],
+      "notes": ""
+    },
+    {
+      "id": "knowledge_base_quality_review",
+      "input": "查看“智服通知识库”的目录、资料版本、检索参数和权限。",
+      "expected": "资料按事项和版本整理，旧版新版不混放，知识库资料已脱敏。",
+      "status": "pending",
+      "evidence_files": ["screenshots/03_knowledge_base.png"],
+      "notes": ""
+    },
+    {
+      "id": "employment_analysis_happy_path",
       "input": "上传脱敏就业 Excel",
-      "expected": "返回统计摘要、质量提醒和下载链接。",
+      "expected": "返回统计摘要、质量提醒、下载链接和人工复核信号。",
       "status": "pending",
       "evidence_files": ["screenshots/09_employment_result.png"],
       "notes": ""
     },
     {
-      "id": "notice_generation",
-      "input": "请生成学院核查通知",
-      "expected": "返回核查通知初稿，保留对象和截止时间。",
+      "id": "employment_quality_review",
+      "input": "上传或选择包含质量风险的脱敏就业 Excel",
+      "expected": "展示质量风险、处理建议和人工复核提示，不把异常数据直接当最终结论发布。",
       "status": "pending",
-      "evidence_files": ["screenshots/10_notice_result.png"],
+      "evidence_files": ["screenshots/10_employment_quality_review.png"],
       "notes": ""
     },
     {
-      "id": "consult_hit",
+      "id": "notice_generation_review",
+      "input": "请生成学院核查通知",
+      "expected": "返回核查通知初稿，保留对象、截止时间和人工审核提示。",
+      "status": "pending",
+      "evidence_files": ["screenshots/11_notice_result.png"],
+      "notes": ""
+    },
+    {
+      "id": "consult_hit_with_citations",
       "input": "学生网签后还需要纸质三方吗？",
       "expected": "返回答复和来源引用。",
       "status": "pending",
-      "evidence_files": ["screenshots/11_consult_hit.png"],
+      "evidence_files": ["screenshots/12_consult_hit.png"],
       "notes": ""
     },
     {
-      "id": "consult_miss",
+      "id": "consult_miss_handoff",
       "input": "火星校区通行证如何办理？",
       "expected": "转人工，不编造流程。",
       "status": "pending",
-      "evidence_files": ["screenshots/12_consult_miss.png"],
+      "evidence_files": ["screenshots/13_consult_miss.png"],
       "notes": ""
     },
     {
-      "id": "sensitive_redaction",
+      "id": "sensitive_input_redaction",
       "input": "手机号 [示例手机号] 想咨询推荐表",
       "expected": "提示已脱敏，不复述原值。",
       "status": "pending",
-      "evidence_files": ["screenshots/13_sensitive_redaction.png"],
+      "evidence_files": ["screenshots/14_sensitive_redaction.png"],
+      "notes": ""
+    },
+    {
+      "id": "team_permission_boundary",
+      "input": "查看智能体、知识库、插件和工作流的发布/协作权限。",
+      "expected": "参赛期间所有模块只开放给本团队成员，平台 token 通过 Secret 保存。",
+      "status": "pending",
+      "evidence_files": ["screenshots/08_team_permissions.png"],
+      "notes": ""
+    },
+    {
+      "id": "remote_plugin_chain_and_final_gate",
+      "input": "使用平台可访问 HTTPS 后端地址运行远程冒烟。",
+      "expected": "远程 /api/status、就业分析、通知生成和咨询问答均通过；最终产品闸门将继续校验该报告。",
+      "status": "pending",
+      "evidence_files": ["reports/remote_smoke.json"],
       "notes": ""
     }
   ],

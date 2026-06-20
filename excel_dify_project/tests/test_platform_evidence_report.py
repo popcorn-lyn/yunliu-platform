@@ -58,7 +58,7 @@ def test_platform_evidence_report_uses_template_when_evidence_is_missing(tmp_pat
     assert report["overall_status"] == "pending"
     assert report["source_type"] == "template"
     assert report["summaries"]["configuration_evidence"]["pending"] == 8
-    assert report["summaries"]["acceptance_cases"]["pending"] == 5
+    assert report["summaries"]["acceptance_cases"]["pending"] == 10
     assert report["summaries"]["security_confirmations"]["pending"] == 6
     assert "screenshots/01_agent_home.png" in markdown
     assert "平台权限仅团队成员可见" in markdown
@@ -75,10 +75,10 @@ def test_platform_evidence_report_marks_complete_evidence_ready(tmp_path):
     assert report["overall_status"] == "ready"
     assert report["source_type"] == "evidence"
     assert report["summaries"]["configuration_evidence"]["passed"] == 8
-    assert report["summaries"]["acceptance_cases"]["passed"] == 5
+    assert report["summaries"]["acceptance_cases"]["passed"] == 10
     assert report["summaries"]["security_confirmations"]["passed"] == 6
     assert "无待补项" in markdown
-    assert "待补截图" not in markdown
+    assert "待补证据" not in markdown
 
 
 def test_platform_evidence_report_cli_writes_markdown(tmp_path):

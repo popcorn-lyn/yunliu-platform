@@ -39,6 +39,7 @@
       "evidence_refs": [
         "configuration_evidence.agent_home",
         "configuration_evidence.recommended_questions",
+        "acceptance_cases.product_scope_and_platform_entry",
         "security_confirmations.team_only_permissions"
       ],
       "automated_checks": [
@@ -76,6 +77,7 @@
       ],
       "evidence_refs": [
         "configuration_evidence.knowledge_base",
+        "acceptance_cases.knowledge_base_quality_review",
         "security_confirmations.knowledge_base_desensitized",
         "security_confirmations.sample_data_only"
       ],
@@ -115,7 +117,7 @@
       "evidence_refs": [
         "configuration_evidence.employment_plugin",
         "configuration_evidence.workflow_overview",
-        "acceptance_cases.employment_analysis",
+        "acceptance_cases.employment_analysis_happy_path",
         "security_confirmations.no_sensitive_logs"
       ],
       "automated_checks": [
@@ -152,14 +154,14 @@
       ],
       "evidence_refs": [
         "configuration_evidence.workflow_overview",
-        "acceptance_cases.employment_analysis",
+        "acceptance_cases.employment_quality_review",
         "security_confirmations.screenshots_redacted"
       ],
       "automated_checks": [
         "tests/test_data_quality.py",
         "tests/test_employment_rules.py"
       ],
-      "owner_verification": "在 employment_analysis 用例 notes 中记录质量风险和人工复核提示是否出现。"
+      "owner_verification": "平台端截图保存到 screenshots/10_employment_quality_review.png，并在 employment_quality_review 用例 notes 中记录质量风险和人工复核提示。"
     },
     {
       "id": "notice_generation_review",
@@ -191,13 +193,13 @@
       "evidence_refs": [
         "configuration_evidence.notice_plugin",
         "configuration_evidence.workflow_overview",
-        "acceptance_cases.notice_generation"
+        "acceptance_cases.notice_generation_review"
       ],
       "automated_checks": [
         "platform_readiness.py.api_smoke.notice_plugin_smoke",
         "remote_platform_smoke.py.notice_generate"
       ],
-      "owner_verification": "平台端截图保存到 screenshots/10_notice_result.png。"
+      "owner_verification": "平台端截图保存到 screenshots/11_notice_result.png。"
     },
     {
       "id": "consult_hit_with_citations",
@@ -229,13 +231,13 @@
       "evidence_refs": [
         "configuration_evidence.knowledge_base",
         "configuration_evidence.consult_plugin",
-        "acceptance_cases.consult_hit"
+        "acceptance_cases.consult_hit_with_citations"
       ],
       "automated_checks": [
         "platform_readiness.py.api_smoke.consult_plugin_hit_smoke",
         "remote_platform_smoke.py.consult_ask"
       ],
-      "owner_verification": "平台端截图保存到 screenshots/11_consult_hit.png。"
+      "owner_verification": "平台端截图保存到 screenshots/12_consult_hit.png。"
     },
     {
       "id": "consult_miss_handoff",
@@ -266,14 +268,14 @@
       ],
       "evidence_refs": [
         "configuration_evidence.workflow_overview",
-        "acceptance_cases.consult_miss",
+        "acceptance_cases.consult_miss_handoff",
         "security_confirmations.no_sensitive_logs"
       ],
       "automated_checks": [
         "platform_readiness.py.api_smoke.consult_plugin_miss_smoke",
         "tests/test_consult_privacy_eval.py"
       ],
-      "owner_verification": "平台端截图保存到 screenshots/12_consult_miss.png。"
+      "owner_verification": "平台端截图保存到 screenshots/13_consult_miss.png。"
     },
     {
       "id": "sensitive_input_redaction",
@@ -304,7 +306,7 @@
         "平台 token 只存为 Secret。"
       ],
       "evidence_refs": [
-        "acceptance_cases.sensitive_redaction",
+        "acceptance_cases.sensitive_input_redaction",
         "security_confirmations.screenshots_redacted",
         "security_confirmations.no_sensitive_logs",
         "security_confirmations.api_token_stored_as_secret"
@@ -313,7 +315,7 @@
         "platform_readiness.py.api_smoke.consult_plugin_redaction_smoke",
         "verify_final_artifacts.py"
       ],
-      "owner_verification": "平台端截图保存到 screenshots/13_sensitive_redaction.png，并确认无手机号原值。"
+      "owner_verification": "平台端截图保存到 screenshots/14_sensitive_redaction.png，并确认无手机号原值。"
     },
     {
       "id": "team_permission_boundary",
@@ -339,6 +341,7 @@
       ],
       "evidence_refs": [
         "configuration_evidence.team_permissions",
+        "acceptance_cases.team_permission_boundary",
         "security_confirmations.team_only_permissions",
         "security_confirmations.api_token_stored_as_secret"
       ],
@@ -385,18 +388,14 @@
         "configuration_evidence.employment_plugin",
         "configuration_evidence.notice_plugin",
         "configuration_evidence.consult_plugin",
-        "acceptance_cases.employment_analysis",
-        "acceptance_cases.notice_generation",
-        "acceptance_cases.consult_hit",
-        "acceptance_cases.consult_miss",
-        "acceptance_cases.sensitive_redaction"
+        "acceptance_cases.remote_plugin_chain_and_final_gate"
       ],
       "automated_checks": [
         "remote_platform_smoke.py",
         "platform_readiness.py --require-evidence --require-remote-smoke --require-clean",
         "final_product_gate.py"
       ],
-      "owner_verification": "保存 /tmp/zhifutong_remote_smoke.json、/tmp/zhifutong_platform_readiness_final.json 和 /tmp/zhifutong_final_product_gate.json。"
+      "owner_verification": "将远程冒烟报告复制到 platform_evidence/reports/remote_smoke.json，并保存 /tmp/zhifutong_platform_readiness_final.json 和 /tmp/zhifutong_final_product_gate.json。"
     }
   ]
 }

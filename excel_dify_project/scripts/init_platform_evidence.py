@@ -51,8 +51,9 @@ def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:
         f"- 生成时间：`{generated_at}`",
         f"- 证据 JSON：`{evidence_path.name}`",
         "- 截图目录：`screenshots/`",
+        "- 报告目录：`reports/`",
         "",
-        "截图前请先确认画面中没有 token、手机号、身份证号、邮箱、真实学生姓名、成员隐私或非公开材料。",
+        "截图或归档报告前请先确认没有 token、手机号、身份证号、邮箱、真实学生姓名、成员隐私或非公开材料。",
         "",
         "| 类型 | ID | 文件名 | 要证明什么 |",
         "| --- | --- | --- | --- |",
@@ -93,6 +94,7 @@ def init_evidence_package(
     output = output.expanduser()
     evidence_dir = output.parent
     screenshots_dir = evidence_dir / "screenshots"
+    reports_dir = evidence_dir / "reports"
     manifest_path = evidence_dir / "screenshot_manifest.md"
 
     if output.exists() and not force:
@@ -110,12 +112,14 @@ def init_evidence_package(
 
     evidence_dir.mkdir(parents=True, exist_ok=True)
     screenshots_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     manifest_path.write_text(build_screenshot_manifest(data, output), encoding="utf-8")
 
     return {
         "evidence": output,
         "screenshots": screenshots_dir,
+        "reports": reports_dir,
         "manifest": manifest_path,
     }
 
@@ -146,7 +150,7 @@ def main() -> int:
         return 1
 
     print("Platform evidence scaffold written:")
-    for label in ("evidence", "screenshots", "manifest"):
+    for label in ("evidence", "screenshots", "reports", "manifest"):
         print(f"- {label}: {paths[label]}")
     print("Next: capture real platform screenshots, mark statuses passed, then run validate_platform_evidence.py.")
     return 0

@@ -79,7 +79,7 @@ def file_state(base_dir: Path, relative_path: str) -> str:
         candidate.relative_to(base_dir.resolve())
     except ValueError:
         return "路径逃逸"
-    return "存在" if candidate.is_file() else "待补截图"
+    return "存在" if candidate.is_file() else "待补证据"
 
 
 def evidence_rows(
@@ -116,7 +116,7 @@ def evidence_rows(
         elif status == "not_applicable":
             next_action = "确认不适用理由已写入 notes。"
         else:
-            next_action = "在真实平台完成配置/用例，保存截图后将 status 改为 passed。"
+            next_action = "在真实平台完成配置/用例，保存证据文件后将 status 改为 passed。"
 
         rows.append(
             {
