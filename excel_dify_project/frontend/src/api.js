@@ -2,8 +2,50 @@ import axios from 'axios'
 
 // 与后端同源；生产环境 SPA 挂在 /app，API 仍是 /excel、/notice 等绝对路径。
 const http = axios.create({ timeout: 60000 })
+const TOKEN_KEY = 'zhifutong_api_token'
 
 export const SAMPLE_DATA_URL = '/sample-data/employment.xlsx'
+
+export function getApiToken() {
+  if (typeof window === 'undefined') return ''
+  const queryToken = new URLSearchParams(window.location.search).get('api_token')
+  if (queryToken) {
+    try {
+      window.sessionStorage.setItem(TOKEN_KEY, queryToken)
+    } catch {
+      // Ignore storage failures; the current URL token is still usable.
+    }
+    return queryToken
+  }
+  try {
+    return window.sessionStorage.getItem(TOKEN_KEY) || window.localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function withApiToken(url) {
+  const token = getApiToken()
+  if (!token || typeof window === 'undefined') return url
+  try {
+    const target = new URL(url, window.location.origin)
+    if (!target.searchParams.has('api_token')) target.searchParams.set('api_token', token)
+    return target.toString()
+  } catch {
+    const separator = String(url).includes('?') ? '&' : '?'
+    return `${url}${separator}api_token=${encodeURIComponent(token)}`
+  }
+}
+
+http.interceptors.request.use((config) => {
+  const token = getApiToken()
+  if (!token) return config
+  config.headers = config.headers || {}
+  if (!config.headers.Authorization && !config.headers.authorization) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
 
 export function errMessage(error, fallback = '请求失败，请稍后重试。') {
   return error?.response?.data?.message || error?.message || fallback

@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled, Download, MagicStick, RefreshLeft } from '@element-plus/icons-vue'
-import { analyzeExcel, fetchSampleFile, reviewBrief, polishBrief, errMessage } from '../api'
+import { analyzeExcel, fetchSampleFile, reviewBrief, polishBrief, errMessage, withApiToken } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 import EChart from '../components/EChart.vue'
 
@@ -361,8 +361,8 @@ const downloads = computed(() => {
   const d = result.value
   if (!d) return []
   const list = []
-  if (d.download_url) list.push({ label: '下载统计表 Excel', href: d.download_url })
-  if (d.brief_download_url) list.push({ label: '下载就业简报 Word', href: d.brief_download_url })
+  if (d.download_url) list.push({ label: '下载统计表 Excel', href: withApiToken(d.download_url) })
+  if (d.brief_download_url) list.push({ label: '下载就业简报 Word', href: withApiToken(d.brief_download_url) })
   return list
 })
 </script>

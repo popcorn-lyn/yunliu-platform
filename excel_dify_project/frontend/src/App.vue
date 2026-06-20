@@ -18,6 +18,7 @@ import ConsultView from './views/ConsultView.vue'
 import FilesView from './views/FilesView.vue'
 import KbView from './views/KbView.vue'
 import { demo, DEMO_STEPS, startDemo, stopDemo, nextStep, prevStep } from './demoStore'
+import { withApiToken } from './api'
 
 const menus = [
   { key: 'analysis', label: '就业数据分析', icon: DataLine, comp: AnalysisView },
@@ -30,6 +31,7 @@ const menus = [
 const active = ref('analysis')
 const current = computed(() => menus.find((m) => m.key === active.value)?.comp)
 const currentLabel = computed(() => menus.find((m) => m.key === active.value)?.label)
+const docsHref = computed(() => withApiToken('/docs'))
 
 // 窄屏（≤768px）改用抽屉菜单：侧边栏隐藏，顶栏出现汉堡按钮。
 const isNarrow = ref(false)
@@ -98,7 +100,7 @@ watch(
         </div>
         <div class="app__actions">
           <el-button type="primary" :icon="VideoPlay" :disabled="demo.active" @click="startDemo">一键演示</el-button>
-          <el-button link tag="a" href="/docs" target="_blank" rel="noreferrer">接口文档</el-button>
+          <el-button link tag="a" :href="docsHref" target="_blank" rel="noreferrer">接口文档</el-button>
         </div>
       </el-header>
 

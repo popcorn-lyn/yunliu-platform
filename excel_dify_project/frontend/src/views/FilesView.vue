@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Download } from '@element-plus/icons-vue'
-import { listFiles, errMessage } from '../api'
+import { listFiles, errMessage, withApiToken } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 
 const busy = ref(false)
@@ -15,7 +15,10 @@ const SCOPE_LABELS = {
   historical: '历史全部',
 }
 
-const files = computed(() => result.value?.files || [])
+const files = computed(() => (result.value?.files || []).map((file) => ({
+  ...file,
+  download_url: file.download_url ? withApiToken(file.download_url) : file.download_url,
+})))
 const count = computed(() => result.value?.count ?? 0)
 const scope = computed(() => {
   const s = result.value?.scope
