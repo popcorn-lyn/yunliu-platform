@@ -1,0 +1,125 @@
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+SCRIPT_PATH = PROJECT_ROOT / "scripts" / "platform_evidence_report.py"
+TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+
+
+def load_report_module():
+    spec = importlib.util.spec_from_file_location("platform_evidence_report", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def complete_evidence(tmp_path: Path) -> Path:
+    evidence_dir = tmp_path / "platform_evidence"
+    data = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
+    data["agent"].update(
+        {
+            "platform_app_id": "app-demo",
+            "configured_by": "team",
+            "configured_at": "2026-06-20T20:00:00+08:00",
+            "repo_commit": "abc1234",
+        }
+    )
+    data["security_confirmations"] = {
+        key: True for key in data["security_confirmations"]
+    }
+    for section_name in ("configuration_evidence", "acceptance_cases"):
+        for item in data[section_name]:
+            item["status"] = "passed"
+            item["notes"] = "已使用脱敏样例完成。"
+            for relative_path in item["evidence_files"]:
+                path = evidence_dir / relative_path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"redacted screenshot placeholder")
+
+    evidence_path = evidence_dir / "evidence.json"
+    evidence_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return evidence_path
+
+
+def test_platform_evidence_report_uses_template_when_evidence_is_missing(tmp_path):
+    report_module = load_report_module()
+    missing_evidence = tmp_path / "platform_evidence" / "evidence.json"
+
+    report = report_module.build_gap_report(missing_evidence)
+    markdown = report_module.render_markdown(report)
+
+    assert report["overall_status"] == "pending"
+    assert report["source_type"] == "template"
+    assert report["summaries"]["configuration_evidence"]["pending"] == 8
+    assert report["summaries"]["acceptance_cases"]["pending"] == 5
+    assert report["summaries"]["security_confirmations"]["pending"] == 6
+    assert "screenshots/01_agent_home.png" in markdown
+    assert "平台权限仅团队成员可见" in markdown
+    assert "尚未发现实际证据包" in markdown
+
+
+def test_platform_evidence_report_marks_complete_evidence_ready(tmp_path):
+    report_module = load_report_module()
+    evidence = complete_evidence(tmp_path)
+
+    report = report_module.build_gap_report(evidence)
+    markdown = report_module.render_markdown(report)
+
+    assert report["overall_status"] == "ready"
+    assert report["source_type"] == "evidence"
+    assert report["summaries"]["configuration_evidence"]["passed"] == 8
+    assert report["summaries"]["acceptance_cases"]["passed"] == 5
+    assert report["summaries"]["security_confirmations"]["passed"] == 6
+    assert "无待补项" in markdown
+    assert "待补截图" not in markdown
+
+
+def test_platform_evidence_report_cli_writes_markdown(tmp_path):
+    output_path = tmp_path / "evidence_report.md"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_PATH), "--output", str(output_path)],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Platform evidence gap report written" in result.stdout
+    assert output_path.is_file()
+    content = output_path.read_text(encoding="utf-8")
+    assert "# 智服通平台证据缺口报告" in content
+    assert "总体状态：`pending`" in content
+
+
+def test_platform_evidence_report_fail_on_incomplete(tmp_path):
+    output_path = tmp_path / "evidence_report.md"
+    missing_evidence = tmp_path / "platform_evidence" / "evidence.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--evidence",
+            str(missing_evidence),
+            "--output",
+            str(output_path),
+            "--fail-on-incomplete",
+        ],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    assert result.returncode == 1
+    assert output_path.is_file()
+    assert "Overall status: pending" in result.stdout

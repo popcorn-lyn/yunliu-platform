@@ -16,7 +16,7 @@
 
 - 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/app_config.json`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
 - 平台配置包：`docs/platform/app_config.json` 和 `docs/platform/code_blocks/` 提供可复制的系统提示词、推荐问题、知识库参数、工作流路由和 PHP 代码块；`scripts/export_platform_setup_bundle.py` 可导出单页复制包，`scripts/validate_platform_setup.py` 可校验配置包一致性。
-- 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/validate_platform_evidence.py` 可在提交前校验。
+- 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/platform_evidence_report.py` 可生成缺口报告，`scripts/validate_platform_evidence.py` 可在提交前校验。
 - 证据包初始化：`scripts/init_platform_evidence.py` 可生成被忽略的 `platform_evidence/evidence.json`、`screenshots/` 和截图清单，避免手工漏项。
 - 平台产品自检：`docs/PLATFORM_READINESS.md` 和 `scripts/platform_readiness.py` 可生成材料、插件、工作流、API 冒烟、发布安全和平台证据状态报告。
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md` 和 `scripts/remote_platform_smoke.py` 可用真实部署 `base_url` 验证平台将调用的后端链路，报告不输出 token。
@@ -38,6 +38,7 @@
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/validate_platform_setup.py
 ./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json
+./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
@@ -52,11 +53,12 @@
 - `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md` 可生成平台端单页复制包。
 - `./scripts/validate_platform_setup.py` 通过。
 - `./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json` 可生成待填写证据包和截图清单。
+- `./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md` 可生成待补配置、验收用例和安全确认报告。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，最终自检需通过 `--remote-smoke /tmp/zhifutong_remote_smoke.json` 纳入报告。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `190 passed`。
+- `pytest` 当前为 `194 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

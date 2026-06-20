@@ -25,6 +25,17 @@ cd excel_dify_project
 
 `platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。
 
+截图和用例填写过程中，可以随时生成缺口报告：
+
+```bash
+cd excel_dify_project
+./scripts/platform_evidence_report.py \
+  --evidence ../platform_evidence/evidence.json \
+  --output /tmp/zhifutong_platform_evidence_gap_report.md
+```
+
+缺口报告会列出配置证据、验收用例和安全确认的完成度；它不替代真实平台截图，只用于避免漏项。
+
 ## 2. 必填证据
 
 配置证据至少覆盖：
@@ -57,6 +68,7 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
+./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
 ```
 

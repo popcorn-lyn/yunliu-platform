@@ -35,7 +35,8 @@ docs/platform/code_blocks/decide_consult_handoff.php
 8. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
 9. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
 10. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
-11. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
+11. 运行 `platform_evidence_report.py` 生成缺口报告，确认截图、验收用例和安全确认没有漏项。
+12. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
 
 ## 2. 校验命令
 
@@ -51,6 +52,7 @@ cd excel_dify_project
 ```bash
 cd excel_dify_project
 ./scripts/init_platform_evidence.py
+./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ```
 
 远程后端已部署后运行：

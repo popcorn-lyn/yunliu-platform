@@ -276,10 +276,18 @@ cd excel_dify_project
 ./scripts/init_platform_evidence.py
 ```
 
+截图过程中可先生成缺口报告，确认还差哪些配置证据、验收用例和安全确认：
+
+```bash
+cd excel_dify_project
+./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
+```
+
 按本节截图逐项填写后，在最终提交前运行校验：
 
 ```bash
 cd excel_dify_project
+./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
 ```
 

@@ -42,6 +42,7 @@ def test_final_delivery_checklist_covers_release_safety():
     assert "Docker" in content
     assert "Dify" in content
     assert "init_platform_evidence.py" in content
+    assert "platform_evidence_report.py" in content
     assert "final_product_gate.py" in content
     assert "verify_final_artifacts.py" in content
     assert "export_platform_setup_bundle.py" in content
