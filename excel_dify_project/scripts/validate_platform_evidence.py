@@ -49,9 +49,27 @@ VALID_STATUSES = {"passed", "pending", "blocked", "not_applicable"}
 SENSITIVE_PATTERNS = {
     "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
     "api_token_assignment": re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*[^\s{}$]+"),
+    "api_key_assignment": re.compile(
+        r"(?:ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)\s*=\s*[^\s{}$]+"
+    ),
+    "private_key": re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"),
+    "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "github_token": re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b"),
+    "openai_style_api_key": re.compile(r"\bsk-[A-Za-z0-9]{32,}\b"),
+    "jwt_token": re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
     "phone_number": re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)"),
     "id_card": re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)"),
     "email": re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+}
+
+TEXT_EVIDENCE_SUFFIXES = {
+    ".json",
+    ".md",
+    ".txt",
+    ".csv",
+    ".yaml",
+    ".yml",
+    ".log",
 }
 
 
@@ -95,6 +113,33 @@ def validate_no_sensitive_strings(data: dict[str, Any], errors: list[str]) -> No
                 errors.append(f"{path} contains sensitive-looking value: {name}")
 
 
+def sensitive_pattern_names(text: str) -> list[str]:
+    return [
+        name
+        for name, pattern in SENSITIVE_PATTERNS.items()
+        if pattern.search(text)
+    ]
+
+
+def should_scan_evidence_text(path: Path) -> bool:
+    return path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES
+
+
+def validate_evidence_file_content(
+    relative_path: str,
+    resolved: Path,
+    errors: list[str],
+) -> None:
+    if not resolved.is_file() or not should_scan_evidence_text(resolved):
+        return
+    try:
+        content = resolved.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return
+    for name in sensitive_pattern_names(content):
+        errors.append(f"evidence file {relative_path} contains sensitive-looking value: {name}")
+
+
 def item_map(items: Any, field_name: str, errors: list[str]) -> dict[str, dict[str, Any]]:
     if not isinstance(items, list):
         errors.append(f"{field_name} must be a list")
@@ -135,6 +180,13 @@ def validate_evidence_files(
         if not isinstance(relative_path, str) or not relative_path.strip():
             errors.append(f"{field_name}.{item.get('id')} has an empty evidence path")
             continue
+        path_sensitive_names = sensitive_pattern_names(relative_path)
+        if path_sensitive_names:
+            errors.append(
+                f"{field_name}.{item.get('id')}.evidence_files contains sensitive-looking path: "
+                + ", ".join(path_sensitive_names)
+            )
+            continue
         try:
             resolved = resolve_inside_base(base_dir, relative_path)
         except RuntimeError as exc:
@@ -144,6 +196,7 @@ def validate_evidence_files(
         normalized.append(relative_path)
         if (status == "passed" or not allow_pending) and not resolved.is_file():
             errors.append(f"missing evidence file: {relative_path}")
+        validate_evidence_file_content(relative_path, resolved, errors)
     return normalized
 
 

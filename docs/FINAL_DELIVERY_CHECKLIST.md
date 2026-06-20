@@ -23,7 +23,7 @@
 - 平台证据和远程冒烟都完成后，执行 `./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`，只在 `overall_status=ready` 时生成最终 release 包。
 - 最终闸门会自动运行 `verify_final_artifacts.py`，确认 zip、证据和远程冒烟报告中没有真实 token/secret 泄露。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
-- 如需要提交平台截图证据和远程冒烟报告，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json` 打包。
+- 如需要提交平台截图证据和远程冒烟报告，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，校验证据 JSON、文本证据内容和证据文件路径无明显敏感值，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json` 打包。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
 - 保留 `main.py`、`mainback.py` 兼容入口，核心实现位于 `excel_dify_project/zhifutong/`。
 

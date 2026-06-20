@@ -24,7 +24,7 @@ cd excel_dify_project
 - `platform_evidence/reports/` 可用于保存脱敏后的远程冒烟报告等机器证据。
 - `platform_evidence/screenshot_manifest.md`
 
-`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图或报告，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。
+`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图或报告，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。`validate_platform_evidence.py` 会扫描证据 JSON、证据文件路径以及 `.json/.md/.txt/.csv/.yaml/.log` 文本证据内容；截图类二进制文件仍需人工确认脱敏。
 
 截图和用例填写过程中，可以随时生成缺口报告：
 
@@ -84,7 +84,7 @@ cd excel_dify_project
 - 所有必填配置项和验收用例状态为 `passed`。
 - `security_confirmations` 全部为 `true`。
 - 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录；截图放在 `screenshots/`，远程冒烟等机器证据可放在 `reports/`。
-- JSON 备注中不能出现明显 token、手机号、身份证号、邮箱等敏感内容。
+- JSON 备注、证据文件路径和文本证据内容中不能出现明显 token、API key、手机号、身份证号、邮箱等敏感内容。
 
 ## 4. 随交付包归档
 

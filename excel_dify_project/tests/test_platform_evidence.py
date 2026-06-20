@@ -106,3 +106,37 @@ def test_platform_evidence_rejects_sensitive_notes(tmp_path):
     _, _, errors = validator.validate_platform_evidence(evidence)
 
     assert any("bearer_token" in error for error in errors)
+
+
+def test_platform_evidence_rejects_sensitive_referenced_text_file(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    remote_report = evidence.parent / "reports" / "remote_smoke.json"
+    sensitive_phone = "13800138000"
+    remote_report.write_text(
+        json.dumps({"notes": "截图里出现手机号 " + sensitive_phone}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "evidence file reports/remote_smoke.json contains sensitive-looking value: phone_number" in rendered
+    assert sensitive_phone not in rendered
+
+
+def test_platform_evidence_rejects_sensitive_evidence_path_without_echoing_value(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    sensitive_phone = "13800138000"
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["configuration_evidence"][0]["evidence_files"] = [
+        "screenshots/" + sensitive_phone + "-agent-home.png"
+    ]
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "contains sensitive-looking path: phone_number" in rendered
+    assert sensitive_phone not in rendered
