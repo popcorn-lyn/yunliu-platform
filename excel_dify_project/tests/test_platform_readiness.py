@@ -24,6 +24,10 @@ def section_by_id(report: dict, section_id: str) -> dict:
     return {section["id"]: section for section in report["sections"]}[section_id]
 
 
+def check_by_id(section: dict, check_id: str) -> dict:
+    return {check["id"]: check for check in section["checks"]}[check_id]
+
+
 def complete_evidence(tmp_path: Path) -> Path:
     evidence_dir = tmp_path / "platform_evidence"
     data = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
@@ -84,7 +88,9 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
 
     assert report["overall_status"] == "repo_ready_platform_pending"
     assert section_by_id(report, "delivery_materials")["status"] == "pass"
-    assert section_by_id(report, "platform_assets")["status"] == "pass"
+    platform_assets = section_by_id(report, "platform_assets")
+    assert platform_assets["status"] == "pass"
+    assert check_by_id(platform_assets, "training_alignment_valid")["status"] == "pass"
     assert section_by_id(report, "api_smoke")["status"] == "pass"
     assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
     assert section_by_id(report, "platform_evidence")["status"] == "manual_required"

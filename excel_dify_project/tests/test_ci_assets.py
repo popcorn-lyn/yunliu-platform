@@ -13,6 +13,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert "set -euo pipefail" in content
     assert '"$PYTHON_BIN" -m pytest' in content
     assert '"$PYTHON_BIN" -m compileall main.py mainback.py zhifutong' in content
+    assert 'scripts/validate_training_alignment.py' in content
     assert 'scripts/validate_platform_setup.py' in content
     assert 'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json' in content
     assert "node --check static/app.js" in content
@@ -105,19 +106,28 @@ def test_remote_platform_smoke_script_and_doc_are_available():
 
 def test_platform_setup_package_validator_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_setup.py"
+    alignment_script = PROJECT_ROOT / "scripts" / "validate_training_alignment.py"
     export_script = PROJECT_ROOT / "scripts" / "export_platform_setup_bundle.py"
     config = REPO_ROOT / "docs" / "platform" / "app_config.json"
+    alignment_matrix = REPO_ROOT / "docs" / "platform" / "training_alignment.json"
+    alignment_doc = REPO_ROOT / "docs" / "PLATFORM_TRAINING_ALIGNMENT.md"
     doc = REPO_ROOT / "docs" / "PLATFORM_SETUP_PACKAGE.md"
     content = script.read_text(encoding="utf-8")
+    alignment_content = alignment_script.read_text(encoding="utf-8")
     export_content = export_script.read_text(encoding="utf-8")
 
     assert script.exists()
+    assert alignment_script.exists()
     assert export_script.exists()
     assert config.exists()
+    assert alignment_matrix.exists()
+    assert alignment_doc.exists()
     assert doc.exists()
     assert "Validate the copy-paste platform setup package" in content
     assert "REQUIRED_PLUGIN_IDS" in content
     assert "REQUIRED_CODE_BLOCKS" in content
+    assert "Validate alignment with the DLUT agent platform training requirements" in alignment_content
+    assert "REQUIRED_REQUIREMENT_IDS" in alignment_content
     assert "Export a single copy-paste platform setup bundle" in export_content
     assert "render_code_blocks" in export_content
 

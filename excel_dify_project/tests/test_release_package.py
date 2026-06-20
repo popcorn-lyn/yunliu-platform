@@ -45,6 +45,8 @@ def test_release_manifest_selects_safe_product_files_only():
 
     assert "docs/platform/openapi.json" in files
     assert "docs/platform/plugin_manifest.json" in files
+    assert "docs/platform/training_alignment.json" in files
+    assert "docs/PLATFORM_TRAINING_ALIGNMENT.md" in files
     assert "docs/PLATFORM_REMOTE_SMOKE.md" in files
     assert "excel_dify_project/frontend/dist/index.html" in files
     assert "excel_dify_project/sample_data/employment_sample_anonymized.xlsx" in files
@@ -55,6 +57,7 @@ def test_release_manifest_selects_safe_product_files_only():
     assert "excel_dify_project/scripts/preflight_release.py" in files
     assert "excel_dify_project/scripts/remote_platform_smoke.py" in files
     assert "excel_dify_project/scripts/verify_final_artifacts.py" in files
+    assert "excel_dify_project/scripts/validate_training_alignment.py" in files
     assert "excel_dify_project/zhifutong/app.py" in files
 
     joined = "\n".join(files)
@@ -106,6 +109,8 @@ def test_release_package_zip_contains_metadata(tmp_path):
         metadata_name = root + "RELEASE_CONTENTS.json"
 
         assert root + "docs/platform/openapi.json" in names
+        assert root + "docs/platform/training_alignment.json" in names
+        assert root + "docs/PLATFORM_TRAINING_ALIGNMENT.md" in names
         assert root + "docs/PLATFORM_REMOTE_SMOKE.md" in names
         assert root + "excel_dify_project/scripts/export_platform_setup_bundle.py" in names
         assert root + "excel_dify_project/scripts/final_product_gate.py" in names
@@ -113,6 +118,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + "excel_dify_project/scripts/platform_evidence_report.py" in names
         assert root + "excel_dify_project/scripts/remote_platform_smoke.py" in names
         assert root + "excel_dify_project/scripts/verify_final_artifacts.py" in names
+        assert root + "excel_dify_project/scripts/validate_training_alignment.py" in names
         assert root + "excel_dify_project/zhifutong/app.py" in names
         assert metadata_name in names
         assert not any("/咨询/" in name or "/简报/" in name for name in names)

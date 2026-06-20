@@ -1,0 +1,226 @@
+{
+  "schema_version": "zhifutong.training_alignment.v1",
+  "source_document": "大连理工大学--智能体培训.pdf",
+  "source_summary": "培训材料强调智能体是模型能力和应用层能力组成的完整应用，搭建路径包括四问、智能体配置、大模型、推荐问题、知识库、插件、代码块、工作流、调试发布、问答日志、统计分析和团队权限。",
+  "requirements": [
+    {
+      "id": "complete_agent_application",
+      "training_pages": [4, 5],
+      "requirement": "产品必须是围绕业务目标组织的完整智能体应用，而不是单纯的大模型问答或本地网页。",
+      "evidence": [
+        {
+          "path": "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
+          "keywords": ["模型能力 + 应用层能力", "完整应用", "平台侧"]
+        },
+        {
+          "path": "docs/DEFENSE_SCRIPT.md",
+          "keywords": ["不是单独做一个聊天机器人", "平台智能体 + API 插件支撑服务"]
+        }
+      ]
+    },
+    {
+      "id": "four_question_definition",
+      "training_pages": [11],
+      "requirement": "搭建前必须回答清楚谁来用、解决什么、输入什么、输出什么。",
+      "evidence": [
+        {
+          "path": "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
+          "keywords": ["谁来用", "解决什么", "输入什么", "输出什么"]
+        },
+        {
+          "path": "docs/FINAL_DELIVERY_CHECKLIST.md",
+          "keywords": ["谁来用、解决什么、输入什么、输出什么"]
+        }
+      ]
+    },
+    {
+      "id": "platform_primary_entry",
+      "training_pages": [7, 8],
+      "requirement": "最终演示入口应放在大工智能体平台，仓库提供插件、知识库和工作流支撑。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["https://chat.dlut.edu.cn/", "智服通学生服务中心智能体"]
+        },
+        {
+          "path": "docs/DEMO_SCRIPT.md",
+          "keywords": ["演示主入口是 `https://chat.dlut.edu.cn/` 平台", "本仓库的 FastAPI"]
+        }
+      ]
+    },
+    {
+      "id": "model_and_prompt_boundaries",
+      "training_pages": [15, 16, 17],
+      "requirement": "模型配置需要明确模型选择、温度、角色设定、输入输出边界和结构化意图判断。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["DeepSeek-R1", "Qwen3", "\"temperature\": 0.2", "不要编造政策"]
+        },
+        {
+          "path": "docs/PLATFORM_SETUP_PACKAGE.md",
+          "keywords": ["model.system_prompt", "温度建议设为 `0.2`"]
+        }
+      ]
+    },
+    {
+      "id": "recommended_questions",
+      "training_pages": [12],
+      "requirement": "平台智能体需要配置能覆盖核心场景的推荐问题。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["recommended_questions", "上传一份就业 Excel", "三方协议", "质量风险"]
+        },
+        {
+          "path": "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+          "keywords": ["建议配置 6 个推荐问题"]
+        }
+      ]
+    },
+    {
+      "id": "knowledge_base_quality",
+      "training_pages": [18, 19, 22, 26],
+      "requirement": "知识库必须资料清晰、版本明确、检索参数可配置，并清理个人隐私和敏感材料。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["智服通知识库", "top_k", "top_show", "min_reranked", "删除真实姓名"]
+        },
+        {
+          "path": "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+          "keywords": ["旧版本和新版本没有混放", "删除真实姓名、学号、身份证号、手机号、邮箱"]
+        }
+      ]
+    },
+    {
+      "id": "plugin_api_integration",
+      "training_pages": [27, 28, 29],
+      "requirement": "插件/API 节点需要有清晰输入参数、输出参数、鉴权和分支约束。",
+      "evidence": [
+        {
+          "path": "docs/platform/plugin_manifest.json",
+          "keywords": ["employment_analyze", "notice_generate", "consult_ask", "inputs", "outputs"]
+        },
+        {
+          "path": "docs/platform/openapi.json",
+          "keywords": ["/excel/analyze", "/notice/generate", "/consult/ask", "ZhifutongBearer"]
+        },
+        {
+          "path": "docs/PLATFORM_PLUGIN_SPEC.md",
+          "keywords": ["插件清单", "请求", "输出映射", "平台发布前检查"]
+        }
+      ]
+    },
+    {
+      "id": "code_block_processing",
+      "training_pages": [30],
+      "requirement": "代码块只处理字段提取、格式转换、条件判断和 JSON 输出，不重写核心业务统计。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["code_blocks", "extract_employment_summary", "normalize_notice_metadata", "decide_consult_handoff"]
+        },
+        {
+          "path": "docs/platform/code_blocks/extract_employment_summary.php",
+          "keywords": ["<?php", "json_encode", "human_review_required"]
+        },
+        {
+          "path": "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
+          "keywords": ["平台代码块适合承担轻量处理", "过滤输出字段", "判断分支条件"]
+        }
+      ]
+    },
+    {
+      "id": "workflow_orchestration",
+      "training_pages": [32, 33, 34],
+      "requirement": "工作流应通过节点编排完成意图判断、插件调用、知识库检索、选择器分支和结束节点展示。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["intent_prompt", "employment_analysis", "notice_generation", "consult_qa", "fallback"]
+        },
+        {
+          "path": "docs/dify/WORKFLOW_BLUEPRINT.md",
+          "keywords": ["start_phase5", "route_by_selected_app", "cond_consult_retrieval_gate", "human_consult_handoff"]
+        },
+        {
+          "path": "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+          "keywords": ["工作流配置", "就业数据分析分支", "通知生成分支", "咨询问答分支"]
+        }
+      ]
+    },
+    {
+      "id": "debug_publish_and_acceptance",
+      "training_pages": [12],
+      "requirement": "产品需要支持调试、发布前自检、远程冒烟、最终闸门和可复现交付包。",
+      "evidence": [
+        {
+          "path": "docs/PLATFORM_READINESS.md",
+          "keywords": ["平台产品自检", "repo_ready_platform_pending", "overall_status=ready"]
+        },
+        {
+          "path": "docs/PLATFORM_REMOTE_SMOKE.md",
+          "keywords": ["远程平台冒烟", "`base_url`", "ready"]
+        },
+        {
+          "path": "docs/FINAL_PRODUCT_GATE.md",
+          "keywords": ["最终产品闸门", "final_product_gate.py", "overall_status=ready"]
+        }
+      ]
+    },
+    {
+      "id": "logs_statistics_and_audit",
+      "training_pages": [5, 12],
+      "requirement": "应用层能力要考虑问答日志、统计分析、使用记录和安全运营，不记录敏感原文。",
+      "evidence": [
+        {
+          "path": "docs/SECURITY_AUDIT.md",
+          "keywords": ["审计日志", "不记录", "consult.ask", "auth.failed"]
+        },
+        {
+          "path": "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
+          "keywords": ["问答日志和统计分析", "安全边界"]
+        }
+      ]
+    },
+    {
+      "id": "team_only_permissions",
+      "training_pages": [41],
+      "requirement": "参赛期间所有模块权限只开放给本团队成员。",
+      "evidence": [
+        {
+          "path": "docs/platform/app_config.json",
+          "keywords": ["team_only_during_competition"]
+        },
+        {
+          "path": "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+          "keywords": ["发布范围设置为本团队成员", "团队权限设置"]
+        },
+        {
+          "path": "docs/platform/evidence_template.json",
+          "keywords": ["team_permissions", "team_only_permissions"]
+        }
+      ]
+    },
+    {
+      "id": "platform_evidence_package",
+      "training_pages": [12, 41],
+      "requirement": "真实平台配置必须有截图证据、验收用例、安全确认和最终自检，不用仓库材料冒充平台完成。",
+      "evidence": [
+        {
+          "path": "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
+          "keywords": ["真实平台页面", "必填证据", "安全确认"]
+        },
+        {
+          "path": "excel_dify_project/scripts/platform_evidence_report.py",
+          "keywords": ["platform evidence gap report", "fail-on-incomplete"]
+        },
+        {
+          "path": "excel_dify_project/scripts/final_product_gate.py",
+          "keywords": ["Run the final Zhifutong product gate", "require-evidence", "require-remote-smoke"]
+        }
+      ]
+    }
+  ]
+}

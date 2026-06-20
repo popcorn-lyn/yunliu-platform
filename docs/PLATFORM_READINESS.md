@@ -40,6 +40,7 @@ repo_ready_platform_pending
 
 - 交付材料是否齐全：平台搭建指南、配置清单、插件规格、OpenAPI、工作流蓝图、安全基线、部署说明等。
 - 平台资产是否可读：配置包、插件 manifest、OpenAPI、工作流 JSON、证据模板和代码块素材。
+- 培训要求是否可追溯：`training_alignment.json` 将培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限映射到仓库证据。
 - API 插件是否可跑：`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
 - 远程插件链路是否可验证：`remote_platform_smoke.py` 可用真实部署地址检查状态、就业分析、通知生成和咨询问答。
 - 发布安全是否通过：`preflight_release.py` 和 Git 工作区状态。

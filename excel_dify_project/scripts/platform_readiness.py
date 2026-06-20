@@ -27,11 +27,13 @@ REQUIRED_DELIVERY_FILES = [
     "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
     "docs/PLATFORM_READINESS.md",
     "docs/PLATFORM_REMOTE_SMOKE.md",
+    "docs/PLATFORM_TRAINING_ALIGNMENT.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/platform/app_config.json",
     "docs/platform/plugin_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/evidence_template.json",
+    "docs/platform/training_alignment.json",
     "docs/dify/WORKFLOW_BLUEPRINT.md",
     "docs/dify/API_VARIABLES.md",
     "docs/dify/workflow_blueprint.json",
@@ -124,6 +126,21 @@ def check_platform_assets() -> dict[str, Any]:
     workflow_path = REPO_ROOT / "docs" / "dify" / "workflow_blueprint.json"
     evidence_template = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
     app_config = REPO_ROOT / "docs" / "platform" / "app_config.json"
+
+    try:
+        from scripts.validate_training_alignment import validate_training_alignment
+
+        errors = validate_training_alignment()
+        checks.append(
+            check_item(
+                "training_alignment_valid",
+                "培训要求对齐矩阵可校验",
+                "pass" if not errors else "fail",
+                {"errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("training_alignment_readable", "培训要求对齐矩阵可读取", "fail", {"error": str(exc)}))
 
     try:
         from scripts.validate_platform_setup import validate_platform_setup

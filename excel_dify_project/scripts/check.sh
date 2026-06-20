@@ -19,6 +19,7 @@ cd "$PROJECT_DIR"
 
 "$PYTHON_BIN" -m pytest
 env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.py mainback.py zhifutong
+"$PYTHON_BIN" scripts/validate_training_alignment.py
 "$PYTHON_BIN" scripts/validate_platform_setup.py
 "$PYTHON_BIN" scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 node --check static/app.js
