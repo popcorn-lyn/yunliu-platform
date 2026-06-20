@@ -76,6 +76,19 @@ def test_duplicate_record_report_hides_student_id_value():
     assert all("值已隐藏" in value for value in duplicate_values)
 
 
+def test_duplicate_detection_requires_reliable_identity_field():
+    df = pd.DataFrame(
+        [
+            {"学院": "合成学院A", "培养层次": "本科", "就业去向": "签就业协议形式就业"},
+            {"学院": "合成学院A", "培养层次": "本科", "就业去向": "签就业协议形式就业"},
+        ]
+    )
+
+    report = build_data_quality_report(df)
+
+    assert "重复记录" not in set(report["issue_type"])
+
+
 def test_abnormal_detection_covers_required_anomaly_types():
     prepared = prepare_dataframe(synthetic_employment_df())
 

@@ -46,6 +46,16 @@ KNOWN_DEGREES = {"本科", "硕士", "博士", "专科"}
 IMPLEMENTED_CATEGORIES = {"就业", "升学", "出国出境"}
 EXPLICIT_UNREGISTERED_VALUES = {"无", "空", "None", "nan"}
 EXPLICIT_UNREGISTERED_KEYWORDS = ["未登记", "未填报"]
+RELIABLE_DUPLICATE_KEYS = (
+    "学号",
+    "学生学号",
+    "身份证号",
+    "身份证",
+    "证件号",
+    "手机号",
+    "联系电话",
+    "邮箱",
+)
 
 
 def analyze_data_quality(df: pd.DataFrame, top_n: int = 5) -> Dict[str, Any]:
@@ -561,21 +571,17 @@ def _is_unrecognized_destination(value: Any) -> bool:
 
 
 def _duplicate_mask(df: pd.DataFrame) -> pd.Series:
-    if "学号" in df.columns:
-        student_id = df["学号"].fillna("").astype(str).str.strip()
-        return student_id.ne("") & student_id.duplicated(keep=False)
+    for column in RELIABLE_DUPLICATE_KEYS:
+        if column in df.columns:
+            values = df[column].fillna("").astype(str).str.strip()
+            if values.ne("").any():
+                return values.ne("") & values.duplicated(keep=False)
 
-    subset = [col for col in ["学院名称", "学历", "毕业去向简称"] if col in df.columns]
-    if not subset:
-        return df.duplicated(keep=False)
-    return df.duplicated(subset=subset, keep=False)
+    return pd.Series(False, index=df.index)
 
 
 def _duplicate_value(row: pd.Series) -> str:
-    if "学号" in row and str(row.get("学号", "")).strip():
-        return "学号重复（值已隐藏）"
-    return "学院名称={}; 学历={}; 毕业去向简称={}".format(
-        row.get("学院名称", ""),
-        row.get("学历", ""),
-        row.get("毕业去向简称", ""),
-    )
+    for column in RELIABLE_DUPLICATE_KEYS:
+        if column in row and str(row.get(column, "")).strip():
+            return f"{column}重复（值已隐藏）"
+    return "可靠唯一标识重复（值已隐藏）"

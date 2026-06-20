@@ -59,8 +59,12 @@ def classify_destination(value: Any) -> str:
     if text == "":
         return "未登记"
 
-    # 明确未登记
-    if any(k in text for k in ["未登记", "未填报", "无", "空", "None", "nan"]):
+    normalized_text = text.lower()
+
+    # 明确未登记；"无"/"空" 只做精确匹配，避免误伤"无就业意愿""空白三方已就业"等业务状态。
+    if text in {"无", "空"} or normalized_text in {"none", "nan"}:
+        return "未登记"
+    if any(k in text for k in ["未登记", "未填报"]):
         return "未登记"
 
     # 出国出境：优先判断，避免“境外升学”被归入升学
@@ -97,6 +101,8 @@ def classify_destination(value: Any) -> str:
     # 待就业 / 未落实
     if any(k in text for k in [
         "待就业",
+        "暂无就业",
+        "无就业",
         "求职中",
         "拟就业",
         "未就业",
