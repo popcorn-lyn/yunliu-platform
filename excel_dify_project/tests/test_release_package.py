@@ -67,6 +67,7 @@ def test_release_manifest_selects_safe_product_files_only():
     assert "excel_dify_project/scripts/remote_platform_smoke.py" in files
     assert "excel_dify_project/scripts/validate_platform_contract.py" in files
     assert "excel_dify_project/scripts/validate_env_template.py" in files
+    assert "excel_dify_project/scripts/validate_frontend_dist.py" in files
     assert "excel_dify_project/scripts/verify_release_package.py" in files
     assert "excel_dify_project/scripts/verify_final_artifacts.py" in files
     assert "excel_dify_project/scripts/validate_training_alignment.py" in files
@@ -135,6 +136,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + "excel_dify_project/scripts/remote_platform_smoke.py" in names
         assert root + "excel_dify_project/scripts/validate_platform_contract.py" in names
         assert root + "excel_dify_project/scripts/validate_env_template.py" in names
+        assert root + "excel_dify_project/scripts/validate_frontend_dist.py" in names
         assert root + "excel_dify_project/scripts/verify_release_package.py" in names
         assert root + "excel_dify_project/scripts/verify_final_artifacts.py" in names
         assert root + "excel_dify_project/scripts/validate_training_alignment.py" in names

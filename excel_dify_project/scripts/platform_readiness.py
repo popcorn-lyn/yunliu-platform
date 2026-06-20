@@ -131,6 +131,21 @@ def check_platform_assets() -> dict[str, Any]:
     app_config = REPO_ROOT / "docs" / "platform" / "app_config.json"
 
     try:
+        from zhifutong.frontend_dist import validate_frontend_dist
+
+        findings = validate_frontend_dist(PROJECT_ROOT / "frontend" / "dist")
+        checks.append(
+            check_item(
+                "frontend_dist_valid",
+                "Vue 工作台构建产物引用完整",
+                "pass" if not findings else "fail",
+                {"findings": [finding.format() for finding in findings]},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("frontend_dist_valid", "Vue 工作台构建产物引用完整", "fail", {"error": str(exc)}))
+
+    try:
         from scripts.validate_training_alignment import validate_training_alignment
 
         errors = validate_training_alignment()

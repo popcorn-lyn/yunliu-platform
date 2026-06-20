@@ -119,7 +119,7 @@ npm run build    # 构建到 frontend/dist（已纳入版本库，演示机无�
 ```
 
 - `frontend/dist/` 已提交，`git clone` 后仅需安装 Python 依赖并启动 FastAPI，即可在 `/app` 看到新版工作台。
-- 修改前端源码后，需重新 `npm run build` 生成 `dist` 并提交。
+- 修改前端源码后，需重新 `npm run build` 生成 `dist`，再运行 `./scripts/validate_frontend_dist.py` 确认构建产物引用完整并随提交入库。
 - `frontend/scripts/shoot.mjs` 为前端可视化自检工具（复用本机 Chrome 截图）。
 
 ## 部署

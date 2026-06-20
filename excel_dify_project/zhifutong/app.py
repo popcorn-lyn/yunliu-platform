@@ -32,6 +32,7 @@ from .consult import (
 )
 from .data_quality import analyze_data_quality
 from .documents import make_simple_docx
+from .frontend_dist import validate_frontend_dist
 from .llm import polish_text
 from .employment import (
     beautify_excel,
@@ -193,6 +194,7 @@ async def demo_status():
 
 def build_readiness_checks() -> list[dict[str, Any]]:
     sample_path = settings.sample_data_dir / "employment_sample_anonymized.xlsx"
+    frontend_findings = validate_frontend_dist(settings.frontend_dist)
     checks = [
         {
             "id": "sample_data",
@@ -207,7 +209,8 @@ def build_readiness_checks() -> list[dict[str, Any]]:
         {
             "id": "frontend_build",
             "label": "Vue 工作台构建产物",
-            "status": "pass" if (settings.frontend_dist / "index.html").is_file() else "fail",
+            "status": "pass" if not frontend_findings else "fail",
+            "details": {"findings": [finding.format() for finding in frontend_findings]},
         },
         {
             "id": "output_dir",

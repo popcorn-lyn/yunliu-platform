@@ -114,7 +114,7 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 
 ### GET /readyz
 
-就绪探针，确认演示样例、静态工作台、Vue 构建产物、输出目录和审计日志目录可用。全部通过时返回 HTTP 200；任一失败时返回 HTTP 503。
+就绪探针，确认演示样例、静态工作台、Vue 构建产物及其引用资源、输出目录和审计日志目录可用。全部通过时返回 HTTP 200；任一失败时返回 HTTP 503。
 
 ```json
 {
@@ -123,7 +123,7 @@ X-Zhifutong-Resource-Scope: college:computer:2026
   "version": "3.1.0",
   "checks": [
     {"id": "sample_data", "label": "脱敏就业样例数据", "status": "pass"},
-    {"id": "frontend_build", "label": "Vue 工作台构建产物", "status": "pass"}
+    {"id": "frontend_build", "label": "Vue 工作台构建产物", "status": "pass", "details": {"findings": []}}
   ],
   "api_auth_enabled": true
 }

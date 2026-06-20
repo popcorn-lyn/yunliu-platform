@@ -16,6 +16,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert 'scripts/validate_training_alignment.py' in content
     assert 'scripts/validate_product_acceptance_matrix.py' in content
     assert 'scripts/validate_env_template.py' in content
+    assert 'scripts/validate_frontend_dist.py' in content
     assert 'scripts/validate_platform_setup.py' in content
     assert 'scripts/validate_platform_contract.py' in content
     assert 'scripts/audit_deployment_config.py --profile local' in content
@@ -54,16 +55,19 @@ def test_release_package_script_and_manifest_are_available():
     gate_script = PROJECT_ROOT / "scripts" / "final_product_gate.py"
     verify_script = PROJECT_ROOT / "scripts" / "verify_final_artifacts.py"
     package_verify_script = PROJECT_ROOT / "scripts" / "verify_release_package.py"
+    frontend_dist_script = PROJECT_ROOT / "scripts" / "validate_frontend_dist.py"
     manifest = REPO_ROOT / "docs" / "release_manifest.json"
     content = script.read_text(encoding="utf-8")
     gate_content = gate_script.read_text(encoding="utf-8")
     verify_content = verify_script.read_text(encoding="utf-8")
     package_verify_content = package_verify_script.read_text(encoding="utf-8")
+    frontend_dist_content = frontend_dist_script.read_text(encoding="utf-8")
 
     assert script.exists()
     assert gate_script.exists()
     assert verify_script.exists()
     assert package_verify_script.exists()
+    assert frontend_dist_script.exists()
     assert manifest.exists()
     assert "Build a curated Zhifutong release package" in content
     assert "select_release_files" in content
@@ -75,6 +79,8 @@ def test_release_package_script_and_manifest_are_available():
     assert "Scan final Zhifutong artifacts for token and secret leakage" in verify_content
     assert "Verify a Zhifutong release zip" in package_verify_content
     assert "RELEASE_CONTENTS.json" in package_verify_content
+    assert "Validate the built Vue frontend dist before release" in frontend_dist_content
+    assert "validate_frontend_dist" in frontend_dist_content
 
 
 def test_platform_evidence_validator_and_template_are_available():

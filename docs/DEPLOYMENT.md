@@ -52,7 +52,7 @@ Compose 默认行为：
 - 容器监听 `0.0.0.0:8010`，宿主机端口可用 `ZHIFUTONG_PORT` 调整。
 - `outputs/` 和 `logs/` 使用 Docker named volume，避免运行产物进入 Git。
 - 审计日志默认写入 `logs/audit.log`，保留 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 天。
-- Compose healthcheck 使用 `/readyz`，会检查脱敏样例、工作台构建、输出目录和审计日志目录是否可用。
+- Compose healthcheck 使用 `/readyz`，会检查脱敏样例、工作台构建及引用资源、输出目录和审计日志目录是否可用。
 - 未设置 `ZHIFUTONG_API_TOKEN` 时 Compose 会拒绝启动。
 
 ## 3. 关键环境变量

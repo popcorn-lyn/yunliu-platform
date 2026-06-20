@@ -1,3 +1,5 @@
+import re
+
 from fastapi.testclient import TestClient
 
 from zhifutong.app import app
@@ -31,6 +33,19 @@ def test_spa_app_served_from_build():
     assert response.status_code == 200
     assert '<div id="app">' in response.text
     assert "/app/assets/" in response.text
+
+
+def test_spa_referenced_build_assets_are_served():
+    client = TestClient(app)
+
+    response = client.get("/app/")
+    refs = re.findall(r'(?:src|href)="(/app/[^"]+\.(?:css|js|svg))"', response.text)
+
+    assert refs
+    for ref in refs:
+        asset = client.get(ref)
+        assert asset.status_code == 200
+        assert asset.content
 
 
 def test_static_assets_are_served():
@@ -82,6 +97,8 @@ def test_health_and_readiness_probes_are_public_and_stable():
         "output_dir",
         "audit_log_dir",
     }
+    frontend_check = {item["id"]: item for item in payload["checks"]}["frontend_build"]
+    assert frontend_check["details"]["findings"] == []
     assert all(item["status"] == "pass" for item in payload["checks"])
 
 
