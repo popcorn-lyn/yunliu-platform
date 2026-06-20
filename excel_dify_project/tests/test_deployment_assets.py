@@ -35,6 +35,7 @@ def test_compose_requires_token_and_keeps_runtime_data_in_named_volumes():
     compose = read_project_file("docker-compose.yml")
 
     assert "ZHIFUTONG_API_TOKEN: \"${ZHIFUTONG_API_TOKEN:?" in compose
+    assert "ZHIFUTONG_TRUST_PROXY_HEADERS: \"${ZHIFUTONG_TRUST_PROXY_HEADERS:-0}\"" in compose
     assert "ZHIFUTONG_EXPORT_RAW_DETAIL: \"${ZHIFUTONG_EXPORT_RAW_DETAIL:-0}\"" in compose
     assert "ZHIFUTONG_AUDIT_RETENTION_DAYS: \"${ZHIFUTONG_AUDIT_RETENTION_DAYS:-30}\"" in compose
     assert "zhifutong_outputs:/app/outputs" in compose

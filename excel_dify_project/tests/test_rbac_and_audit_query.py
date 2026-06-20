@@ -22,6 +22,7 @@ class RbacSettings:
         self.allow_historical_outputs = False
         self.api_token = "expected-token"
         self.default_role = "employment_admin"
+        self.trust_proxy_headers = False
         self.export_raw_detail = False
         self.max_upload_size_mb = 20
         self.debug_errors = False
@@ -107,6 +108,7 @@ def test_employment_admin_can_list_files_but_cannot_query_audit_events(tmp_path,
 
 def test_auditor_can_query_sanitized_audit_events(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
+    settings.default_role = "auditor"
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
     write_event(
@@ -143,8 +145,48 @@ def test_auditor_can_query_sanitized_audit_events(tmp_path, monkeypatch):
     assert payload["events"][0]["metadata"]["upload_file_name"]["suffix"] == ".xlsx"
 
 
+def test_role_header_cannot_elevate_when_proxy_headers_are_not_trusted(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "auditor",
+        },
+    )
+
+    assert response.status_code == 403
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["event"] == "rbac.denied"
+    assert records[-1]["role"] == "employment_admin"
+
+
+def test_trusted_proxy_header_can_supply_auditor_role(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.trust_proxy_headers = True
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "auditor",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+
 def test_admin_audit_query_supports_event_filter_and_limit(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
+    settings.default_role = "admin"
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
     write_event(settings.audit_log_file, "files.list", datetime(2026, 6, 15, 12, 0, 0), count=1)
@@ -205,6 +247,7 @@ def build_scope_test_workbook() -> bytes:
 
 def test_auditor_can_query_audit_summary_without_sensitive_values(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
+    settings.default_role = "auditor"
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
     now = datetime.now()
@@ -278,6 +321,7 @@ def test_employment_admin_cannot_query_audit_summary(tmp_path, monkeypatch):
 
 def test_college_operator_cannot_generate_full_employment_analysis(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
+    settings.default_role = "college_operator"
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
 
@@ -299,6 +343,8 @@ def test_college_operator_cannot_generate_full_employment_analysis(tmp_path, mon
 
 def test_college_operator_file_access_requires_matching_resource_scope(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
+    settings.default_role = "college_operator"
+    settings.trust_proxy_headers = True
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
     app_module.GENERATED_FILES.clear()
@@ -365,6 +411,8 @@ def test_college_operator_file_access_requires_matching_resource_scope(tmp_path,
 
 def test_college_operator_analyze_filters_rows_to_authorized_college_scope(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
+    settings.default_role = "college_operator"
+    settings.trust_proxy_headers = True
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
     app_module.GENERATED_FILES.clear()

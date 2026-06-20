@@ -39,7 +39,7 @@ X-API-Token: <token>
 X-Zhifutong-Role: auditor
 ```
 
-支持角色：`admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor`。未传角色时使用 `ZHIFUTONG_DEFAULT_ROLE`，默认 `employment_admin`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，且角色应由可信后端或网关注入，不能直接信任公网用户自填 header。
+支持角色：`admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor`。未传角色时使用 `ZHIFUTONG_DEFAULT_ROLE`，默认 `employment_admin`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`。启用 API token 后，服务默认忽略客户端自传的角色 header；只有在可信代理已剥离外部同名 header 并重新注入角色时，才可设置 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 接受这些 header。
 
 ### 资源范围方式
 
@@ -54,7 +54,7 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 - `college_operator` 只能查看和下载与 `X-Zhifutong-Resource-Scope` 匹配的当前会话文件。
 - 中文学院名建议通过 `?college_scope=计算机学院` 查询参数传入；header 更适合 ASCII 范围标识。
 - 资源范围原文不会写入审计日志；审计只保留范围哈希、长度和是否存在。
-- 公开部署时角色和资源范围都应由可信身份层注入，不能直接信任公网用户自填 header。
+- 启用 API token 后，资源范围 header 和授权查询参数默认不参与授权；公开部署时角色和资源范围都应由可信身份层注入，并设置 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 后才会生效。
 
 ### 通用成功响应
 

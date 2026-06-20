@@ -130,7 +130,7 @@ npm run build    # 构建到 frontend/dist（已纳入版本库，演示机无�
 
 - `outputs/`、日志、缓存和虚拟环境已加入 `.gitignore`，避免把运行产物和可能含学生数据的文件提交到仓库。
 - `ZHIFUTONG_API_TOKEN` 留空时保持本地演示兼容；配置后会保护上传、文件列表、下载和接口文档。
-- 基础 RBAC 已接入，`admin` 和 `auditor` 可以访问 `/audit/events`；公开部署时必须配置 API token，并由可信网关或后端设置角色。
+- 基础 RBAC 已接入，`admin` 和 `auditor` 可以访问 `/audit/events`；公开部署时必须配置 API token，并由可信网关或后端设置角色。启用 API token 后，默认不信任客户端自传角色/范围 header；只有设置 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入的角色和范围。
 - `/files` 默认只展示当前服务进程启动后生成的文件，不展示历史输出。
 - `/download/{filename}` 默认只允许下载当前服务进程生成的 `.xlsx` 和 `.docx` 文件。
 - `/sample-data/employment.xlsx` 只提供仓库内置脱敏合成样例，不用于真实学生数据分发。
@@ -153,6 +153,7 @@ ZHIFUTONG_ALLOWED_ORIGINS=http://127.0.0.1:8010,http://localhost:8010
 ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0
 ZHIFUTONG_API_TOKEN=
 ZHIFUTONG_DEFAULT_ROLE=employment_admin
+ZHIFUTONG_TRUST_PROXY_HEADERS=0
 ZHIFUTONG_OUTPUT_TTL_HOURS=24
 ZHIFUTONG_EXPORT_RAW_DETAIL=0
 ZHIFUTONG_AUDIT_LOG_ENABLED=1

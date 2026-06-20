@@ -60,7 +60,8 @@ Compose 默认行为：
 | --- | --- | --- |
 | `ZHIFUTONG_API_TOKEN` | 空 | 必须设置真实随机密钥 |
 | `ZHIFUTONG_ALLOWED_ORIGINS` | 本地地址 | 改为明确 HTTPS 域名 |
-| `ZHIFUTONG_DEFAULT_ROLE` | `employment_admin` | 由可信网关或后端注入角色 |
+| `ZHIFUTONG_DEFAULT_ROLE` | `employment_admin` | 默认服务端角色；不要依赖公网请求自传角色 |
+| `ZHIFUTONG_TRUST_PROXY_HEADERS` | `0` | 仅在可信代理剥离外部同名 header 并重新注入角色/范围时设为 `1` |
 | `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS` | `0` | 保持关闭 |
 | `ZHIFUTONG_EXPORT_RAW_DETAIL` | `0` | 保持关闭，确需开启时走审批 |
 | `ZHIFUTONG_OUTPUT_TTL_HOURS` | `24` | 按演示或部署要求设置短期留存 |

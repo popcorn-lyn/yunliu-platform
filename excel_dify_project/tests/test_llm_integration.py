@@ -341,6 +341,7 @@ class ImportSettings:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.api_token = ""
         self.default_role = "consult_admin"
+        self.trust_proxy_headers = False
         self.audit_log_enabled = True
         self.audit_log_file = root / "logs" / "audit.log"
         self.audit_retention_days = 30
@@ -409,6 +410,7 @@ def test_consult_import_rejects_unsupported_suffix(tmp_path, monkeypatch):
 def test_consult_import_denies_non_manager_role_when_token_configured(tmp_path, monkeypatch):
     settings = ImportSettings(tmp_path)
     settings.api_token = "secret-token"
+    settings.default_role = "employment_admin"
     monkeypatch.setattr(security, "settings", settings)
     monkeypatch.setattr(app_module, "settings", settings)
     monkeypatch.setattr(consult, "settings", settings)

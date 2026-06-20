@@ -45,6 +45,7 @@ class Settings:
     allow_historical_outputs: bool = _bool_env("ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS")
     api_token: str = os.getenv("ZHIFUTONG_API_TOKEN", "").strip()
     default_role: str = os.getenv("ZHIFUTONG_DEFAULT_ROLE", "employment_admin").strip()
+    trust_proxy_headers: bool = _bool_env("ZHIFUTONG_TRUST_PROXY_HEADERS")
     output_ttl_hours: int = _int_env("ZHIFUTONG_OUTPUT_TTL_HOURS", 24)
     export_raw_detail: bool = _bool_env("ZHIFUTONG_EXPORT_RAW_DETAIL")
     audit_log_enabled: bool = _bool_env("ZHIFUTONG_AUDIT_LOG_ENABLED", True)

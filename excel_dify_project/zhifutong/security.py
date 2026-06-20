@@ -185,12 +185,23 @@ def normalize_role(role: Any) -> str:
     return "employment_admin"
 
 
+def trust_request_authorization_context() -> bool:
+    """Whether role/scope headers or query params may affect authorization."""
+
+    return bool(
+        not settings.api_auth_enabled
+        or getattr(settings, "trust_proxy_headers", False)
+    )
+
+
 def resolve_request_role(request: Request) -> str:
-    role = request.headers.get("x-zhifutong-role") or getattr(
+    role = getattr(
         settings,
         "default_role",
         "employment_admin",
     )
+    if trust_request_authorization_context():
+        role = request.headers.get("x-zhifutong-role") or role
     return normalize_role(role)
 
 
@@ -311,6 +322,8 @@ def normalize_resource_scope(value: Any) -> str:
 
 
 def resolve_request_resource_scope(request: Request) -> str:
+    if not trust_request_authorization_context():
+        return ""
     return normalize_resource_scope(
         request.headers.get("x-zhifutong-resource-scope")
         or request.query_params.get("resource_scope")
@@ -319,6 +332,8 @@ def resolve_request_resource_scope(request: Request) -> str:
 
 
 def resolve_request_college_scope(request: Request) -> tuple[str, ...]:
+    if not trust_request_authorization_context():
+        return ()
     value = (
         request.headers.get("x-zhifutong-college-scope")
         or request.query_params.get("college_scope")
