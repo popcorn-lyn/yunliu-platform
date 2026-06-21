@@ -957,11 +957,19 @@ GET /files
   "files": [
     {
       "filename": "毕业去向正式统计_20260615_103000_ab12cd34.xlsx",
+      "display_name": "统计表 Excel（2026-06-15 10:30）",
+      "file_kind": "statistics_workbook",
+      "file_kind_label": "统计表 Excel",
+      "scope_summary": "本次会话文件",
       "size_kb": 42.5,
       "download_url": "http://127.0.0.1:8010/download/毕业去向正式统计_20260615_103000_ab12cd34.xlsx"
     },
     {
       "filename": "就业工作简报初稿_20260615_103000_ab12cd34.docx",
+      "display_name": "就业简报 Word（2026-06-15 10:30）",
+      "file_kind": "employment_brief",
+      "file_kind_label": "就业简报 Word",
+      "scope_summary": "本次会话文件",
       "size_kb": 18.2,
       "download_url": "http://127.0.0.1:8010/download/就业工作简报初稿_20260615_103000_ab12cd34.docx"
     }
@@ -972,6 +980,9 @@ GET /files
 ### Dify 使用字段
 
 - `files[].filename`：用于下载节点传参。
+- `files[].display_name`：面向老师/评委的友好文件名，不替代真实下载文件名。
+- `files[].file_kind` / `files[].file_kind_label`：生成物类型，例如 `statistics_workbook` / `统计表 Excel`、`employment_brief` / `就业简报 Word`。
+- `files[].scope_summary`：当前用户可见该文件的授权范围摘要，例如本次会话、学院范围或资源范围。
 - `files[].download_url`：用于直接返回给用户。
 - `count`：判断本次会话是否已有可下载文件。
 - `scope`：`current_session` 表示就业管理员查看当前会话文件，`resource_scope` 表示学院经办人按资源范围查看，`historical` 表示就业管理员显式开启历史输出。

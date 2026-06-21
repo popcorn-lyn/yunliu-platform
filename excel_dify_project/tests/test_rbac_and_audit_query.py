@@ -574,6 +574,10 @@ def test_college_operator_file_access_requires_matching_resource_scope(tmp_path,
     assert visible_list.json()["scope"] == "resource_scope"
     assert visible_list.json()["count"] == 1
     assert visible_list.json()["files"][0]["filename"] == filename
+    assert visible_list.json()["files"][0]["display_name"] == "统计表 Excel（2026-06-15 12:00）"
+    assert visible_list.json()["files"][0]["file_kind"] == "statistics_workbook"
+    assert visible_list.json()["files"][0]["file_kind_label"] == "统计表 Excel"
+    assert visible_list.json()["files"][0]["scope_summary"] == "计算机学院 · college:computer:2026"
     assert allowed.status_code == 200
 
     records = read_jsonl(settings.audit_log_file)

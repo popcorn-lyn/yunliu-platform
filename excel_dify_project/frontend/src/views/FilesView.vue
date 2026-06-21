@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Refresh, Download } from '@element-plus/icons-vue'
+import { Refresh, Download, InfoFilled } from '@element-plus/icons-vue'
 import { listFiles, errMessage, withApiToken } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 
@@ -14,9 +14,17 @@ const SCOPE_LABELS = {
   resource_scope: '授权范围',
   historical: '历史全部',
 }
+const SCOPE_HELP = {
+  current_session: '就业管理员默认只查看当前会话生成的成果文件。',
+  resource_scope: '学院经办人只查看与自身资源范围匹配的成果文件。',
+  historical: '已显式开启历史输出浏览，仅管理员可见。',
+}
 
 const files = computed(() => (result.value?.files || []).map((file) => ({
   ...file,
+  display_name: file.display_name || file.filename,
+  file_kind_label: file.file_kind_label || '生成文件',
+  scope_summary: file.scope_summary || scope.value,
   download_url: file.download_url ? withApiToken(file.download_url) : file.download_url,
 })))
 const count = computed(() => result.value?.count ?? 0)
@@ -24,6 +32,7 @@ const scope = computed(() => {
   const s = result.value?.scope
   return SCOPE_LABELS[s] || s || '本次会话'
 })
+const scopeHelp = computed(() => SCOPE_HELP[result.value?.scope] || '文件列表会按当前登录角色、会话和资源范围过滤。')
 
 async function refresh() {
   busy.value = true
@@ -69,12 +78,25 @@ onMounted(runDemoStep)
       <template v-if="loaded">
         <div class="scope-row">
           <el-tag type="info" effect="plain">共 {{ count }} 个文件</el-tag>
-          <el-tag type="success" effect="plain">范围：{{ scope }}</el-tag>
+          <el-tooltip :content="scopeHelp" placement="top">
+            <el-tag class="scope-tag" type="success" effect="plain">
+              范围：{{ scope }}
+              <el-icon><InfoFilled /></el-icon>
+            </el-tag>
+          </el-tooltip>
         </div>
 
         <el-table v-if="files.length" :data="files" size="small" stripe :max-height="460">
           <el-table-column type="index" label="#" width="56" />
-          <el-table-column prop="filename" label="文件名" min-width="240" show-overflow-tooltip />
+          <el-table-column label="文件" min-width="280" show-overflow-tooltip>
+            <template #default="{ row }">
+              <div class="file-cell">
+                <span class="file-title">{{ row.display_name }}</span>
+                <span class="file-meta">{{ row.file_kind_label }} · {{ row.filename }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="scope_summary" label="授权范围" min-width="220" show-overflow-tooltip />
           <el-table-column label="大小" width="130">
             <template #default="{ row }">{{ row.size_kb }} KB</template>
           </el-table-column>
@@ -115,5 +137,29 @@ onMounted(runDemoStep)
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 12px;
+}
+.scope-tag :deep(.el-icon) {
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+.file-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.file-title,
+.file-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-title {
+  font-weight: 700;
+  color: #1f2a44;
+}
+.file-meta {
+  font-size: 12px;
+  color: #64748b;
 }
 </style>

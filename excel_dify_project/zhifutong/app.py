@@ -1,6 +1,7 @@
 """FastAPI application wiring."""
 
 import os
+import re
 import traceback
 import uuid
 from contextlib import asynccontextmanager
@@ -85,6 +86,13 @@ from .templates import HOME_PAGE
 
 
 GENERATED_FILES: dict[str, dict[str, Any]] = {}
+
+FILE_KIND_LABELS = {
+    "statistics_workbook": "统计表 Excel",
+    "employment_brief": "就业简报 Word",
+    "generated_output": "生成文件",
+}
+GENERATED_FILENAME_TIMESTAMP = re.compile(r"_(\d{8})_(\d{6})(?:_[A-Za-z0-9]+)?\.[^.]+$")
 
 
 @asynccontextmanager
@@ -304,6 +312,54 @@ def register_generated_file(request: Request, filename: str, file_kind: str) -> 
         "college_scope": college_scope,
     }
     save_generated_file_registry(settings.output_dir, GENERATED_FILES)
+
+
+def infer_generated_file_kind(filename: str, metadata: Optional[dict[str, Any]]) -> str:
+    file_kind = str((metadata or {}).get("file_kind") or "").strip()
+    if file_kind:
+        return file_kind
+    suffix = Path(filename).suffix.lower()
+    if suffix in {".xlsx", ".xls"}:
+        return "statistics_workbook"
+    if suffix == ".docx":
+        return "employment_brief"
+    return "generated_output"
+
+
+def generated_file_kind_label(file_kind: str) -> str:
+    return FILE_KIND_LABELS.get(file_kind, FILE_KIND_LABELS["generated_output"])
+
+
+def generated_file_display_name(filename: str, metadata: Optional[dict[str, Any]]) -> str:
+    file_kind = infer_generated_file_kind(filename, metadata)
+    label = generated_file_kind_label(file_kind)
+    match = GENERATED_FILENAME_TIMESTAMP.search(filename)
+    if not match:
+        return label
+    date_text, time_text = match.groups()
+    return f"{label}（{date_text[:4]}-{date_text[4:6]}-{date_text[6:]} {time_text[:2]}:{time_text[2:4]}）"
+
+
+def generated_file_scope_summary(metadata: Optional[dict[str, Any]], *, allow_historical: bool) -> str:
+    if not metadata:
+        return "历史输出文件" if allow_historical else "本次会话文件"
+
+    raw_college_scope = metadata.get("college_scope") or []
+    if not isinstance(raw_college_scope, (list, tuple, set)):
+        raw_college_scope = [raw_college_scope]
+    college_scope = [
+        str(item).strip()
+        for item in raw_college_scope
+        if str(item).strip()
+    ]
+    resource_scope = str(metadata.get("resource_scope") or "").strip()
+    if college_scope and resource_scope:
+        return f"{'、'.join(college_scope)} · {resource_scope}"
+    if college_scope:
+        return "、".join(college_scope)
+    if resource_scope:
+        return f"资源范围：{resource_scope}"
+    return "本次会话文件"
 
 
 def refresh_generated_file_registry() -> None:
@@ -1194,9 +1250,15 @@ async def list_files(request: Request, _: None = Depends(require_api_token)):
     for path in settings.output_dir.iterdir():
         is_current_file = allow_historical or path.name in allowed_names
         if is_current_file and is_public_output(path):
+            metadata = GENERATED_FILES.get(path.name, {})
+            file_kind = infer_generated_file_kind(path.name, metadata)
             files.append(
                 {
                     "filename": path.name,
+                    "display_name": generated_file_display_name(path.name, metadata),
+                    "file_kind": file_kind,
+                    "file_kind_label": generated_file_kind_label(file_kind),
+                    "scope_summary": generated_file_scope_summary(metadata, allow_historical=allow_historical),
                     "size_kb": round(path.stat().st_size / 1024, 2),
                     "download_url": _with_query_token(f"{base_url}/download/{path.name}", request),
                 }
