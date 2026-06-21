@@ -40,6 +40,8 @@ cd excel_dify_project
 export ZHIFUTONG_API_TOKEN="replace-with-a-real-secret"
 export ZHIFUTONG_IDENTITY_CONTEXT_SECRET="replace-with-a-real-32-char-plus-secret"
 export ZHIFUTONG_ALLOWED_ORIGINS="https://your-demo-domain.example"
+# 接入大工智能体平台时使用：
+# export ZHIFUTONG_ALLOWED_ORIGINS="https://chat.dlut.edu.cn"
 ```
 
 启动：
@@ -62,7 +64,7 @@ Compose 默认行为：
 | --- | --- | --- |
 | `ZHIFUTONG_API_TOKEN` | 空 | 必须设置真实随机密钥 |
 | `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` | 空 | 平台/公开部署必须设置 32 字符以上随机密钥，用于验签平台或网关注入的角色、学院和资源范围 |
-| `ZHIFUTONG_ALLOWED_ORIGINS` | 本地地址 | 改为明确 HTTPS 域名 |
+| `ZHIFUTONG_ALLOWED_ORIGINS` | 本地地址 | 改为明确 HTTPS origin；接入大工智能体平台时必须包含 `https://chat.dlut.edu.cn`，且不能带路径、query、fragment 或凭证 |
 | `ZHIFUTONG_DEFAULT_ROLE` | `employment_admin` | 默认服务端角色；不要依赖公网请求自传角色 |
 | `ZHIFUTONG_TRUST_PROXY_HEADERS` | `0` | 仅在可信代理剥离外部同名 header 并重新注入角色/范围时设为 `1` |
 | `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS` | `0` | 保持关闭 |
@@ -76,11 +78,11 @@ Compose 默认行为：
 - `.env` 不进入 Git，真实 token 只保存在本地或部署平台密钥管理。
 - 公开发布前运行 `scripts/preflight_release.py --require-clean`，确认追踪文件不含本地配置、运行产物、私钥或明显 token。
 - 公开发布前运行 `scripts/validate_env_template.py`，确认 `.env.example` 覆盖关键变量、安全默认值和空 secret 占位。
-- 公开发布前运行 `scripts/audit_deployment_config.py --profile public --env-file <env-file>`，确认 token、CORS、debug、原始明细导出、历史输出、审计和代理 header 配置安全。
+- 公开发布前运行 `scripts/audit_deployment_config.py --profile public --env-file <env-file>`，确认 token、CORS、debug、原始明细导出、历史输出、审计和代理 header 配置安全；接入大工智能体平台前改用 `--profile platform`，并确认 `ZHIFUTONG_ALLOWED_ORIGINS` 包含 `https://chat.dlut.edu.cn`。
 - 平台接入身份或可信网关前运行 `scripts/validate_identity_gateway_contract.py`，确认 `docs/platform/identity_gateway_contract.json` 与后端角色、签名 header 和 TTL 限制一致。
 - 公开环境必须设置 `ZHIFUTONG_API_TOKEN`。
 - 公开或平台环境必须设置 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET`；需要角色/范围切换时优先使用签名身份上下文，不让公网客户端直接自传角色。
-- CORS 不使用 `*`，只允许演示域名或内网域名。
+- CORS 不使用 `*`，只允许干净的 HTTPS origin；接入大工智能体平台时必须包含 `https://chat.dlut.edu.cn`。
 - `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
 - `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0`，默认不展示历史输出。
 - `outputs/` 和 `logs/` 不挂载到公开静态目录。

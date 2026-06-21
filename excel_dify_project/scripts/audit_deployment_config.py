@@ -31,6 +31,7 @@ PLACEHOLDER_TOKENS = {
     "test-token",
 }
 ALLOWED_ROLES = {"admin", "employment_admin", "college_operator", "consult_admin", "auditor"}
+REQUIRED_PLATFORM_CORS_HOST = "chat.dlut.edu.cn"
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,31 @@ def audit_allowed_origins(env: dict[str, str], profile: str) -> Finding:
         return make_finding("allowed_origins", "CORS 来源配置", "fail", {"origins": origins, "reason": "wildcard"})
 
     parsed = [urlparse(origin) for origin in origins]
+    invalid_origins = [
+        origin
+        for origin, parsed_origin in zip(origins, parsed)
+        if (
+            not parsed_origin.scheme
+            or not parsed_origin.netloc
+            or parsed_origin.username
+            or parsed_origin.password
+            or parsed_origin.query
+            or parsed_origin.fragment
+            or parsed_origin.path not in {"", "/"}
+        )
+    ]
+    if invalid_origins:
+        return make_finding(
+            "allowed_origins",
+            "CORS 来源配置",
+            "fail",
+            {
+                "origins": origins,
+                "reason": "origin_must_be_scheme_host_port_only",
+                "invalid_origins": invalid_origins,
+            },
+        )
+
     localhost_origins = [
         origin
         for origin, parsed_origin in zip(origins, parsed)
@@ -208,6 +234,22 @@ def audit_allowed_origins(env: dict[str, str], profile: str) -> Finding:
             "CORS 来源配置",
             "fail",
             {"origins": origins, "reason": "non_https_origins", "non_https": non_https},
+        )
+    if profile == "platform" and not any(
+        parsed_origin.hostname == REQUIRED_PLATFORM_CORS_HOST
+        and parsed_origin.scheme == "https"
+        and parsed_origin.port is None
+        for parsed_origin in parsed
+    ):
+        return make_finding(
+            "allowed_origins",
+            "CORS 来源配置",
+            "fail",
+            {
+                "origins": origins,
+                "reason": "platform_origin_missing",
+                "required_origin": f"https://{REQUIRED_PLATFORM_CORS_HOST}",
+            },
         )
     return make_finding("allowed_origins", "CORS 来源配置", "pass", {"origins": origins})
 

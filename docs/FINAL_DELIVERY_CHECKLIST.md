@@ -12,7 +12,7 @@
 - 执行 `./scripts/check.sh`，确认本地质量门禁通过。
 - 执行 `./scripts/validate_training_alignment.py`，确认仓库材料覆盖培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限要求。
 - 执行 `./scripts/validate_product_acceptance_matrix.py`，确认产品验收矩阵覆盖培训要求、平台证据、插件、工作流和端到端用例。
-- 公开演示或部署前执行 `./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json`；接入 `https://chat.dlut.edu.cn/` 前执行 `./scripts/audit_deployment_config.py --profile platform --env-file .env --output /tmp/zhifutong_deployment_config_audit.platform.json`，确认环境变量满足对应 profile 安全要求。
+- 公开演示或部署前执行 `./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json`；接入 `https://chat.dlut.edu.cn/` 前执行 `./scripts/audit_deployment_config.py --profile platform --env-file .env --output /tmp/zhifutong_deployment_config_audit.platform.json`，确认环境变量满足对应 profile 安全要求，且 `ZHIFUTONG_ALLOWED_ORIGINS` 包含 `https://chat.dlut.edu.cn`。
 - 执行 `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md`，生成平台端复制材料单页包。
 - 执行 `./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force`，生成平台配置人员操作包。
 - 执行 `./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack`，确认操作包清单和 sha256 未缺失或被篡改。

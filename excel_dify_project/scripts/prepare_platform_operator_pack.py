@@ -639,6 +639,7 @@ def render_deployment_profile_matrix(
             "pass_condition": "overall_status 必须为 ready，且证据包记录远程冒烟和平台截图。",
             "must_fix_before_use": [
                 "配置强随机 ZHIFUTONG_API_TOKEN 和 ZHIFUTONG_IDENTITY_CONTEXT_SECRET。",
+                "ZHIFUTONG_ALLOWED_ORIGINS 必须包含 https://chat.dlut.edu.cn，且 origin 不能带路径、query、fragment 或凭证。",
                 "确认平台插件 token 仅保存在平台 Secret，不出现在截图、日志和文档中。",
                 "仅在可信反向代理已清洗用户可控 header 后启用 ZHIFUTONG_TRUST_PROXY_HEADERS。",
                 "完成 team_permissions、api_token_stored_as_secret、screenshots_redacted 等安全确认。",

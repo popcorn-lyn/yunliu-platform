@@ -93,6 +93,34 @@ def test_deployment_config_audit_accepts_safe_public_profile(tmp_path):
     assert IDENTITY_SECRET_VALUE not in json.dumps(report, ensure_ascii=False)
 
 
+def test_deployment_config_audit_accepts_safe_platform_profile(tmp_path):
+    audit = load_audit_module()
+    env_file = write_env(
+        tmp_path,
+        "\n".join(
+            [
+                token_env_line(),
+                identity_secret_env_line(),
+                "ZHIFUTONG_ALLOWED_ORIGINS=https://chat.dlut.edu.cn",
+                "ZHIFUTONG_DEBUG_ERRORS=0",
+                "ZHIFUTONG_EXPORT_RAW_DETAIL=0",
+                "ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0",
+                "ZHIFUTONG_DEFAULT_ROLE=employment_admin",
+                "ZHIFUTONG_TRUST_PROXY_HEADERS=0",
+                "ZHIFUTONG_AUDIT_LOG_ENABLED=1",
+                "ZHIFUTONG_AUDIT_RETENTION_DAYS=30",
+                "ZHIFUTONG_MAX_UPLOAD_MB=20",
+                "ZHIFUTONG_OUTPUT_TTL_HOURS=24",
+            ]
+        ),
+    )
+
+    report = audit.build_audit_report(profile="platform", env_file=env_file)
+
+    assert report["overall_status"] == "ready"
+    assert check_by_id(report, "allowed_origins")["details"]["origins"] == ["https://chat.dlut.edu.cn"]
+
+
 def test_deployment_config_audit_rejects_public_profile_without_token(tmp_path):
     audit = load_audit_module()
     env_file = write_env(tmp_path, "ZHIFUTONG_ALLOWED_ORIGINS=https://demo.example.edu\n")
@@ -151,6 +179,56 @@ def test_deployment_config_audit_rejects_public_localhost_origins(tmp_path):
     allowed_origins = check_by_id(report, "allowed_origins")
     assert allowed_origins["status"] == "fail"
     assert allowed_origins["details"]["reason"] == "localhost_not_allowed_for_public_profile"
+
+
+def test_deployment_config_audit_rejects_platform_profile_without_chat_origin(tmp_path):
+    audit = load_audit_module()
+    env_file = write_env(
+        tmp_path,
+        "\n".join(
+            [
+                token_env_line(),
+                identity_secret_env_line(),
+                "ZHIFUTONG_ALLOWED_ORIGINS=https://demo.example.edu",
+                "ZHIFUTONG_DEBUG_ERRORS=0",
+                "ZHIFUTONG_EXPORT_RAW_DETAIL=0",
+                "ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0",
+            ]
+        ),
+    )
+
+    report = audit.build_audit_report(profile="platform", env_file=env_file)
+    allowed_origins = check_by_id(report, "allowed_origins")
+
+    assert report["overall_status"] == "failed"
+    assert allowed_origins["status"] == "fail"
+    assert allowed_origins["details"]["reason"] == "platform_origin_missing"
+    assert allowed_origins["details"]["required_origin"] == "https://chat.dlut.edu.cn"
+
+
+def test_deployment_config_audit_rejects_origins_with_path_query_or_credentials(tmp_path):
+    audit = load_audit_module()
+    env_file = write_env(
+        tmp_path,
+        "\n".join(
+            [
+                token_env_line(),
+                identity_secret_env_line(),
+                "ZHIFUTONG_ALLOWED_ORIGINS=https://chat.dlut.edu.cn/app,https://user:secret@chat.dlut.edu.cn,https://chat.dlut.edu.cn?token=secret",
+                "ZHIFUTONG_DEBUG_ERRORS=0",
+                "ZHIFUTONG_EXPORT_RAW_DETAIL=0",
+                "ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0",
+            ]
+        ),
+    )
+
+    report = audit.build_audit_report(profile="platform", env_file=env_file)
+    allowed_origins = check_by_id(report, "allowed_origins")
+
+    assert report["overall_status"] == "failed"
+    assert allowed_origins["status"] == "fail"
+    assert allowed_origins["details"]["reason"] == "origin_must_be_scheme_host_port_only"
+    assert len(allowed_origins["details"]["invalid_origins"]) == 3
 
 
 def test_deployment_config_audit_cli_writes_json_report(tmp_path):

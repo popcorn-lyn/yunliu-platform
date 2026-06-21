@@ -63,6 +63,8 @@ cd excel_dify_project
 ./scripts/audit_deployment_config.py --profile platform --env-file .env --output /tmp/zhifutong_deployment_config_audit.platform.json
 ```
 
+`platform` profile 要求 `ZHIFUTONG_ALLOWED_ORIGINS` 包含 `https://chat.dlut.edu.cn`，且每个 CORS origin 只能是 scheme、host 和可选端口，不能带路径、query、fragment 或凭证。
+
 生成短期测试 header：
 
 ```bash

@@ -92,7 +92,7 @@
 - `./scripts/validate_product_acceptance_matrix.py` 通过。
 - `./scripts/validate_env_template.py` 通过。
 - `./scripts/validate_frontend_dist.py` 通过。
-- `./scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json` 可生成本地部署配置审计报告；公开部署前需改用 `--profile public --env-file .env`。
+- `./scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json` 可生成本地部署配置审计报告；公开部署前需改用 `--profile public --env-file .env`，接入 `https://chat.dlut.edu.cn/` 前需改用 `--profile platform --env-file .env` 并确认 CORS origin 包含 `https://chat.dlut.edu.cn`。
 - `./scripts/sign_identity_context.py --role auditor --ttl-minutes 5` 可在设置 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 后生成短期签名身份 header。
 - `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md` 可生成平台端单页复制包。
 - `./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force` 可生成平台配置操作包，默认不含真实截图和真实 token，并包含 `generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json`。
@@ -110,7 +110,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据、真实政策来源和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `434 passed`。
+- `pytest` 当前为 `439 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
