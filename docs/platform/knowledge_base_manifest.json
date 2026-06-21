@@ -1,0 +1,82 @@
+{
+  "schema_version": "zhifutong.knowledge_base_manifest.v1",
+  "name": "智服通知识库",
+  "platform_url": "https://chat.dlut.edu.cn/",
+  "purpose": "为智服通学生服务中心智能体提供就业手续、FAQ、材料模板和演示样例资料，保证咨询回答有来源、资料版本清晰且不含个人隐私。",
+  "folders": [
+    {
+      "id": "employment_procedures",
+      "name": "01_就业手续",
+      "required": true,
+      "document_topics": ["三方协议", "网签办理", "推荐表与就业材料", "档案与派遣"],
+      "quality_gate": "按事项拆分，写清条件、材料、入口、时限和发布日期。"
+    },
+    {
+      "id": "student_service_faq",
+      "name": "02_学生服务中心FAQ",
+      "required": true,
+      "document_topics": ["就业常见问题", "服务大厅窗口与办理时间", "人工咨询边界"],
+      "quality_gate": "一问一答，口径统一，未确认事项不得上传。"
+    },
+    {
+      "id": "material_templates",
+      "name": "03_材料模板",
+      "required": true,
+      "document_topics": ["就业简报模板", "催报通知模板", "核查通知模板"],
+      "quality_gate": "只保留模板结构、字段说明和常见错误，不上传含个人信息的历史材料。"
+    },
+    {
+      "id": "demo_samples",
+      "name": "04_演示样例",
+      "required": true,
+      "document_topics": ["脱敏就业数据说明", "演示问题清单"],
+      "quality_gate": "只使用 sample_data 中的脱敏样例和公开口径说明。"
+    }
+  ],
+  "retrieval": {
+    "query": "{{query}}",
+    "kb_names": ["智服通知识库"],
+    "top_k": 5,
+    "top_show": 3,
+    "min_reranked": "中等偏高"
+  },
+  "quality_rules": [
+    "文件标题、章节、发布日期清楚。",
+    "旧版本和新版本不要混放。",
+    "办事指南写清条件、材料、入口和时限。",
+    "FAQ 一问一答，口径统一。",
+    "表格模板只包含字段说明、填写规则和常见错误。",
+    "删除真实姓名、学号、身份证号、手机号、邮箱等个人信息。",
+    "删除涉密、敏感或非公开材料。"
+  ],
+  "source_governance": {
+    "setup_doc": "docs/KNOWLEDGE_BASE_SETUP.md",
+    "policy_sources_template": "docs/policy_sources.template.json",
+    "optional_policy_sources": "docs/policy_sources.json",
+    "validator": "excel_dify_project/scripts/validate_policy_sources.py",
+    "rules": [
+      "新增官网来源前必须明确授权状态、文件类型和个人信息规则。",
+      "启用真实来源前必须通过 validate_policy_sources.py。",
+      "抓取或整理失败不得覆盖既有可用知识库。"
+    ]
+  },
+  "privacy_requirements": [
+    "不得上传真实学生姓名、学号、身份证号、手机号、邮箱、家庭住址或原始咨询记录。",
+    "不得上传涉密、内部未授权或版本不明的材料。",
+    "知识库命中内容进入 LLM 前仍需执行脱敏守卫。",
+    "截图留证前必须确认资料标题、成员信息和页面内容已脱敏。"
+  ],
+  "acceptance_mapping": {
+    "configuration_evidence_id": "knowledge_base",
+    "acceptance_case_id": "knowledge_base_quality_review",
+    "security_confirmation_id": "knowledge_base_desensitized",
+    "screenshot": "screenshots/03_knowledge_base.png",
+    "operator_task_id": "configure_knowledge_base"
+  },
+  "verification_commands": [
+    "./scripts/validate_knowledge_base_manifest.py",
+    "./scripts/validate_policy_sources.py",
+    "./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force"
+  ],
+  "does_not_include_private_materials": true
+}

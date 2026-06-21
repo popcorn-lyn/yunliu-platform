@@ -59,6 +59,7 @@ PLATFORM_FILES = [
     "docs/platform/openapi.json",
     "docs/platform/evidence_template.json",
     "docs/platform/identity_gateway_contract.json",
+    "docs/platform/knowledge_base_manifest.json",
     "docs/platform/training_alignment.json",
     "docs/platform/product_acceptance_matrix.json",
     "docs/platform/code_blocks/extract_employment_summary.php",

@@ -26,6 +26,7 @@ env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.
 "$PYTHON_BIN" scripts/validate_platform_setup.py
 "$PYTHON_BIN" scripts/validate_platform_contract.py
 "$PYTHON_BIN" scripts/validate_identity_gateway_contract.py
+"$PYTHON_BIN" scripts/validate_knowledge_base_manifest.py
 "$PYTHON_BIN" scripts/validate_dify_workflow_blueprint.py
 "$PYTHON_BIN" scripts/validate_dependency_pins.py
 "$PYTHON_BIN" scripts/validate_policy_sources.py

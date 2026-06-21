@@ -11,6 +11,7 @@
 - [ ] 确认是否接入平台/学校身份网关；如需按角色、学院或资源范围授权，先阅读 `docs/PLATFORM_IDENTITY_GATEWAY.md` 并校验 `docs/platform/identity_gateway_contract.json`。
 - [ ] 准备脱敏就业 Excel 样例。
 - [ ] 准备知识库资料，确认不含真实学生个人信息。
+- [ ] 按 `docs/platform/knowledge_base_manifest.json` 核对知识库目录、检索参数、资料治理规则和截图证据。
 - [ ] 准备演示问题和推荐问题。
 
 ## 1. 新建智能体

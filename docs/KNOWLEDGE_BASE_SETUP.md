@@ -56,17 +56,20 @@
 
 ### 提交流程与校验
 
-1. 复制 `docs/policy_sources.template.json` 为 `docs/policy_sources.json`。
-2. 将示例来源替换为真实官网栏目，必须使用 HTTPS 列表页 URL。
-3. 只启用公开来源或已经授权的受控来源；不要抓需要个人账号登录、含真实学生个人信息或来源不明的页面。
-4. 填写 `文件类型`、`更新频率`、`访问要求` 和 `个人信息规则`。
-5. 提交前运行：
+1. 先查看机器可读知识库配置：`docs/platform/knowledge_base_manifest.json`。
+2. 运行 `python scripts/validate_knowledge_base_manifest.py`，确认知识库目录、检索参数、证据映射和隐私要求与平台配置一致。
+3. 复制 `docs/policy_sources.template.json` 为 `docs/policy_sources.json`。
+4. 将示例来源替换为真实官网栏目，必须使用 HTTPS 列表页 URL。
+5. 只启用公开来源或已经授权的受控来源；不要抓需要个人账号登录、含真实学生个人信息或来源不明的页面。
+6. 填写 `文件类型`、`更新频率`、`访问要求` 和 `个人信息规则`。
+7. 提交前运行：
 
 ```bash
+python scripts/validate_knowledge_base_manifest.py
 python scripts/validate_policy_sources.py --sources ../docs/policy_sources.json
 ```
 
-`scripts/check.sh` 会校验模板和已存在的 `docs/policy_sources.json`，防止把占位域名、HTTP URL、未授权来源或不受支持的文件类型带入知识库更新流程。
+`scripts/check.sh` 会校验知识库 manifest、模板和已存在的 `docs/policy_sources.json`，防止目录/检索参数与平台配置漂移，也防止把占位域名、HTTP URL、未授权来源或不受支持的文件类型带入知识库更新流程。
 
 ---
 

@@ -20,6 +20,7 @@ def test_local_check_script_runs_all_quality_gates():
     assert 'scripts/validate_platform_setup.py' in content
     assert 'scripts/validate_platform_contract.py' in content
     assert 'scripts/validate_identity_gateway_contract.py' in content
+    assert 'scripts/validate_knowledge_base_manifest.py' in content
     assert 'scripts/validate_dify_workflow_blueprint.py' in content
     assert 'scripts/audit_deployment_config.py --profile local' in content
     assert 'scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force' in content
@@ -149,6 +150,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "validate_platform_setup.py"
     contract_script = PROJECT_ROOT / "scripts" / "validate_platform_contract.py"
     identity_contract_script = PROJECT_ROOT / "scripts" / "validate_identity_gateway_contract.py"
+    knowledge_base_script = PROJECT_ROOT / "scripts" / "validate_knowledge_base_manifest.py"
     dify_validator_script = PROJECT_ROOT / "scripts" / "validate_dify_workflow_blueprint.py"
     alignment_script = PROJECT_ROOT / "scripts" / "validate_training_alignment.py"
     acceptance_script = PROJECT_ROOT / "scripts" / "validate_product_acceptance_matrix.py"
@@ -157,6 +159,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     operator_pack_validator_script = PROJECT_ROOT / "scripts" / "validate_platform_operator_pack.py"
     config = REPO_ROOT / "docs" / "platform" / "app_config.json"
     identity_contract = REPO_ROOT / "docs" / "platform" / "identity_gateway_contract.json"
+    knowledge_base_manifest = REPO_ROOT / "docs" / "platform" / "knowledge_base_manifest.json"
     alignment_matrix = REPO_ROOT / "docs" / "platform" / "training_alignment.json"
     acceptance_matrix = REPO_ROOT / "docs" / "platform" / "product_acceptance_matrix.json"
     alignment_doc = REPO_ROOT / "docs" / "PLATFORM_TRAINING_ALIGNMENT.md"
@@ -166,6 +169,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     content = script.read_text(encoding="utf-8")
     contract_content = contract_script.read_text(encoding="utf-8")
     identity_contract_content = identity_contract_script.read_text(encoding="utf-8")
+    knowledge_base_content = knowledge_base_script.read_text(encoding="utf-8")
     dify_validator_content = dify_validator_script.read_text(encoding="utf-8")
     alignment_content = alignment_script.read_text(encoding="utf-8")
     acceptance_content = acceptance_script.read_text(encoding="utf-8")
@@ -176,6 +180,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert script.exists()
     assert contract_script.exists()
     assert identity_contract_script.exists()
+    assert knowledge_base_script.exists()
     assert dify_validator_script.exists()
     assert alignment_script.exists()
     assert acceptance_script.exists()
@@ -184,6 +189,7 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert operator_pack_validator_script.exists()
     assert config.exists()
     assert identity_contract.exists()
+    assert knowledge_base_manifest.exists()
     assert alignment_matrix.exists()
     assert acceptance_matrix.exists()
     assert alignment_doc.exists()
@@ -195,6 +201,8 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert "validate_platform_contract" in contract_content
     assert "Validate the Zhifutong platform identity gateway contract" in identity_contract_content
     assert "validate_identity_gateway_contract" in identity_contract_content
+    assert "Validate the Zhifutong platform knowledge-base manifest" in knowledge_base_content
+    assert "validate_knowledge_base_manifest" in knowledge_base_content
     assert "Validate the repository Dify workflow blueprint" in dify_validator_content
     assert "validate_blueprint" in dify_validator_content
     assert "REQUIRED_PLUGIN_IDS" in content

@@ -7,6 +7,7 @@
 ```text
 docs/platform/app_config.json
 docs/platform/identity_gateway_contract.json
+docs/platform/knowledge_base_manifest.json
 ```
 
 如需生成单页复制包，运行：
@@ -16,7 +17,7 @@ cd excel_dify_project
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ```
 
-身份网关接入说明见 `docs/PLATFORM_IDENTITY_GATEWAY.md`，用于后续把平台或学校统一身份映射为签名角色、学院范围和资源范围。
+身份网关接入说明见 `docs/PLATFORM_IDENTITY_GATEWAY.md`，用于后续把平台或学校统一身份映射为签名角色、学院范围和资源范围。知识库目录、检索参数、资料治理和证据映射见 `docs/platform/knowledge_base_manifest.json`。
 
 如需把单页复制包、任务清单、证据包起始文件、证据缺口报告、部署配置审计、身份接入契约和核心文档打包给平台配置人员，运行：
 

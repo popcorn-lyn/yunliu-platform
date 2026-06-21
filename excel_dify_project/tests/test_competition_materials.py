@@ -74,6 +74,7 @@ def test_competition_package_links_all_core_materials():
         "training_alignment.json",
         "openapi.json",
         "identity_gateway_contract.json",
+        "knowledge_base_manifest.json",
         "release_manifest.json",
         "PROJECT_BRIEF.md",
         "DEMO_SCRIPT.md",

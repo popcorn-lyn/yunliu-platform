@@ -36,6 +36,7 @@ REQUIRED_DELIVERY_FILES = [
     "docs/platform/openapi.json",
     "docs/platform/evidence_template.json",
     "docs/platform/identity_gateway_contract.json",
+    "docs/platform/knowledge_base_manifest.json",
     "docs/platform/training_alignment.json",
     "docs/platform/product_acceptance_matrix.json",
     "docs/dify/WORKFLOW_BLUEPRINT.md",
@@ -220,6 +221,21 @@ def check_platform_assets() -> dict[str, Any]:
         )
     except Exception as exc:
         checks.append(check_item("identity_gateway_contract_readable", "平台身份网关契约可读取", "fail", {"error": str(exc)}))
+
+    try:
+        from scripts.validate_knowledge_base_manifest import validate_knowledge_base_manifest
+
+        errors = validate_knowledge_base_manifest()
+        checks.append(
+            check_item(
+                "knowledge_base_manifest_valid",
+                "平台知识库 manifest 可校验",
+                "pass" if not errors else "fail",
+                {"errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("knowledge_base_manifest_readable", "平台知识库 manifest 可读取", "fail", {"error": str(exc)}))
 
     try:
         from tempfile import TemporaryDirectory

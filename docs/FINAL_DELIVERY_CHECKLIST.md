@@ -19,6 +19,7 @@
 - 执行 `./scripts/validate_platform_setup.py`，确认平台配置包和代码块素材与插件 manifest 一致。
 - 执行 `./scripts/validate_platform_contract.py`，确认平台插件 manifest、OpenAPI、真实 FastAPI 路由和脱敏样例响应一致。
 - 执行 `./scripts/validate_identity_gateway_contract.py`，确认身份网关契约与后端角色、签名 header 和 TTL 限制一致。
+- 执行 `./scripts/validate_knowledge_base_manifest.py`，确认知识库目录、检索参数、资料治理和证据映射与平台配置一致。
 - 执行 `./scripts/validate_dify_workflow_blueprint.py`，确认工作流蓝图的 HTTP 节点、LLM 脱敏守卫、发布审批和人工复核分支一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
 - 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json`，确认远程 Vue 工作台、引用资源和插件链路可用，且报告必须为 `overall_status=ready`，并证明 API token 已启用、三个插件无 token 访问返回 401/403、历史输出已隐藏、输出和审计留存配置有效、原始明细导出已关闭。
@@ -89,6 +90,7 @@ docker compose up --build
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
 - 平台配置包：`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py`
 - 平台身份网关契约：`docs/PLATFORM_IDENTITY_GATEWAY.md`、`docs/platform/identity_gateway_contract.json`、`excel_dify_project/scripts/validate_identity_gateway_contract.py`
+- 平台知识库 manifest：`docs/platform/knowledge_base_manifest.json`、`docs/KNOWLEDGE_BASE_SETUP.md`、`excel_dify_project/scripts/validate_knowledge_base_manifest.py`
 - 平台操作包：`docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py`
 - 平台操作包校验：`excel_dify_project/scripts/validate_platform_operator_pack.py`，包括 `generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json`
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py`
@@ -141,6 +143,7 @@ cd excel_dify_project
 ./scripts/validate_platform_setup.py
 ./scripts/validate_platform_contract.py
 ./scripts/validate_identity_gateway_contract.py
+./scripts/validate_knowledge_base_manifest.py
 ./scripts/validate_dify_workflow_blueprint.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json
