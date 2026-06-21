@@ -7,7 +7,7 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_TEMPLATE = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
 DEFAULT_OUTPUT = REPO_ROOT / "platform_evidence" / "evidence.json"
+FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 
 
 def git_short_sha() -> str:
@@ -43,6 +44,20 @@ def iter_evidence_items(data: dict[str, Any]) -> list[tuple[str, dict[str, Any]]
     return items
 
 
+def validate_configured_at(value: str) -> None:
+    text = value.strip()
+    if not text:
+        return
+    try:
+        configured_at = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("configured_at must be an ISO-8601 timestamp") from exc
+    if configured_at.tzinfo is None or configured_at.utcoffset() is None:
+        raise ValueError("configured_at must include a timezone offset")
+    if configured_at > datetime.now(timezone.utc) + FUTURE_TIMESTAMP_SKEW:
+        raise ValueError("configured_at must not be in the future")
+
+
 def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = [
@@ -54,7 +69,7 @@ def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:
         "- 报告目录：`reports/`",
         "",
         "截图或归档报告前请先确认没有 token、身份密钥、签名 header、手机号、身份证号、邮箱、真实学生姓名、成员隐私或非公开材料。",
-        "最终提交前还需回填 `agent.platform_app_id`、`agent.configured_by`、带时区的 `agent.configured_at`，并确认 `agent.repo_commit` 是当前 Git HEAD。",
+        "最终提交前还需回填 `agent.platform_app_id`、`agent.configured_by`、带时区且不能是未来时间的 `agent.configured_at`，并确认 `agent.repo_commit` 是当前 Git HEAD。",
         "",
         "| 类型 | ID | 文件名 | 要证明什么 |",
         "| --- | --- | --- | --- |",
@@ -103,6 +118,7 @@ def init_evidence_package(
 
     data = load_template(template)
     agent = data.setdefault("agent", {})
+    validate_configured_at(configured_at)
     if platform_app_id:
         agent["platform_app_id"] = platform_app_id
     if configured_by:

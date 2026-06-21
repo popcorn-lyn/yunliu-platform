@@ -56,6 +56,7 @@ def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
     assert "screenshots/01_agent_home.png" in manifest
     assert "reports/remote_smoke.json" in manifest
     assert "agent.platform_app_id" in manifest
+    assert "不能是未来时间" in manifest
     assert "签名 header" in manifest
     assert "validate_platform_evidence.py" in manifest
 
@@ -93,3 +94,39 @@ def test_init_platform_evidence_refuses_to_overwrite_without_force(tmp_path):
     init.init_evidence_package(output, repo_commit="def5678", force=True)
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["agent"]["repo_commit"] == "def5678"
+
+
+def test_init_platform_evidence_rejects_configured_at_without_timezone(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+
+    try:
+        init.init_evidence_package(
+            output,
+            configured_at="2026-06-20T20:00:00",
+            repo_commit="abc1234",
+        )
+    except ValueError as exc:
+        assert "configured_at must include a timezone offset" in str(exc)
+    else:
+        raise AssertionError("configured_at must include timezone when provided")
+
+    assert not output.exists()
+
+
+def test_init_platform_evidence_rejects_future_configured_at(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+
+    try:
+        init.init_evidence_package(
+            output,
+            configured_at="2999-01-01T00:00:00+08:00",
+            repo_commit="abc1234",
+        )
+    except ValueError as exc:
+        assert "configured_at must not be in the future" in str(exc)
+    else:
+        raise AssertionError("configured_at must not be in the future")
+
+    assert not output.exists()
