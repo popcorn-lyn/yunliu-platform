@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import re
+import stat
 import sys
 import zipfile
 from dataclasses import dataclass
@@ -65,6 +66,11 @@ def is_safe_relative_zip_path(value: str) -> bool:
     except RuntimeError:
         return False
     return True
+
+
+def is_symlink_entry(info: zipfile.ZipInfo) -> bool:
+    unix_mode = info.external_attr >> 16
+    return stat.S_ISLNK(unix_mode)
 
 
 def release_metadata_entries(names: list[str]) -> list[str]:
@@ -320,7 +326,8 @@ def verify_release_package(path: Path) -> list[Finding]:
                 Finding(metadata_name, f"metadata path must be {expected_metadata_name}")
             )
 
-        archive_entry_names = [name for name in archive.namelist() if not name.endswith("/")]
+        archive_entries = [info for info in archive.infolist() if not info.filename.endswith("/")]
+        archive_entry_names = [info.filename for info in archive_entries]
         duplicate_archive_names = duplicate_values(archive_entry_names)
         for name in duplicate_archive_names:
             findings.append(Finding(name, "release zip contains duplicate entry path"))
@@ -329,6 +336,9 @@ def verify_release_package(path: Path) -> list[Finding]:
         for name in sorted(archive_names):
             if not is_safe_relative_zip_path(name):
                 findings.append(Finding(name, "release entry path must be safe and relative"))
+        for info in archive_entries:
+            if is_symlink_entry(info):
+                findings.append(Finding(info.filename, "release entry must not be a symlink"))
         expected_names = set(expected) | {metadata_name}
         missing = sorted(expected_names - archive_names)
         extra = sorted(archive_names - expected_names)

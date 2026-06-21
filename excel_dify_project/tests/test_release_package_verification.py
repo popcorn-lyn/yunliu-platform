@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import hashlib
+import stat
 import subprocess
 import sys
 import zipfile
@@ -129,6 +131,34 @@ def test_release_package_verification_rejects_duplicate_zip_entries(tmp_path):
 
     assert any(
         finding.source.endswith("README.md") and "duplicate entry path" in finding.message
+        for finding in findings
+    )
+
+
+def test_release_package_verification_rejects_symlink_zip_entries(tmp_path):
+    verifier = load_verify_module()
+    root = "zhifutong-platform-agent/"
+    target = b"../escape"
+    release_zip = tmp_path / "symlink-release.zip"
+    metadata = minimal_metadata(
+        files=[
+            {
+                "path": "README.md",
+                "sha256": hashlib.sha256(target).hexdigest(),
+            }
+        ]
+    )
+    symlink_info = zipfile.ZipInfo(root + "README.md")
+    symlink_info.external_attr = (stat.S_IFLNK | 0o777) << 16
+
+    with zipfile.ZipFile(release_zip, "w") as archive:
+        archive.writestr(symlink_info, target)
+        archive.writestr(root + "RELEASE_CONTENTS.json", json.dumps(metadata, ensure_ascii=False, indent=2))
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        finding.source.endswith("README.md") and "must not be a symlink" in finding.message
         for finding in findings
     )
 

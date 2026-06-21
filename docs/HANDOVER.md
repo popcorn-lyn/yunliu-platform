@@ -31,7 +31,7 @@
 - 远程冒烟一致性：`platform_readiness.py` 最终自检和最终打包都会比对证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入报告的 sha256，防止证据包和最终归档报告不一致。
 - 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md` 和 `scripts/final_product_gate.py` 会在质量门禁、最终自检、真实政策来源 dry-run、release 包提交号对齐、token/secret 泄露扫描和证据包打包全部通过后才生成 release 包，并把 release 包路径、release 包 sha256、release metadata 摘要和证据包内的 `reports/remote_smoke.json` 一并归档；闸门报告写入命令输出尾部前会先做 token/API key 脱敏。
 - 发布审批闸门：`/notice/generate`、`/notice/review`、`/brief/review` 和 `/brief/polish` 会返回 `publication_approval`；通知正文和元数据返回前会脱敏，模板回退、敏感信息脱敏、缺少人工确认或正文元数据不一致时不得进入正式发布。
-- 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256 格式与取值，并复核 `package_name`、`package_root`、`version`、`git_commit`、`generated_at`、`file_count`、平台证据、远程冒烟元数据一致性、远程冒烟双归档 sha 一致性和 zip 路径安全性，阻断缺失、篡改、未声明文件、重复条目、不安全路径、未来时间或清单自相矛盾。
+- 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256 格式与取值，并复核 `package_name`、`package_root`、`version`、`git_commit`、`generated_at`、`file_count`、平台证据、远程冒烟元数据一致性、远程冒烟双归档 sha 一致性和 zip 路径安全性，阻断缺失、篡改、未声明文件、重复条目、符号链接条目、不安全路径、未来时间或清单自相矛盾。
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
 - 签名身份上下文：`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 可启用 `X-Zhifutong-Identity` + `X-Zhifutong-Identity-Signature` 验签，平台或可信网关可短期签发角色、学院范围和资源范围；`docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json` 记录接入契约，`scripts/validate_identity_gateway_contract.py` 可校验契约与后端角色、header 和 TTL 一致，`scripts/sign_identity_context.py` 可生成可验证 header，公开/平台部署审计会阻断缺少该密钥。
 - 审计报表导出：`scripts/export_audit_report.py` 可从 JSONL 审计日志导出脱敏 Markdown/JSON 聚合报表，并标记拒绝类事件、5xx 和异常日志行；已纳入 `scripts/check.sh`。
@@ -112,7 +112,7 @@ export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据、真实政策来源和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `465 passed`。
+- `pytest` 当前为 `466 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
