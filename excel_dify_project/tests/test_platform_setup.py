@@ -40,10 +40,16 @@ def test_platform_setup_references_manifest_plugins_and_code_blocks():
     intent_plugin_ids = {intent["plugin_id"] for intent in config["workflow"]["intents"]}
     code_block_ids = {block["id"] for block in config["code_blocks"]}
     intent_code_blocks = {intent["code_block"] for intent in config["workflow"]["intents"]}
+    acceptance = config["acceptance"]
 
     assert plugin_ids == {"employment_analyze", "notice_generate", "consult_ask"}
     assert intent_plugin_ids <= plugin_ids
     assert intent_code_blocks <= code_block_ids
+    assert "--backend-base-url https://your-demo-domain.example" in acceptance["evidence_init_command"]
+    assert "--base-url https://your-demo-domain.example" in acceptance["remote_smoke_command"]
+    assert "record_remote_smoke_evidence.py" in acceptance["remote_smoke_evidence_command"]
+    assert "--require-clean" in acceptance["final_readiness_command"]
+    assert "final_product_gate.py" in acceptance["final_gate_command"]
     for block in config["code_blocks"]:
         path = REPO_ROOT / block["path"]
         assert path.is_file()
@@ -75,3 +81,19 @@ def test_platform_setup_rejects_literal_sensitive_values(tmp_path):
     errors = setup.validate_platform_setup(bad_config)
 
     assert any("phone_number" in error for error in errors)
+
+
+def test_platform_setup_rejects_incomplete_acceptance_commands(tmp_path):
+    setup = load_setup_module()
+    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    config["acceptance"]["remote_smoke_command"] = (
+        "cd excel_dify_project && ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example"
+    )
+    bad_config = tmp_path / "bad_app_config.json"
+    bad_config.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    errors = setup.validate_platform_setup(bad_config)
+
+    assert any("acceptance.remote_smoke_command missing command markers" in error for error in errors)
+    assert any("--token-env ZHIFUTONG_API_TOKEN" in error for error in errors)
+    assert any("--identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET" in error for error in errors)

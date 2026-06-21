@@ -24,6 +24,52 @@ REQUIRED_CODE_BLOCKS = {
     "normalize_notice_metadata",
     "decide_consult_handoff",
 }
+REQUIRED_ACCEPTANCE_COMMAND_MARKERS = {
+    "setup_bundle_command": [
+        "export_platform_setup_bundle.py",
+        "--output /tmp/zhifutong_platform_setup_bundle.md",
+    ],
+    "evidence_init_command": [
+        "init_platform_evidence.py",
+        "--backend-base-url https://your-demo-domain.example",
+    ],
+    "evidence_report_command": [
+        "platform_evidence_report.py",
+        "--evidence ../platform_evidence/evidence.json",
+        "--output /tmp/zhifutong_platform_evidence_gap_report.md",
+    ],
+    "readiness_command": [
+        "platform_readiness.py",
+        "--output /tmp/zhifutong_platform_readiness.json",
+    ],
+    "remote_smoke_command": [
+        "remote_platform_smoke.py",
+        "--base-url https://your-demo-domain.example",
+        "--token-env ZHIFUTONG_API_TOKEN",
+        "--identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET",
+        "--output /tmp/zhifutong_remote_smoke.json",
+    ],
+    "remote_smoke_evidence_command": [
+        "record_remote_smoke_evidence.py",
+        "--evidence ../platform_evidence/evidence.json",
+        "--remote-smoke /tmp/zhifutong_remote_smoke.json",
+        "--force",
+    ],
+    "final_readiness_command": [
+        "platform_readiness.py",
+        "--evidence ../platform_evidence/evidence.json",
+        "--remote-smoke ../platform_evidence/reports/remote_smoke.json",
+        "--require-evidence",
+        "--require-remote-smoke",
+        "--require-clean",
+    ],
+    "final_gate_command": [
+        "final_product_gate.py",
+        "--evidence ../platform_evidence/evidence.json",
+        "--remote-smoke ../platform_evidence/reports/remote_smoke.json",
+        "--gate-output /tmp/zhifutong_final_product_gate.json",
+    ],
+}
 
 SENSITIVE_PATTERNS = {
     "literal_bearer_token": re.compile(
@@ -60,6 +106,17 @@ def scan_sensitive_strings(value: Any, errors: list[str], prefix: str = "$") -> 
 
 def ids_from(items: list[dict[str, Any]], field: str = "id") -> set[str]:
     return {str(item.get(field, "")) for item in items if item.get(field)}
+
+
+def validate_acceptance_commands(acceptance: dict[str, Any], errors: list[str]) -> None:
+    for key, markers in REQUIRED_ACCEPTANCE_COMMAND_MARKERS.items():
+        command = str(acceptance.get(key, "")).strip()
+        if not command:
+            errors.append(f"acceptance.{key} is required")
+            continue
+        missing = [marker for marker in markers if marker not in command]
+        if missing:
+            errors.append(f"acceptance.{key} missing command markers: {', '.join(missing)}")
 
 
 def validate_platform_setup(config_path: Path = DEFAULT_CONFIG) -> list[str]:
@@ -150,6 +207,7 @@ def validate_platform_setup(config_path: Path = DEFAULT_CONFIG) -> list[str]:
         errors.append("acceptance.evidence_template must point to docs/platform/evidence_template.json")
     if evidence.get("schema_version") != "1.0":
         errors.append("evidence_template schema_version must be 1.0")
+    validate_acceptance_commands(acceptance, errors)
 
     scan_sensitive_strings(config, errors)
     return errors
