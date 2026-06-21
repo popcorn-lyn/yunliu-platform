@@ -24,6 +24,9 @@ DEFAULT_GATE_OUTPUT = Path("/tmp/zhifutong_final_product_gate.json")
 DEFAULT_POLICY_SOURCES = REPO_ROOT / "docs" / "policy_sources.json"
 DEFAULT_POLICY_SYNC_OUTPUT = Path("/tmp/zhifutong_policy_sync_final.json")
 RELEASE_CONTENTS_NAME = "RELEASE_CONTENTS.json"
+EVIDENCE_JSON_NAME = "evidence.json"
+ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
+REMOTE_SMOKE_FILE_NAME = "remote_smoke.json"
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -172,6 +175,109 @@ def release_metadata_summary(metadata: dict[str, Any]) -> dict[str, Any]:
         "remote_smoke_included": metadata.get("remote_smoke_included") is True,
         "remote_smoke_file": str(metadata.get("remote_smoke_file", "")),
         "remote_smoke_sha256": str(metadata.get("remote_smoke_sha256", "")),
+    }
+
+
+def evidence_json_path(path: Path) -> Path:
+    return path / EVIDENCE_JSON_NAME if path.is_dir() else path
+
+
+def metadata_hash_by_path(metadata: dict[str, Any]) -> dict[str, str]:
+    hashes = metadata.get("platform_evidence_file_hashes")
+    if not isinstance(hashes, list):
+        return {}
+    result: dict[str, str] = {}
+    for item in hashes:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path", "")).strip()
+        digest = str(item.get("sha256", "")).strip()
+        if path and digest:
+            result[path] = digest
+    return result
+
+
+def release_evidence_attachment_step(
+    release_package: str,
+    evidence: Path,
+    remote_smoke: Path,
+) -> dict[str, Any]:
+    errors: list[str] = []
+    details: dict[str, Any] = {
+        "release_package": release_package,
+        "evidence": str(evidence),
+        "remote_smoke": str(remote_smoke),
+    }
+    try:
+        metadata = load_release_metadata(release_package)
+        evidence_path = evidence_json_path(evidence)
+        expected_evidence_sha = file_sha256(evidence_path)
+        expected_remote_sha = file_sha256(remote_smoke)
+    except Exception as exc:
+        return {
+            "id": "release_evidence_attachment",
+            "label": "release 包平台证据纳入校验",
+            "status": "fail",
+            "command": "internal release evidence attachment verification",
+            "returncode": 1,
+            "stdout_tail": "",
+            "stderr_tail": f"release evidence attachment error: {exc}",
+            "details": details,
+        }
+
+    evidence_files = metadata.get("platform_evidence_files")
+    if not isinstance(evidence_files, list):
+        evidence_files = []
+        errors.append("platform_evidence_files must be a list")
+    evidence_file_set = {str(path).strip() for path in evidence_files}
+    evidence_hashes = metadata_hash_by_path(metadata)
+    remote_smoke_sha = str(metadata.get("remote_smoke_sha256", "")).strip()
+
+    if metadata.get("platform_evidence_included") is not True:
+        errors.append("platform_evidence_included must be true for final product gate")
+    if EVIDENCE_JSON_NAME not in evidence_file_set:
+        errors.append(f"platform_evidence_files must include {EVIDENCE_JSON_NAME}")
+    if ARCHIVED_REMOTE_SMOKE not in evidence_file_set:
+        errors.append(f"platform_evidence_files must include {ARCHIVED_REMOTE_SMOKE}")
+    if metadata.get("remote_smoke_included") is not True:
+        errors.append("remote_smoke_included must be true for final product gate")
+    if str(metadata.get("remote_smoke_file", "")).strip() != REMOTE_SMOKE_FILE_NAME:
+        errors.append(f"remote_smoke_file must be {REMOTE_SMOKE_FILE_NAME}")
+    if evidence_hashes.get(EVIDENCE_JSON_NAME) != expected_evidence_sha:
+        errors.append(f"{EVIDENCE_JSON_NAME} sha256 must match the evidence argument")
+    if evidence_hashes.get(ARCHIVED_REMOTE_SMOKE) != expected_remote_sha:
+        errors.append(f"{ARCHIVED_REMOTE_SMOKE} sha256 must match the remote smoke argument")
+    if remote_smoke_sha != expected_remote_sha:
+        errors.append("remote_smoke_sha256 must match the remote smoke argument")
+
+    details.update(
+        {
+            "platform_evidence_included": metadata.get("platform_evidence_included") is True,
+            "platform_evidence_file_count": len(evidence_file_set),
+            "required_evidence_files_present": sorted(
+                {EVIDENCE_JSON_NAME, ARCHIVED_REMOTE_SMOKE} & evidence_file_set
+            ),
+            "remote_smoke_included": metadata.get("remote_smoke_included") is True,
+            "remote_smoke_file": str(metadata.get("remote_smoke_file", "")),
+            "evidence_sha256_match": evidence_hashes.get(EVIDENCE_JSON_NAME) == expected_evidence_sha,
+            "archived_remote_smoke_sha256_match": evidence_hashes.get(ARCHIVED_REMOTE_SMOKE) == expected_remote_sha,
+            "remote_smoke_sha256_match": remote_smoke_sha == expected_remote_sha,
+            "errors": errors,
+        }
+    )
+    return {
+        "id": "release_evidence_attachment",
+        "label": "release 包平台证据纳入校验",
+        "status": "pass" if not errors else "fail",
+        "command": "internal release evidence attachment verification",
+        "returncode": 0 if not errors else 1,
+        "stdout_tail": (
+            "Release package includes the final evidence.json and archived remote smoke report."
+            if not errors
+            else "Release package is missing required final platform evidence attachments."
+        ),
+        "stderr_tail": "" if not errors else "; ".join(errors),
+        "details": details,
     }
 
 
@@ -498,6 +604,9 @@ def run_final_product_gate(
                 package_step["stderr_tail"] + "\nrelease package path was not reported"
             ).strip()
         steps.append(package_step)
+
+    if release_package and steps and all(step["status"] == "pass" for step in steps):
+        steps.append(release_evidence_attachment_step(release_package, evidence, remote_smoke))
 
     if release_package and steps and all(step["status"] == "pass" for step in steps):
         steps.append(

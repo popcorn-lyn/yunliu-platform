@@ -40,6 +40,7 @@ cd excel_dify_project
 - `release_package`：最终白名单交付包路径。
 - `release_package_sha256`：最终白名单交付包 sha256，用于人工复核和后续归档时确认文件未被替换。
 - `release_metadata`：从 release 包内 `RELEASE_CONTENTS.json` 提取的安全摘要，包括包名、版本、提交号、文件数、平台证据和远程冒烟报告纳入状态。
+- `release_evidence_attachment`：确认本次传入的 `evidence.json` 和 `remote_smoke.json` 已按 sha256 纳入最终 release 包。
 - `release_commit_alignment`：确认最终包对应的提交号与最终自检提交号一致。
 - `steps[].stdout_tail` / `steps[].stderr_tail`：只保留命令输出尾部，写入报告前会先脱敏常见 token、API key、`api_token=` 查询参数和私钥形态。
 - `gate_report_verification`：闸门报告写入前的自检步骤，会扫描即将落盘的 JSON；若发现疑似泄漏，会失败并擦除调试输出字段。
@@ -61,6 +62,7 @@ cd excel_dify_project
 - 如果远程冒烟报告未证明同一 `/download/{filename}` 带 token 访问会返回 200、非空且有效 xlsx 文件，闸门不会生成 release 包。
 - 如果证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入的报告不一致，闸门不会生成 release 包。
 - 如果最终 zip 中 `platform_evidence/remote_smoke.json` 与 `platform_evidence/reports/remote_smoke.json` 的元数据或 sha256 不一致，闸门会失败。
+- 如果最终 zip 的 `RELEASE_CONTENTS.json` 未证明本次传入的 `evidence.json` 和 `remote_smoke.json` 已纳入，或其中 `evidence.json`、`reports/remote_smoke.json`、`remote_smoke_sha256` 与命令参数文件 sha256 不一致，闸门会失败。
 - 如果最终 zip 缺失清单内文件、包含未声明文件、包内文件 sha256 格式错误或与 `RELEASE_CONTENTS.json` 不一致，清单或 zip entry 出现绝对路径、`..` 路径穿越、反斜杠等不安全路径，`package_name`、`package_root`、`version` 或 `generated_at` 不可信，或 `git_commit`、`file_count`、平台证据、远程冒烟元数据自相矛盾，闸门会失败。
 - 如果最终包内 `git_commit` 与最终自检报告中的 `git.commit` 不一致，闸门会失败。
 - 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=<real-value>`、`ZHIFUTONG_API_TOKEN=<real-value>`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET=<real-value>`、`X-Zhifutong-Identity-Signature: sha256=<hex>`、LLM/Dify/Embedding API key、私钥或常见云/代码平台 key，闸门会失败。

@@ -32,6 +32,8 @@ class FakeRunner:
         omit_release_path: bool = False,
         policy_sync_status: str = "ready",
         omit_policy_sync_report: bool = False,
+        omit_platform_evidence_metadata: bool = False,
+        corrupt_remote_smoke_sha: bool = False,
     ):
         self.readiness_output = readiness_output
         self.readiness_status = readiness_status
@@ -42,6 +44,8 @@ class FakeRunner:
         self.omit_release_path = omit_release_path
         self.policy_sync_status = policy_sync_status
         self.omit_policy_sync_report = omit_policy_sync_report
+        self.omit_platform_evidence_metadata = omit_platform_evidence_metadata
+        self.corrupt_remote_smoke_sha = corrupt_remote_smoke_sha
         self.release_path = readiness_output.parent / "release.zip"
         self.commands: list[list[str]] = []
 
@@ -61,6 +65,12 @@ class FakeRunner:
         if "check.sh" in command_text and self.fail_check:
             return self.result(command, 1, "quality failed")
         if "platform_readiness.py" in command_text:
+            evidence_path = Path(command[command.index("--evidence") + 1])
+            remote_smoke_path = Path(command[command.index("--remote-smoke") + 1])
+            evidence_path.parent.mkdir(parents=True, exist_ok=True)
+            remote_smoke_path.parent.mkdir(parents=True, exist_ok=True)
+            evidence_path.write_text('{"evidence":"final"}\n', encoding="utf-8")
+            remote_smoke_path.write_text('{"remote_smoke":"ready"}\n', encoding="utf-8")
             self.readiness_output.write_text(
                 json.dumps(
                     {
@@ -104,6 +114,20 @@ class FakeRunner:
             return self.result(command, 0, "Policy sync: " + self.policy_sync_status)
         if "build_release_package.py" in command_text:
             assert "--remote-smoke" in command
+            evidence_path = Path(command[command.index("--evidence") + 1])
+            remote_smoke_path = Path(command[command.index("--remote-smoke") + 1])
+            evidence_sha = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+            remote_smoke_sha = hashlib.sha256(remote_smoke_path.read_bytes()).hexdigest()
+            archived_remote_smoke_sha = "0" * 64 if self.corrupt_remote_smoke_sha else remote_smoke_sha
+            remote_metadata_sha = "1" * 64 if self.corrupt_remote_smoke_sha else remote_smoke_sha
+            evidence_files = [] if self.omit_platform_evidence_metadata else [
+                "evidence.json",
+                "reports/remote_smoke.json",
+            ]
+            evidence_file_hashes = [] if self.omit_platform_evidence_metadata else [
+                {"path": "evidence.json", "sha256": evidence_sha},
+                {"path": "reports/remote_smoke.json", "sha256": archived_remote_smoke_sha},
+            ]
             with zipfile.ZipFile(self.release_path, "w") as archive:
                 archive.writestr(
                     "zhifutong-platform-agent/RELEASE_CONTENTS.json",
@@ -116,14 +140,12 @@ class FakeRunner:
                             "generated_at": "2026-06-21T00:00:00+00:00",
                             "file_count": 131,
                             "files": [{"path": "README.md", "sha256": "a" * 64}],
-                            "platform_evidence_included": True,
-                            "platform_evidence_files": [
-                                "evidence.json",
-                                "reports/remote_smoke.json",
-                            ],
-                            "remote_smoke_included": True,
-                            "remote_smoke_file": "remote_smoke.json",
-                            "remote_smoke_sha256": "b" * 64,
+                            "platform_evidence_included": not self.omit_platform_evidence_metadata,
+                            "platform_evidence_files": evidence_files,
+                            "platform_evidence_file_hashes": evidence_file_hashes,
+                            "remote_smoke_included": not self.omit_platform_evidence_metadata,
+                            "remote_smoke_file": "" if self.omit_platform_evidence_metadata else "remote_smoke.json",
+                            "remote_smoke_sha256": "" if self.omit_platform_evidence_metadata else remote_metadata_sha,
                         },
                         ensure_ascii=False,
                     ),
@@ -161,6 +183,7 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
         "final_readiness",
         "policy_sources",
         "release_package",
+        "release_evidence_attachment",
         "release_integrity",
         "release_commit_alignment",
         "artifact_verification",
@@ -169,6 +192,7 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
     assert report["steps"][-1]["status"] == "pass"
     assert report["release_package"] == str(runner.release_path)
     expected_sha = hashlib.sha256(runner.release_path.read_bytes()).hexdigest()
+    expected_remote_sha = hashlib.sha256((tmp_path / "remote.json").read_bytes()).hexdigest()
     expected_metadata = {
         "schema_version": "zhifutong.release_contents.v1",
         "package_name": "zhifutong-platform-agent",
@@ -181,7 +205,7 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
         "platform_evidence_file_count": 2,
         "remote_smoke_included": True,
         "remote_smoke_file": "remote_smoke.json",
-        "remote_smoke_sha256": "b" * 64,
+        "remote_smoke_sha256": expected_remote_sha,
     }
     assert report["release_package_sha256"] == expected_sha
     assert report["release_metadata"] == expected_metadata
@@ -192,6 +216,8 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
         "release_package_sha256": expected_sha,
         "release_metadata": expected_metadata,
     }
+    assert report["steps"][4]["status"] == "pass"
+    assert report["steps"][4]["details"]["remote_smoke_sha256_match"] is True
     assert gate_output.is_file()
     assert "--require-remote-smoke" in " ".join(runner.commands[1])
 
@@ -310,11 +336,12 @@ def test_final_product_gate_rejects_release_from_different_commit(tmp_path):
         "final_readiness",
         "policy_sources",
         "release_package",
+        "release_evidence_attachment",
         "release_integrity",
         "release_commit_alignment",
         "gate_report_verification",
     ]
-    alignment = report["steps"][5]
+    alignment = report["steps"][6]
     assert alignment["status"] == "fail"
     assert alignment["details"] == {
         "expected_git_commit": "abc1234",
@@ -350,6 +377,58 @@ def test_final_product_gate_fails_when_release_path_is_not_reported(tmp_path):
     assert "release package path was not reported" in report["steps"][3]["stderr_tail"]
     assert not any("verify_release_package.py" in " ".join(command) for command in runner.commands)
     assert not any("verify_final_artifacts.py" in " ".join(command) for command in runner.commands)
+
+
+def test_final_product_gate_rejects_release_without_platform_evidence_metadata(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, omit_platform_evidence_metadata=True)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "policy_sources",
+        "release_package",
+        "release_evidence_attachment",
+        "gate_report_verification",
+    ]
+    attachment = report["steps"][4]
+    assert attachment["status"] == "fail"
+    assert "platform_evidence_included must be true" in attachment["stderr_tail"]
+    assert "platform_evidence_files must include evidence.json" in attachment["stderr_tail"]
+    assert not any("verify_release_package.py" in " ".join(command) for command in runner.commands)
+    assert not any("verify_final_artifacts.py" in " ".join(command) for command in runner.commands)
+
+
+def test_final_product_gate_rejects_release_with_mismatched_remote_smoke_sha(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, corrupt_remote_smoke_sha=True)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    attachment = report["steps"][4]
+    assert attachment["id"] == "release_evidence_attachment"
+    assert attachment["status"] == "fail"
+    assert "reports/remote_smoke.json sha256 must match the remote smoke argument" in attachment["stderr_tail"]
+    assert "remote_smoke_sha256 must match the remote smoke argument" in attachment["stderr_tail"]
+    assert not any("verify_release_package.py" in " ".join(command) for command in runner.commands)
 
 
 def test_final_product_gate_redacts_step_output_before_writing_report(tmp_path):
