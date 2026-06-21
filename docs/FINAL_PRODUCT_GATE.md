@@ -17,7 +17,7 @@ cd excel_dify_project
 - `./scripts/check.sh`
 - `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
 - `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`
-- `verify_release_package.py` 根据 `RELEASE_CONTENTS.json` 核验最终 zip 内文件清单和 sha256
+- `verify_release_package.py` 根据 `RELEASE_CONTENTS.json` 核验最终 zip 内文件清单、sha256 和交付元数据一致性
 - `verify_final_artifacts.py` 扫描最终 zip、证据 JSON、远程冒烟报告和 readiness 报告中的 token / secret 泄露风险
 
 只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据、证据包内的 `reports/remote_smoke.json` 和归档用的 `platform_evidence/remote_smoke.json`。
@@ -53,5 +53,5 @@ cd excel_dify_project
 - 如果远程冒烟报告未证明实际生成的 `/download/{filename}` 无 token 访问会返回 401/403，闸门不会生成 release 包。
 - 如果远程冒烟报告未证明同一 `/download/{filename}` 带 token 访问会返回 200、非空且有效 xlsx 文件，闸门不会生成 release 包。
 - 如果证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入的报告不一致，闸门不会生成 release 包。
-- 如果最终 zip 缺失清单内文件、包含未声明文件或包内文件 sha256 与 `RELEASE_CONTENTS.json` 不一致，闸门会失败。
+- 如果最终 zip 缺失清单内文件、包含未声明文件、包内文件 sha256 与 `RELEASE_CONTENTS.json` 不一致，或 `file_count`、平台证据、远程冒烟元数据自相矛盾，闸门会失败。
 - 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=<real-value>`、`ZHIFUTONG_API_TOKEN=<real-value>`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET=<real-value>`、`X-Zhifutong-Identity-Signature: sha256=<hex>`、LLM/Dify/Embedding API key、私钥或常见云/代码平台 key，闸门会失败。

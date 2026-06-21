@@ -91,6 +91,88 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
     return expected
 
 
+def duplicate_values(values: list[str]) -> list[str]:
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for value in values:
+        if value in seen:
+            duplicates.add(value)
+        seen.add(value)
+    return sorted(duplicates)
+
+
+def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) -> list[Finding]:
+    findings: list[Finding] = []
+    files = metadata.get("files", [])
+    if isinstance(files, list):
+        file_paths = [str(item.get("path", "")).strip() for item in files if isinstance(item, dict)]
+        if metadata.get("file_count") != len(files):
+            findings.append(Finding(metadata_name, "file_count must match RELEASE_CONTENTS.files length"))
+        duplicate_file_paths = duplicate_values([path for path in file_paths if path])
+        if duplicate_file_paths:
+            findings.append(
+                Finding(
+                    metadata_name,
+                    "RELEASE_CONTENTS.files contains duplicate paths: " + ", ".join(duplicate_file_paths),
+                )
+            )
+
+    evidence_files = metadata.get("platform_evidence_files", [])
+    if evidence_files is None:
+        evidence_files = []
+    evidence_hashes = metadata.get("platform_evidence_file_hashes", [])
+    if evidence_hashes is None:
+        evidence_hashes = []
+
+    if not isinstance(evidence_files, list):
+        findings.append(Finding(metadata_name, "platform_evidence_files must be a list"))
+        evidence_paths: list[str] = []
+    else:
+        evidence_paths = [str(path).strip() for path in evidence_files]
+        duplicate_evidence_paths = duplicate_values([path for path in evidence_paths if path])
+        if duplicate_evidence_paths:
+            findings.append(
+                Finding(
+                    metadata_name,
+                    "platform_evidence_files contains duplicate paths: " + ", ".join(duplicate_evidence_paths),
+                )
+            )
+
+    if isinstance(evidence_hashes, list):
+        evidence_hash_paths = [
+            str(item.get("path", "")).strip()
+            for item in evidence_hashes
+            if isinstance(item, dict)
+        ]
+        duplicate_evidence_hash_paths = duplicate_values([path for path in evidence_hash_paths if path])
+        if duplicate_evidence_hash_paths:
+            findings.append(
+                Finding(
+                    metadata_name,
+                    "platform_evidence_file_hashes contains duplicate paths: "
+                    + ", ".join(duplicate_evidence_hash_paths),
+                )
+            )
+        if evidence_paths != evidence_hash_paths:
+            findings.append(
+                Finding(metadata_name, "platform_evidence_files must match platform_evidence_file_hashes paths")
+            )
+
+    evidence_included = metadata.get("platform_evidence_included")
+    if evidence_included is not bool(evidence_paths):
+        findings.append(
+            Finding(metadata_name, "platform_evidence_included must match platform evidence file metadata")
+        )
+
+    remote_smoke_file = str(metadata.get("remote_smoke_file", "")).strip()
+    remote_smoke_digest = str(metadata.get("remote_smoke_sha256", "")).strip()
+    remote_smoke_included = metadata.get("remote_smoke_included")
+    if remote_smoke_included is not bool(remote_smoke_file and remote_smoke_digest):
+        findings.append(Finding(metadata_name, "remote_smoke_included must match remote smoke metadata"))
+
+    return findings
+
+
 def verify_release_package(path: Path) -> list[Finding]:
     findings: list[Finding] = []
     try:
@@ -109,6 +191,7 @@ def verify_release_package(path: Path) -> list[Finding]:
             findings.append(
                 Finding(metadata_name, f"schema_version must be {RELEASE_SCHEMA}")
             )
+        findings.extend(metadata_consistency_findings(metadata_name, metadata))
 
         package_root = str(metadata.get("package_root", "")).strip().strip("/")
         expected_metadata_name = package_root + "/" + METADATA_NAME

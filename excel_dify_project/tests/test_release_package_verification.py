@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import importlib.util
 import json
 import subprocess
@@ -37,6 +39,43 @@ def build_test_release(tmp_path: Path) -> Path:
     output_path = tmp_path / "release.zip"
     release.build_release_zip(manifest, files, output_path)
     return output_path
+
+
+def write_minimal_release_zip(
+    tmp_path: Path,
+    metadata: dict,
+    extra_entries: dict[str, bytes | str] | None = None,
+) -> Path:
+    release_zip = tmp_path / "minimal-release.zip"
+    root = "zhifutong-platform-agent/"
+    with zipfile.ZipFile(release_zip, "w") as archive:
+        archive.writestr(root + "README.md", "hello")
+        for name, content in (extra_entries or {}).items():
+            archive.writestr(root + name, content)
+        archive.writestr(root + "RELEASE_CONTENTS.json", json.dumps(metadata, ensure_ascii=False, indent=2))
+    return release_zip
+
+
+def minimal_metadata(**overrides) -> dict:
+    data = {
+        "schema_version": "zhifutong.release_contents.v1",
+        "package_root": "zhifutong-platform-agent",
+        "file_count": 1,
+        "files": [
+            {
+                "path": "README.md",
+                "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+            }
+        ],
+        "platform_evidence_included": False,
+        "platform_evidence_files": [],
+        "platform_evidence_file_hashes": [],
+        "remote_smoke_included": False,
+        "remote_smoke_file": "",
+        "remote_smoke_sha256": "",
+    }
+    data.update(overrides)
+    return data
 
 
 def test_release_package_verification_accepts_generated_package(tmp_path):
@@ -92,3 +131,44 @@ def test_release_package_verification_rejects_hash_mismatch(tmp_path):
     findings = verifier.verify_release_package(release_zip)
 
     assert any(finding.source.endswith("README.md") and "sha256" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_file_count_mismatch(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(tmp_path, minimal_metadata(file_count=2))
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("file_count must match" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_evidence_metadata_mismatch(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["evidence.json"],
+        platform_evidence_file_hashes=[
+            {
+                "path": "screenshots/01_agent_home.png",
+                "sha256": "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7",
+            }
+        ],
+    )
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        metadata,
+        {"platform_evidence/screenshots/01_agent_home.png": b"data"},
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("platform_evidence_files must match" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_remote_smoke_flag_mismatch(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(tmp_path, minimal_metadata(remote_smoke_included=True))
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("remote_smoke_included must match" in finding.message for finding in findings)
