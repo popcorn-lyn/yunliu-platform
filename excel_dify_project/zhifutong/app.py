@@ -44,7 +44,11 @@ from .employment import (
 )
 from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
-from .resource_registry import load_generated_file_registry, save_generated_file_registry
+from .resource_registry import (
+    load_generated_file_registry,
+    prune_missing_generated_files,
+    save_generated_file_registry,
+)
 from .security import (
     PublicError,
     can_access_file_metadata,
@@ -299,7 +303,12 @@ def register_generated_file(request: Request, filename: str, file_kind: str) -> 
 
 
 def refresh_generated_file_registry() -> None:
-    GENERATED_FILES.update(load_generated_file_registry(settings.output_dir))
+    merged = {**GENERATED_FILES, **load_generated_file_registry(settings.output_dir)}
+    pruned = prune_missing_generated_files(settings.output_dir, merged)
+    if pruned != GENERATED_FILES:
+        GENERATED_FILES.clear()
+        GENERATED_FILES.update(pruned)
+        save_generated_file_registry(settings.output_dir, GENERATED_FILES)
 
 
 def visible_generated_file_names(request: Request) -> set[str]:

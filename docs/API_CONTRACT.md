@@ -52,7 +52,7 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 - `admin` 和 `employment_admin` 可查看和下载已登记的授权输出文件。
 - `college_operator` 可在提供授权学院范围后调用 `/excel/analyze`，后端只统计授权学院行。
 - `college_operator` 只能查看和下载与 `X-Zhifutong-Resource-Scope` 匹配的授权输出文件。
-- 输出文件的安全授权元数据会写入 `outputs/.generated_files_registry.json`，用于服务重启后恢复文件级资源范围；该 registry 不记录原始上传文件名或学生明细，且不会进入 Git。
+- 输出文件的安全授权元数据会写入 `outputs/.generated_files_registry.json`，用于服务重启后恢复文件级资源范围；该 registry 不记录原始上传文件名或学生明细，且不会进入 Git。加载时会按实际存在的输出文件自动裁剪，避免保留已清理文件的授权记录。
 - 中文学院名建议通过 `?college_scope=计算机学院` 查询参数传入；header 更适合 ASCII 范围标识。
 - 资源范围原文不会写入审计日志；审计只保留范围哈希、长度和是否存在。
 - 启用 API token 后，资源范围 header 和授权查询参数默认不参与授权；公开部署时角色和资源范围都应由可信身份层注入，并设置 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 后才会生效。

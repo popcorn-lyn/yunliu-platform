@@ -55,6 +55,17 @@ def load_generated_file_registry(output_dir: Path) -> dict[str, dict[str, Any]]:
     return result
 
 
+def prune_missing_generated_files(
+    output_dir: Path,
+    files: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    return {
+        filename: normalize_metadata(filename, metadata)
+        for filename, metadata in files.items()
+        if Path(filename).name == filename and (output_dir / filename).is_file()
+    }
+
+
 def save_generated_file_registry(output_dir: Path, files: dict[str, dict[str, Any]]) -> None:
     path = registry_path(output_dir)
     safe_files = {

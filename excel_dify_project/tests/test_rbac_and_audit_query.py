@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import zhifutong.app as app_module
 from zhifutong import security
 from zhifutong.app import app
-from zhifutong.resource_registry import save_generated_file_registry
+from zhifutong.resource_registry import load_generated_file_registry, save_generated_file_registry
 from zhifutong.security import cleanup_expired_audit_events
 
 
@@ -438,6 +438,47 @@ def test_file_resource_scope_registry_restores_access_after_restart(tmp_path, mo
     assert allowed.status_code == 200
     assert app_module.GENERATED_FILES[filename]["resource_scope"] == "college:computer:2026"
     assert app_module.GENERATED_FILES[filename]["college_scope"] == ("计算机学院",)
+
+
+def test_file_resource_scope_registry_prunes_missing_outputs(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.default_role = "college_operator"
+    settings.trust_proxy_headers = True
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    visible_filename = "毕业去向正式统计_20260615_122000_visible.xlsx"
+    stale_filename = "毕业去向正式统计_20260615_122000_stale.xlsx"
+    register_demo_output(settings, visible_filename, "college:computer:2026")
+    save_generated_file_registry(
+        settings.output_dir,
+        {
+            visible_filename: app_module.GENERATED_FILES[visible_filename],
+            stale_filename: {
+                "file_kind": "statistics_workbook",
+                "created_by_role": "college_operator",
+                "resource_scope": "college:computer:2026",
+                "college_scope": ("计算机学院",),
+            },
+        },
+    )
+    app_module.GENERATED_FILES.clear()
+
+    client = TestClient(app)
+    response = client.get(
+        "/files",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Zhifutong-Role": "college_operator",
+            "X-Zhifutong-Resource-Scope": "college:computer:2026",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [item["filename"] for item in response.json()["files"]] == [visible_filename]
+    registry = load_generated_file_registry(settings.output_dir)
+    assert set(registry) == {visible_filename}
+    assert set(app_module.GENERATED_FILES) == {visible_filename}
 
 
 def test_college_operator_analyze_filters_rows_to_authorized_college_scope(tmp_path, monkeypatch):
