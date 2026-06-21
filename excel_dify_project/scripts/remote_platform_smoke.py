@@ -237,6 +237,14 @@ def path_labels(urls: list[str]) -> list[str]:
     return [urlparse(url).path for url in urls]
 
 
+def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
+    return (
+        payload.get("status") == "ok"
+        and payload.get("api_auth_enabled") is True
+        and payload.get("raw_detail_export_enabled") is False
+    )
+
+
 def run_remote_smoke(
     base_url: str,
     *,
@@ -355,7 +363,7 @@ def run_remote_smoke(
             "api_status",
             "/api/status 服务状态",
             api_status,
-            lambda payload: payload.get("status") == "ok",
+            api_status_is_platform_ready,
             {
                 "api_auth_enabled": api_status.get("json", {}).get("api_auth_enabled"),
                 "raw_detail_export_enabled": api_status.get("json", {}).get("raw_detail_export_enabled"),

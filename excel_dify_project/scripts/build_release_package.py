@@ -48,6 +48,19 @@ def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> Non
         raise RuntimeError("remote smoke report base_url must use HTTPS before final packaging")
 
 
+def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
+    details = api_status_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke api_status check must include details"]
+
+    errors: list[str] = []
+    if details.get("api_auth_enabled") is not True:
+        errors.append("remote smoke api_status must prove API token auth is enabled")
+    if details.get("raw_detail_export_enabled") is not False:
+        errors.append("remote smoke api_status must prove raw detail export is disabled")
+    return errors
+
+
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
@@ -227,6 +240,9 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if non_pass_required:
         raise RuntimeError("remote smoke required checks must pass: " + ", ".join(non_pass_required))
+    api_status_errors = remote_smoke_api_status_errors(check_by_id.get("api_status", {}))
+    if api_status_errors:
+        raise RuntimeError("; ".join(api_status_errors))
 
     serialized = json.dumps(data, ensure_ascii=False)
     try:

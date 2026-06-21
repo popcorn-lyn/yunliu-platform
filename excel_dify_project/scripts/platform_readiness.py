@@ -667,7 +667,11 @@ def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> di
 
 
 def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) -> dict[str, Any]:
-    from scripts.build_release_package import REQUIRED_REMOTE_SMOKE_CHECK_IDS, validate_remote_smoke_base_url
+    from scripts.build_release_package import (
+        REQUIRED_REMOTE_SMOKE_CHECK_IDS,
+        remote_smoke_api_status_errors,
+        validate_remote_smoke_base_url,
+    )
     from scripts.verify_final_artifacts import scan_text
 
     if remote_smoke is None:
@@ -722,6 +726,8 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.append("failed checks: " + ", ".join(str(item) for item in failed_ids))
     if non_pass_required_ids:
         errors.append("required checks must pass: " + ", ".join(non_pass_required_ids))
+    if "api_status" in check_by_id:
+        errors.extend(remote_smoke_api_status_errors(check_by_id["api_status"]))
     if warning_ids:
         warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
     if report:

@@ -151,7 +151,12 @@ GET /api/status
   "docs": "/docs",
   "upload_api": "/excel/analyze",
   "files_api": "/files",
-  "max_upload_size_mb": 20
+  "max_upload_size_mb": 20,
+  "api_auth_enabled": true,
+  "historical_outputs_exposed": false,
+  "output_ttl_hours": 24,
+  "audit_retention_days": 30,
+  "raw_detail_export_enabled": false
 }
 ```
 
@@ -160,6 +165,8 @@ GET /api/status
 - `status`：判断服务是否可用。
 - `version`：记录演示或工作流运行的后端版本。
 - `max_upload_size_mb`：用于提示用户上传限制。
+- `api_auth_enabled`：最终远程冒烟要求为 `true`，证明公开部署已经启用 API token。
+- `raw_detail_export_enabled`：最终远程冒烟要求为 `false`，证明公开部署不会导出原始学生明细。
 
 ### 失败样例
 

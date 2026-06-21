@@ -168,6 +168,48 @@ def test_remote_platform_smoke_warns_for_public_http():
     assert report["checks"][0]["status"] == "warn"
 
 
+def test_remote_platform_smoke_fails_when_remote_auth_is_disabled():
+    smoke = load_smoke_module()
+
+    def auth_disabled_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/api/status":
+            return FakeResponse({"status": "ok", "api_auth_enabled": False, "raw_detail_export_enabled": False})
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        sample_excel=SAMPLE_EXCEL,
+        opener=auth_disabled_opener,
+    )
+
+    api_status = next(check for check in report["checks"] if check["id"] == "api_status")
+    assert report["overall_status"] == "failed"
+    assert api_status["status"] == "fail"
+    assert api_status["details"]["api_auth_enabled"] is False
+
+
+def test_remote_platform_smoke_fails_when_raw_detail_export_is_enabled():
+    smoke = load_smoke_module()
+
+    def raw_export_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/api/status":
+            return FakeResponse({"status": "ok", "api_auth_enabled": True, "raw_detail_export_enabled": True})
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        sample_excel=SAMPLE_EXCEL,
+        opener=raw_export_opener,
+    )
+
+    api_status = next(check for check in report["checks"] if check["id"] == "api_status")
+    assert report["overall_status"] == "failed"
+    assert api_status["status"] == "fail"
+    assert api_status["details"]["raw_detail_export_enabled"] is True
+
+
 def test_remote_platform_smoke_fails_on_plugin_error():
     smoke = load_smoke_module()
 

@@ -75,7 +75,12 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
         {"id": "readyz", "label": "/readyz 就绪探针", "status": "pass", "details": {}},
         {"id": "frontend_app", "label": "/app/ Vue 工作台入口", "status": "pass", "details": {}},
         {"id": "frontend_assets", "label": "/app/ 引用资源可访问", "status": "pass", "details": {}},
-        {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
+        {
+            "id": "api_status",
+            "label": "/api/status 服务状态",
+            "status": "pass",
+            "details": {"api_auth_enabled": True, "raw_detail_export_enabled": False},
+        },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},

@@ -19,7 +19,7 @@
 - 执行 `./scripts/validate_platform_setup.py`，确认平台配置包和代码块素材与插件 manifest 一致。
 - 执行 `./scripts/validate_platform_contract.py`，确认平台插件 manifest、OpenAPI、真实 FastAPI 路由和脱敏样例响应一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
-- 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json`，确认远程 Vue 工作台、引用资源和插件链路可用，且报告必须为 `overall_status=ready`。
+- 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json`，确认远程 Vue 工作台、引用资源和插件链路可用，且报告必须为 `overall_status=ready`，并证明 API token 已启用、原始明细导出已关闭。
 - 平台配置前执行 `./scripts/init_platform_evidence.py`，生成被忽略的本地证据包目录和截图清单。
 - 每次最终提交变更后，确认 `platform_evidence/evidence.json` 中的 `agent.repo_commit` 与当前 Git HEAD 一致。
 - 远程冒烟通过后执行 `./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force`，把远程报告归档到 `platform_evidence/reports/remote_smoke.json` 并更新对应验收用例。
