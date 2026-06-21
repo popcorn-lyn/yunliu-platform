@@ -254,11 +254,59 @@ def test_excel_analyze_rejects_disguised_non_excel_upload(tmp_path, monkeypatch)
     payload = response.json()
     assert payload == {
         "status": "error",
+        "error_code": "UPLOAD_INVALID_EXCEL_CONTENT",
         "message": "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。",
     }
     audit_record = latest_audit_event(settings.audit_log_file, "excel.analyze.error")
     assert audit_record["metadata"]["error_type"] == "PublicError"
+    assert audit_record["metadata"]["error_code"] == "UPLOAD_INVALID_EXCEL_CONTENT"
     assert "not a real workbook" not in json.dumps(audit_record, ensure_ascii=False)
+
+
+def test_excel_analyze_missing_file_returns_stable_upload_error_code(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    client = TestClient(app)
+
+    response = client.post("/excel/analyze", data={})
+
+    assert response.status_code == 400
+    payload = response.json()
+    assert payload["status"] == "error"
+    assert payload["error_code"] == "UPLOAD_FILE_MISSING"
+    assert "未收到上传文件" in payload["message"]
+    audit_record = latest_audit_event(settings.audit_log_file, "excel.analyze.error")
+    assert audit_record["metadata"]["error_code"] == "UPLOAD_FILE_MISSING"
+
+
+def test_excel_analyze_oversized_file_returns_413_and_error_code(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.max_upload_size_mb = 0
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    client = TestClient(app)
+
+    response = client.post(
+        "/excel/analyze",
+        files={
+            "excel_file": (
+                "oversized.xlsx",
+                BytesIO(b"PK\x03\x04oversized"),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 413
+    payload = response.json()
+    assert payload == {
+        "status": "error",
+        "error_code": "UPLOAD_FILE_TOO_LARGE",
+        "message": "上传文件过大，当前限制为 0 MB。",
+    }
+    audit_record = latest_audit_event(settings.audit_log_file, "excel.analyze.error")
+    assert audit_record["metadata"]["error_code"] == "UPLOAD_FILE_TOO_LARGE"
 
 
 def test_excel_analyze_response_and_default_workbook_do_not_expose_raw_student_rows(tmp_path, monkeypatch):

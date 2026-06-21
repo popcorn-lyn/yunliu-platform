@@ -113,6 +113,11 @@ AUDIT_MAX_LIMIT = 200
 class PublicError(Exception):
     """Error whose message is safe to return to API clients."""
 
+    def __init__(self, message: str, *, error_code: str = "", status_code: int = 400):
+        super().__init__(message)
+        self.error_code = error_code
+        self.status_code = status_code
+
 
 class IdentityContextError(Exception):
     """Signed identity context was supplied but cannot be trusted."""
@@ -758,7 +763,10 @@ def public_error(message: str, status_code: int = 400) -> JSONResponse:
 def validate_upload_filename(filename: str) -> None:
     suffix = Path(filename).suffix.lower()
     if suffix not in ALLOWED_UPLOAD_SUFFIXES:
-        raise PublicError(f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。")
+        raise PublicError(
+            f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。",
+            error_code="UPLOAD_UNSUPPORTED_FILE_TYPE",
+        )
 
 
 def validate_consult_upload_filename(filename: str) -> str:
@@ -775,10 +783,12 @@ def validate_consult_upload_filename(filename: str) -> str:
 
 def validate_upload_size(file_bytes: bytes) -> None:
     if not file_bytes:
-        raise PublicError("上传文件为空，请重新上传 Excel 文件。")
+        raise PublicError("上传文件为空，请重新上传 Excel 文件。", error_code="UPLOAD_EMPTY_FILE")
     if len(file_bytes) > settings.max_upload_size_bytes:
         raise PublicError(
-            f"上传文件过大，当前限制为 {settings.max_upload_size_mb} MB。"
+            f"上传文件过大，当前限制为 {settings.max_upload_size_mb} MB。",
+            error_code="UPLOAD_FILE_TOO_LARGE",
+            status_code=413,
         )
 
 
@@ -789,18 +799,30 @@ def validate_excel_file_content(filename: str, file_bytes: bytes) -> None:
             with zipfile.ZipFile(BytesIO(file_bytes)) as workbook:
                 names = set(workbook.namelist())
         except zipfile.BadZipFile as exc:
-            raise PublicError("文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。") from exc
+            raise PublicError(
+                "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。",
+                error_code="UPLOAD_INVALID_EXCEL_CONTENT",
+            ) from exc
         if "[Content_Types].xml" not in names or "xl/workbook.xml" not in names:
-            raise PublicError("文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。")
+            raise PublicError(
+                "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。",
+                error_code="UPLOAD_INVALID_EXCEL_CONTENT",
+            )
         return
 
     if suffix == ".xls":
         ole2_header = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
         if not file_bytes.startswith(ole2_header):
-            raise PublicError("文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。")
+            raise PublicError(
+                "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。",
+                error_code="UPLOAD_INVALID_EXCEL_CONTENT",
+            )
         return
 
-    raise PublicError(f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。")
+    raise PublicError(
+        f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。",
+        error_code="UPLOAD_UNSUPPORTED_FILE_TYPE",
+    )
 
 
 def resolve_output_file(
@@ -850,10 +872,13 @@ def safe_error_response(exc: Exception, error_detail: Optional[str] = None) -> J
         "status": "error",
         "message": str(exc) if isinstance(exc, PublicError) else "服务处理失败，请检查上传内容或稍后重试。",
     }
+    if isinstance(exc, PublicError) and exc.error_code:
+        content["error_code"] = exc.error_code
     if settings.debug_errors and error_detail:
         content["error_detail"] = error_detail
 
-    return JSONResponse(status_code=400, content=content)
+    status_code = exc.status_code if isinstance(exc, PublicError) else 400
+    return JSONResponse(status_code=status_code, content=content)
 
 
 def cleanup_expired_outputs(now: Optional[datetime] = None) -> int:

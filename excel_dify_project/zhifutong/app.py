@@ -571,7 +571,8 @@ async def get_upload_file_from_request(request: Request):
     if upload_file is None:
         raise PublicError(
             f"未收到上传文件。后端实际收到的字段名为：{received_fields}。"
-            f"请检查请求 Body 是否为 multipart/form-data，文件字段是否正确传入。"
+            f"请检查请求 Body 是否为 multipart/form-data，文件字段是否正确传入。",
+            error_code="UPLOAD_FILE_MISSING",
         )
 
     return upload_file, used_field_name, received_fields
@@ -751,6 +752,7 @@ async def analyze_excel(
             status_code=400,
             **audit_metadata,
             error_type=type(exc).__name__,
+            error_code=getattr(exc, "error_code", ""),
             message=str(exc) if isinstance(exc, PublicError) else "服务处理失败，请检查上传内容或稍后重试。",
         )
         return safe_error_response(exc, traceback.format_exc())

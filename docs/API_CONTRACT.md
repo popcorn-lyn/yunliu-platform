@@ -75,16 +75,17 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 
 ### 通用错误响应
 
-当前实现的公开错误响应：
+公开错误响应至少包含 `status` 和 `message`；上传链路会返回稳定 `error_code` 供平台/Dify 分支判断：
 
 ```json
 {
   "status": "error",
+  "error_code": "UPLOAD_UNSUPPORTED_FILE_TYPE",
   "message": "可展示给用户的错误说明"
 }
 ```
 
-阶段 0 后续测试和 Dify 节点应兼容扩展后的稳定错误响应：
+其他链路后续也可逐步扩展为同样的稳定错误响应：
 
 ```json
 {
@@ -599,6 +600,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```json
 {
   "status": "error",
+  "error_code": "UPLOAD_FILE_MISSING",
   "message": "未收到上传文件。后端实际收到的字段名为：[]。请检查请求 Body 是否为 multipart/form-data，文件字段是否正确传入。"
 }
 ```
@@ -608,6 +610,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```json
 {
   "status": "error",
+  "error_code": "UPLOAD_UNSUPPORTED_FILE_TYPE",
   "message": "文件格式不支持：students.csv。请上传 .xlsx 或 .xls 文件。"
 }
 ```
@@ -617,6 +620,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```json
 {
   "status": "error",
+  "error_code": "UPLOAD_INVALID_EXCEL_CONTENT",
   "message": "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。"
 }
 ```
@@ -626,11 +630,12 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 ```json
 {
   "status": "error",
+  "error_code": "UPLOAD_FILE_TOO_LARGE",
   "message": "上传文件过大，当前限制为 20 MB。"
 }
 ```
 
-后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_INVALID_EXCEL_CONTENT`、`UPLOAD_FILE_TOO_LARGE`。
+当前上传链路已稳定返回 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_INVALID_EXCEL_CONTENT`、`UPLOAD_FILE_TOO_LARGE`。
 
 ## 9. POST /consult/ask
 
