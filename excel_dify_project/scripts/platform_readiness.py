@@ -723,6 +723,7 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         remote_smoke_operational_surface_errors,
         remote_smoke_protected_endpoint_errors,
         validate_remote_smoke_base_url,
+        validate_remote_smoke_generated_at,
     )
     from scripts.verify_final_artifacts import scan_text
 
@@ -766,6 +767,11 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
 
     if report and report.get("schema_version") != "zhifutong.remote_platform_smoke.v1":
         errors.append("schema_version must be zhifutong.remote_platform_smoke.v1")
+    if report:
+        try:
+            validate_remote_smoke_generated_at(report.get("generated_at"))
+        except RuntimeError as exc:
+            errors.append(str(exc))
     if report and report.get("overall_status") not in {"ready", "ready_with_warnings"}:
         errors.append(f"overall_status must be ready or ready_with_warnings, got {report.get('overall_status')}")
     if report and report.get("overall_status") == "ready_with_warnings":

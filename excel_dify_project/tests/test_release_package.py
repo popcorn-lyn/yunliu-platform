@@ -785,3 +785,18 @@ def test_release_package_rejects_remote_smoke_secret_material(tmp_path):
         assert "token material" in str(exc)
     else:
         raise AssertionError("remote smoke reports with secret material must not be packaged")
+
+
+def test_release_package_rejects_remote_smoke_without_generated_at(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data.pop("generated_at")
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "generated_at must be an ISO timestamp with timezone" in str(exc)
+    else:
+        raise AssertionError("remote smoke reports must include generated_at")

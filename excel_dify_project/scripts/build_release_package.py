@@ -67,6 +67,18 @@ def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> Non
         raise RuntimeError("remote smoke report base_url must use HTTPS before final packaging")
 
 
+def validate_remote_smoke_generated_at(value: object) -> None:
+    if not isinstance(value, str) or not value.strip():
+        raise RuntimeError("remote smoke report generated_at must be an ISO timestamp with timezone")
+    normalized = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise RuntimeError("remote smoke report generated_at must be an ISO timestamp with timezone") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise RuntimeError("remote smoke report generated_at must include timezone")
+
+
 def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
     details = api_status_check.get("details")
     if not isinstance(details, dict):
@@ -444,6 +456,7 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
         raise RuntimeError(f"remote smoke report schema_version must be {REMOTE_SMOKE_SCHEMA}")
     if data.get("overall_status") != "ready":
         raise RuntimeError("remote smoke report must be ready before packaging")
+    validate_remote_smoke_generated_at(data.get("generated_at"))
 
     base_url = str(data.get("base_url", ""))
     validate_remote_smoke_base_url(base_url, require_https=True)
