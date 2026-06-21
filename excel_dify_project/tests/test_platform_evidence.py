@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -55,6 +56,10 @@ def git_short_sha() -> str:
         stdout=subprocess.PIPE,
     )
     return result.stdout.strip()
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
@@ -233,6 +238,20 @@ def complete_evidence(tmp_path: Path) -> Path:
                     )
                 else:
                     path.write_text('{"status":"ready"}\n', encoding="utf-8")
+
+    remote_report = evidence_dir / "reports" / "remote_smoke.json"
+    remote_payload = json.loads(remote_report.read_text(encoding="utf-8"))
+    remote_case = {
+        item["id"]: item for item in data["acceptance_cases"]
+    }["remote_plugin_chain_and_final_gate"]
+    remote_case["notes"] = (
+        "远程冒烟已归档；"
+        f"overall_status={remote_payload['overall_status']}; "
+        f"generated_at={remote_payload['generated_at']}; "
+        f"check_count={len(remote_payload['checks'])}; "
+        f"base_url={remote_payload['base_url']}; "
+        f"sha256={file_sha256(remote_report)}"
+    )
 
     evidence_path = evidence_dir / "evidence.json"
     evidence_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -512,6 +531,24 @@ def test_platform_evidence_requires_archived_remote_smoke_for_remote_case(tmp_pa
         in error
         for error in errors
     )
+
+
+def test_platform_evidence_requires_remote_smoke_summary_in_notes(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    remote_case = {
+        item["id"]: item for item in data["acceptance_cases"]
+    }["remote_plugin_chain_and_final_gate"]
+    remote_case["notes"] = "远程冒烟已归档，但未记录报告摘要。"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "acceptance_cases.remote_plugin_chain_and_final_gate.notes" in rendered
+    assert "reports/remote_smoke.json generated_at" in rendered
+    assert "reports/remote_smoke.json sha256" in rendered
 
 
 def test_platform_evidence_rejects_sensitive_evidence_path_without_echoing_value(tmp_path):

@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -333,6 +334,8 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
     screenshot_path = screenshot_dir / "01_agent_home.png"
     screenshot_path.write_bytes(FAKE_SCREENSHOT)
     archived_remote_report = remote_smoke_report(reports_dir)
+    archived_remote_payload = json.loads(archived_remote_report.read_text(encoding="utf-8"))
+    archived_remote_sha256 = hashlib.sha256(archived_remote_report.read_bytes()).hexdigest()
     evidence_path.write_text(
         json.dumps(
             {
@@ -362,6 +365,16 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
                             if item_id == "remote_plugin_chain_and_final_gate"
                             else ["screenshots/01_agent_home.png"]
                         ),
+                        "notes": (
+                            "远程冒烟已归档；"
+                            f"overall_status={archived_remote_payload['overall_status']}; "
+                            f"generated_at={archived_remote_payload['generated_at']}; "
+                            f"check_count={len(archived_remote_payload['checks'])}; "
+                            f"base_url={archived_remote_payload['base_url']}; "
+                            f"sha256={archived_remote_sha256}"
+                        )
+                        if item_id == "remote_plugin_chain_and_final_gate"
+                        else "已使用脱敏样例完成。",
                     }
                     for item_id in REQUIRED_ACCEPTANCE_CASE_IDS
                 ],

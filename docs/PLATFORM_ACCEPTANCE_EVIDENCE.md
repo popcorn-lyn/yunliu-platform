@@ -86,7 +86,7 @@ cd excel_dify_project
 - `agent.repo_commit` 必须匹配当前 Git HEAD，避免用旧提交截图或远程报告证明新 release。
 - `security_confirmations` 全部为 `true`。
 - 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录；截图放在 `screenshots/`，必须是实际 PNG/JPEG/WebP 截图，且图片元数据不能含 token、手机号、邮箱等敏感字符串；远程冒烟等机器证据可放在 `reports/`。最终证据附件只允许文本/JSON/YAML/CSV/Markdown 或 PNG/JPEG/WebP，不能引用 `.zip`、`.xlsx` 等不可直接扫描的二进制附件。
-- `remote_plugin_chain_and_final_gate` 验收用例必须引用 `reports/remote_smoke.json`；该归档报告必须满足远程冒烟报告契约，且 `overall_status=ready`、`base_url` 为绝对 HTTPS、无 warning 检查、`api_status` 证明 API token 与签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭、三个插件、`/files`、`/docs`、`/redoc`、`/openapi.json` 和实际生成文件 `/download/{filename}` 无 token 访问返回 401/403、同一下载入口带 token 返回 200 和有效 xlsx 文件、审计明细拒绝非审计身份且签名审计员只能读取脱敏明细且敏感发现数为 0、通知和咨询敏感输入都会脱敏且响应敏感发现数为 0、审计汇总拒绝非审计身份且签名审计员只能读取聚合统计、必需检查项全部通过。
+- `remote_plugin_chain_and_final_gate` 验收用例必须引用 `reports/remote_smoke.json`，且备注必须包含该归档报告的 `generated_at` 和 sha256，便于人工复核证据包引用的是哪一份远程冒烟报告；该归档报告必须满足远程冒烟报告契约，且 `overall_status=ready`、`base_url` 为绝对 HTTPS、无 warning 检查、`api_status` 证明 API token 与签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭、三个插件、`/files`、`/docs`、`/redoc`、`/openapi.json` 和实际生成文件 `/download/{filename}` 无 token 访问返回 401/403、同一下载入口带 token 返回 200 和有效 xlsx 文件、审计明细拒绝非审计身份且签名审计员只能读取脱敏明细且敏感发现数为 0、通知和咨询敏感输入都会脱敏且响应敏感发现数为 0、审计汇总拒绝非审计身份且签名审计员只能读取聚合统计、必需检查项全部通过。
 - JSON 备注、证据文件路径和文本证据内容中不能出现明显 token、API key、手机号、身份证号、邮箱等敏感内容。
 
 ## 4. 随交付包归档

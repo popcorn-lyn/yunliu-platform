@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import struct
@@ -145,6 +146,14 @@ def git_head_commit() -> str:
         stderr=subprocess.PIPE,
     )
     return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def validate_no_sensitive_strings(data: dict[str, Any], errors: list[str]) -> None:
@@ -593,6 +602,54 @@ def validate_evidence_file_content(
         errors.append(f"evidence file {relative_path} contains sensitive-looking value: {name}")
 
 
+def validate_remote_smoke_case_notes(
+    item: dict[str, Any],
+    base_dir: Path,
+    normalized_evidence_files: list[str],
+    errors: list[str],
+) -> None:
+    if item.get("id") != REMOTE_SMOKE_ACCEPTANCE_CASE_ID or item.get("status") != "passed":
+        return
+    if ARCHIVED_REMOTE_SMOKE not in normalized_evidence_files:
+        return
+
+    try:
+        resolved = resolve_inside_base(base_dir, ARCHIVED_REMOTE_SMOKE)
+    except RuntimeError as exc:
+        errors.append(str(exc))
+        return
+    if not resolved.is_file():
+        return
+
+    try:
+        report = json.loads(resolved.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return
+    if not isinstance(report, dict):
+        return
+
+    generated_at = report.get("generated_at")
+    if not isinstance(generated_at, str) or not generated_at.strip():
+        return
+    try:
+        report_sha256 = file_sha256(resolved)
+    except OSError as exc:
+        errors.append(f"evidence file {ARCHIVED_REMOTE_SMOKE} cannot be hashed: {exc}")
+        return
+
+    notes = str(item.get("notes", ""))
+    if f"generated_at={generated_at.strip()}" not in notes:
+        errors.append(
+            f"acceptance_cases.{REMOTE_SMOKE_ACCEPTANCE_CASE_ID}.notes must include "
+            f"{ARCHIVED_REMOTE_SMOKE} generated_at"
+        )
+    if f"sha256={report_sha256}" not in notes:
+        errors.append(
+            f"acceptance_cases.{REMOTE_SMOKE_ACCEPTANCE_CASE_ID}.notes must include "
+            f"{ARCHIVED_REMOTE_SMOKE} sha256"
+        )
+
+
 def item_map(items: Any, field_name: str, errors: list[str]) -> dict[str, dict[str, Any]]:
     if not isinstance(items, list):
         errors.append(f"{field_name} must be a list")
@@ -661,11 +718,13 @@ def validate_evidence_files(
         field_name == "acceptance_cases"
         and item.get("id") == REMOTE_SMOKE_ACCEPTANCE_CASE_ID
         and require_final_file
-        and ARCHIVED_REMOTE_SMOKE not in normalized
     ):
-        errors.append(
-            f"{field_name}.{REMOTE_SMOKE_ACCEPTANCE_CASE_ID} must reference {ARCHIVED_REMOTE_SMOKE}"
-        )
+        if ARCHIVED_REMOTE_SMOKE not in normalized:
+            errors.append(
+                f"{field_name}.{REMOTE_SMOKE_ACCEPTANCE_CASE_ID} must reference {ARCHIVED_REMOTE_SMOKE}"
+            )
+        else:
+            validate_remote_smoke_case_notes(item, base_dir, normalized, errors)
     return normalized
 
 
