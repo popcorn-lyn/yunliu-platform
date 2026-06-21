@@ -126,6 +126,10 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "敏感" in remote_task["next_action"]
     for protected_path in ("/files", "/docs", "/redoc", "/openapi.json"):
         assert protected_path in remote_task["next_action"]
+    final_gate_task = next(task for task in checklist["tasks"] if task["id"] == "run_final_product_gate")
+    assert final_gate_task["status"] == "blocked"
+    assert "platform_evidence/evidence.json" in final_gate_task["evidence"]["evidence_files"]
+    assert "platform_evidence/reports/remote_smoke.json" in final_gate_task["evidence"]["evidence_files"]
 
     deployment_matrix = json.loads((output_dir / "generated" / "deployment_profile_matrix.json").read_text(encoding="utf-8"))
     assert deployment_matrix["schema_version"] == "zhifutong.deployment_profile_matrix.v1"
@@ -158,6 +162,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "- [ ]" in checklist_md
     assert "configure_workflow_and_code_blocks" in checklist_md
     assert "run_final_product_gate" in checklist_md
+    assert "状态：`受阻`" in checklist_md
     assert "operational_surfaces_require_token" in checklist_md
     assert "download_endpoint_requires_token" in checklist_md
     assert "download_endpoint_allows_token" in checklist_md
@@ -205,6 +210,31 @@ def test_platform_operator_pack_validator_accepts_generated_pack(tmp_path):
     pack.prepare_operator_pack(output_dir)
 
     assert validator.validate_operator_pack(output_dir) == []
+
+
+def test_final_gate_task_status_depends_on_ready_prerequisites():
+    pack = load_pack_module()
+
+    assert pack.final_gate_task_status(
+        {"overall_status": "ready"},
+        {"overall_status": "ready"},
+        [],
+    ) == "pending"
+    assert pack.final_gate_task_status(
+        {"overall_status": "pending"},
+        {"overall_status": "ready"},
+        [],
+    ) == "blocked"
+    assert pack.final_gate_task_status(
+        {"overall_status": "ready"},
+        {"overall_status": "ready_with_warnings"},
+        [],
+    ) == "blocked"
+    assert pack.final_gate_task_status(
+        {"overall_status": "ready"},
+        {"overall_status": "ready"},
+        ["training mismatch"],
+    ) == "blocked"
 
 
 def test_platform_operator_pack_validator_rejects_extra_file(tmp_path):
@@ -335,6 +365,22 @@ def test_platform_operator_pack_validator_requires_remote_smoke_security_markers
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("remote smoke task missing security markers" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_blocks_final_gate_until_prerequisites_ready(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    checklist_path = output_dir / "generated" / "operator_task_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    final_gate_task = next(task for task in checklist["tasks"] if task["id"] == "run_final_product_gate")
+    final_gate_task["status"] = "pending"
+    checklist_path.write_text(json.dumps(checklist, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("final gate task must be blocked until evidence and remote smoke are ready" in finding.message for finding in findings)
 
 
 def test_platform_operator_pack_validator_rejects_remote_smoke_warning_status(tmp_path):

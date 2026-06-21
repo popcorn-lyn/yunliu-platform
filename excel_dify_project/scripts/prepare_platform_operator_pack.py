@@ -216,6 +216,20 @@ def task_status(
     return "pending"
 
 
+def final_gate_task_status(
+    evidence_report: dict[str, Any],
+    deployment_report: dict[str, Any],
+    training_errors: list[str],
+) -> str:
+    if training_errors:
+        return "blocked"
+    if evidence_report.get("overall_status") != "ready":
+        return "blocked"
+    if deployment_report.get("overall_status") != "ready":
+        return "blocked"
+    return "pending"
+
+
 def render_operator_task_checklist(
     *,
     generated_at: str,
@@ -445,7 +459,7 @@ def render_operator_task_checklist(
             "title": "运行最终产品闸门并生成可提交 release 包",
             "owner": "release_owner",
             "required": True,
-            "status": "pending",
+            "status": final_gate_task_status(evidence_report, deployment_report, training_errors),
             "source_docs": [
                 "docs/FINAL_PRODUCT_GATE.md",
                 "docs/FINAL_DELIVERY_CHECKLIST.md",

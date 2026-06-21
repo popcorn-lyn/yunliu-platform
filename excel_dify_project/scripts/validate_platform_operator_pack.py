@@ -36,6 +36,8 @@ REQUIRED_TASK_IDS = {
     "run_final_product_gate",
 }
 TASK_STATUSES = {"pending", "passed", "blocked"}
+FINAL_GATE_TASK_ID = "run_final_product_gate"
+OPERATOR_READY_STATUS = "ready_for_platform_operator_review"
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
 REQUIRED_COPIED_FILES = {
     "docs/API_CONTRACT.md",
@@ -233,6 +235,13 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
         for field in ("phase", "title", "owner", "next_action"):
             if not str(task.get(field, "")).strip():
                 findings.append(Finding(source, f"{field} is required"))
+        if task_id == FINAL_GATE_TASK_ID:
+            checklist_status = str(checklist.get("overall_status", "")).strip()
+            task_status = str(task.get("status", "")).strip()
+            if checklist_status == OPERATOR_READY_STATUS and task_status != "pending":
+                findings.append(Finding(source, "final gate task must be pending when prerequisites are ready"))
+            elif checklist_status != OPERATOR_READY_STATUS and task_status != "blocked":
+                findings.append(Finding(source, "final gate task must be blocked until evidence and remote smoke are ready"))
         if task_id == REMOTE_SMOKE_TASK_ID:
             task_text = json.dumps(task, ensure_ascii=False)
             if not REMOTE_SMOKE_FINAL_STATUS_PATTERN.search(task_text):
