@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from zhifutong.security import build_signed_identity_headers  # noqa: E402
+from zhifutong.security import build_signed_identity_headers, detect_sensitive_text  # noqa: E402
 
 DEFAULT_SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
 IGNORED_FRONTEND_REFS = ("data:", "mailto:", "tel:", "#")
@@ -337,6 +337,14 @@ def audit_events_payload_is_sanitized(payload: dict[str, Any]) -> bool:
         and len(events) <= limit
         and all(isinstance(event, dict) and not (set(event) - AUDIT_EVENT_ALLOWED_FIELDS) for event in events)
     )
+
+
+def audit_events_sensitive_finding_types(payload: dict[str, Any]) -> list[str]:
+    events = payload.get("events")
+    if not isinstance(events, list):
+        return []
+    serialized = json.dumps(events, ensure_ascii=False, sort_keys=True)
+    return detect_sensitive_text(serialized)
 
 
 def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
@@ -720,6 +728,7 @@ def run_remote_smoke(
         opener=opener,
     )
     audit_events_payload = audit_events_with_signed_identity.get("json", {})
+    audit_events_sensitive_types = audit_events_sensitive_finding_types(audit_events_payload)
     checks.append(
         {
             "id": "audit_events_requires_auditor",
@@ -731,6 +740,7 @@ def run_remote_smoke(
                 and audit_events_with_signed_identity.get("transport_error") == ""
                 and audit_events_with_signed_identity.get("status_code") == 200
                 and audit_events_payload_is_sanitized(audit_events_payload)
+                and not audit_events_sensitive_types
                 else "fail"
             ),
             "details": {
@@ -740,6 +750,8 @@ def run_remote_smoke(
                 "limit": audit_events_payload.get("limit"),
                 "returned_count": audit_events_payload.get("count"),
                 "has_events_array": isinstance(audit_events_payload.get("events"), list),
+                "sensitive_finding_count": len(audit_events_sensitive_types),
+                "sensitive_finding_types": audit_events_sensitive_types,
             },
         }
     )

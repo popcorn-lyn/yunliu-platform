@@ -155,6 +155,11 @@ def remote_smoke_audit_events_errors(audit_check: dict) -> list[str]:
         errors.append("remote smoke audit events must prove bounded sanitized event counts")
     if details.get("has_events_array") is not True:
         errors.append("remote smoke audit events must prove sanitized events are returned as an array")
+    if details.get("sensitive_finding_count") != 0:
+        errors.append("remote smoke audit events must prove no sensitive values are returned")
+    sensitive_finding_types = details.get("sensitive_finding_types")
+    if not isinstance(sensitive_finding_types, list) or sensitive_finding_types:
+        errors.append("remote smoke audit events must include an empty sensitive finding type list")
     return errors
 
 

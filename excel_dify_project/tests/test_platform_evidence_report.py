@@ -70,6 +70,8 @@ def remote_smoke_payload() -> dict:
                 "limit": 1,
                 "returned_count": 1,
                 "has_events_array": True,
+                "sensitive_finding_count": 0,
+                "sensitive_finding_types": [],
             },
         },
         {

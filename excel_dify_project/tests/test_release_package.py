@@ -193,6 +193,8 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
                 "limit": 1,
                 "returned_count": 1,
                 "has_events_array": True,
+                "sensitive_finding_count": 0,
+                "sensitive_finding_types": [],
             },
         },
         {
@@ -618,6 +620,23 @@ def test_release_package_rejects_remote_smoke_with_unprotected_audit_events(tmp_
         assert "audit events must reject non-auditor access" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove audit events reject non-auditors")
+
+
+def test_release_package_rejects_remote_smoke_with_sensitive_audit_events(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    audit = next(item for item in data["checks"] if item["id"] == "audit_events_requires_auditor")
+    audit["details"]["sensitive_finding_count"] = 1
+    audit["details"]["sensitive_finding_types"] = ["phone"]
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "audit events must prove no sensitive values are returned" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove audit events contain no sensitive values")
 
 
 def test_release_package_rejects_remote_smoke_with_raw_detail_export(tmp_path):

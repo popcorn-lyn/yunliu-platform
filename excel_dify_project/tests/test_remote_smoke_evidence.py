@@ -68,6 +68,8 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
                 "limit": 1,
                 "returned_count": 1,
                 "has_events_array": True,
+                "sensitive_finding_count": 0,
+                "sensitive_finding_types": [],
             },
         },
         {
