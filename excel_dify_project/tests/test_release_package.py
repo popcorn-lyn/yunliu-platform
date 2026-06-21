@@ -184,6 +184,18 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+        {
+            "id": "protected_endpoints_require_token",
+            "label": "受保护插件拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "status_codes": {
+                    "employment_analyze": 401,
+                    "notice_generate": 401,
+                    "consult_ask": 401,
+                }
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
@@ -452,6 +464,23 @@ def test_release_package_rejects_remote_smoke_with_invalid_audit_retention(tmp_p
         assert "audit retention is 1..365 days" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove bounded audit retention")
+
+
+def test_release_package_rejects_remote_smoke_with_unprotected_plugin(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    protected = next(item for item in data["checks"] if item["id"] == "protected_endpoints_require_token")
+    protected["details"]["status_codes"]["notice_generate"] = 200
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "protected endpoints must reject missing token" in str(exc)
+        assert "notice_generate" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove protected plugins reject missing tokens")
 
 
 def test_release_package_rejects_remote_smoke_with_raw_detail_export(tmp_path):

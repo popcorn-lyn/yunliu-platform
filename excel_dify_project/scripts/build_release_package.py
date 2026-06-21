@@ -33,6 +33,12 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "employment_analyze",
     "notice_generate",
     "consult_ask",
+    "protected_endpoints_require_token",
+}
+PROTECTED_REMOTE_ENDPOINT_IDS = {
+    "employment_analyze",
+    "notice_generate",
+    "consult_ask",
 }
 
 
@@ -74,6 +80,28 @@ def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
         errors.append("remote smoke api_status must prove audit retention is 1..365 days")
     if details.get("raw_detail_export_enabled") is not False:
         errors.append("remote smoke api_status must prove raw detail export is disabled")
+    return errors
+
+
+def remote_smoke_protected_endpoint_errors(protected_check: dict) -> list[str]:
+    details = protected_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke protected endpoint check must include details"]
+    status_codes = details.get("status_codes")
+    if not isinstance(status_codes, dict):
+        return ["remote smoke protected endpoint check must include status_codes"]
+
+    errors: list[str] = []
+    missing = sorted(PROTECTED_REMOTE_ENDPOINT_IDS - set(status_codes))
+    if missing:
+        errors.append("remote smoke protected endpoint status_codes missing: " + ", ".join(missing))
+    invalid = sorted(
+        endpoint_id
+        for endpoint_id in PROTECTED_REMOTE_ENDPOINT_IDS
+        if endpoint_id in status_codes and status_codes.get(endpoint_id) not in {401, 403}
+    )
+    if invalid:
+        errors.append("remote smoke protected endpoints must reject missing token: " + ", ".join(invalid))
     return errors
 
 
@@ -259,6 +287,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     api_status_errors = remote_smoke_api_status_errors(check_by_id.get("api_status", {}))
     if api_status_errors:
         raise RuntimeError("; ".join(api_status_errors))
+    protected_errors = remote_smoke_protected_endpoint_errors(
+        check_by_id.get("protected_endpoints_require_token", {})
+    )
+    if protected_errors:
+        raise RuntimeError("; ".join(protected_errors))
 
     serialized = json.dumps(data, ensure_ascii=False)
     try:

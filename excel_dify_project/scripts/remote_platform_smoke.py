@@ -252,6 +252,10 @@ def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
     )
 
 
+def unauthorized_response(response: dict[str, Any]) -> bool:
+    return response.get("transport_error") == "" and response.get("status_code") in {401, 403}
+
+
 def run_remote_smoke(
     base_url: str,
     *,
@@ -481,6 +485,54 @@ def run_remote_smoke(
                 "citation_count": len(consult_payload.get("citations", [])),
             },
         )
+    )
+
+    unauth_employment = send_request(
+        f"{normalized_base}/excel/analyze",
+        method="POST",
+        token="",
+        headers={"Content-Type": multipart_type},
+        body=body,
+        timeout=timeout,
+        opener=opener,
+    )
+    unauth_notice = send_request(
+        f"{normalized_base}/notice/generate",
+        method="POST",
+        token="",
+        headers={"Content-Type": "application/json"},
+        body=notice_body,
+        timeout=timeout,
+        opener=opener,
+    )
+    unauth_consult = send_request(
+        f"{normalized_base}/consult/ask",
+        method="POST",
+        token="",
+        headers={"Content-Type": "application/json"},
+        body=consult_body,
+        timeout=timeout,
+        opener=opener,
+    )
+    protected_statuses = {
+        "employment_analyze": unauth_employment.get("status_code"),
+        "notice_generate": unauth_notice.get("status_code"),
+        "consult_ask": unauth_consult.get("status_code"),
+    }
+    checks.append(
+        {
+            "id": "protected_endpoints_require_token",
+            "label": "受保护插件拒绝无 token 请求",
+            "status": (
+                "pass"
+                if all(
+                    unauthorized_response(response)
+                    for response in (unauth_employment, unauth_notice, unauth_consult)
+                )
+                else "fail"
+            ),
+            "details": {"status_codes": protected_statuses},
+        }
     )
 
     statuses = {item["status"] for item in checks}

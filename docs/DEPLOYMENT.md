@@ -116,7 +116,7 @@ cd excel_dify_project
   --output /tmp/zhifutong_remote_smoke.json
 ```
 
-该命令会上传内置脱敏样例并验证 `/api/status`、`/demo/status`、`/excel/analyze`、`/notice/generate` 和 `/consult/ask`；其中 `/api/status` 必须证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭。报告不会输出 API token。
+该命令会上传内置脱敏样例并验证 `/api/status`、`/demo/status`、`/excel/analyze`、`/notice/generate` 和 `/consult/ask`；其中 `/api/status` 必须证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，三个插件无 token 访问必须返回 401/403。报告不会输出 API token。
 
 如果本机安装了 Docker，可额外执行：
 

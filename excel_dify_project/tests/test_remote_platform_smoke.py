@@ -60,8 +60,12 @@ def api_status_payload(**overrides):
 
 
 def fake_opener(request, timeout=20):
-    assert request.headers.get("Authorization") == "Bearer expected-token"
     path = urlparse(request.full_url).path
+    protected_paths = {"/excel/analyze", "/notice/generate", "/consult/ask"}
+    if request.headers.get("Authorization") != "Bearer expected-token":
+        if path in protected_paths:
+            return FakeResponse({"detail": "Not authenticated"}, status=401)
+        raise AssertionError(f"unexpected unauthenticated request to {path}")
 
     if path == "/healthz":
         return FakeResponse({"status": "ok", "version": "3.1.0"})
@@ -141,8 +145,17 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "employment_analyze",
         "notice_generate",
         "consult_ask",
+        "protected_endpoints_require_token",
     }
     assert "expected-token" not in serialized
+
+    protected = next(check for check in report["checks"] if check["id"] == "protected_endpoints_require_token")
+    assert protected["status"] == "pass"
+    assert protected["details"]["status_codes"] == {
+        "employment_analyze": 401,
+        "notice_generate": 401,
+        "consult_ask": 401,
+    }
 
 
 def test_remote_platform_smoke_uses_token_from_environment(monkeypatch):
@@ -284,6 +297,30 @@ def test_remote_platform_smoke_fails_when_raw_detail_export_is_enabled():
     assert report["overall_status"] == "failed"
     assert api_status["status"] == "fail"
     assert api_status["details"]["raw_detail_export_enabled"] is True
+
+
+def test_remote_platform_smoke_fails_when_plugin_allows_missing_token():
+    smoke = load_smoke_module()
+
+    def unprotected_notice_opener(request, timeout=20):
+        if (
+            urlparse(request.full_url).path == "/notice/generate"
+            and request.headers.get("Authorization") != "Bearer expected-token"
+        ):
+            return FakeResponse({"status": "success", "notice_text": "unprotected"})
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        sample_excel=SAMPLE_EXCEL,
+        opener=unprotected_notice_opener,
+    )
+
+    protected = next(check for check in report["checks"] if check["id"] == "protected_endpoints_require_token")
+    assert report["overall_status"] == "failed"
+    assert protected["status"] == "fail"
+    assert protected["details"]["status_codes"]["notice_generate"] == 200
 
 
 def test_remote_platform_smoke_fails_on_plugin_error():

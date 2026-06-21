@@ -24,7 +24,7 @@ cd excel_dify_project
 - `platform_evidence/reports/` 可用于保存脱敏后的远程冒烟报告等机器证据。
 - `platform_evidence/screenshot_manifest.md`
 
-`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图或报告，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。`validate_platform_evidence.py` 会扫描证据 JSON、证据文件路径、`.json/.md/.txt/.csv/.yaml/.log` 文本证据内容和 PNG/JPEG/WebP 图片元数据，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready`、`base_url` 为绝对 HTTPS 且不含凭证或 token、`api_status` 证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭的远程冒烟报告，并拒绝过小、占位文本、缺少 PNG/JPEG/WebP 文件头、分辨率低于 640x360 或元数据含敏感字符串的截图；截图画面是否完全脱敏仍需人工确认。
+`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图或报告，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。`validate_platform_evidence.py` 会扫描证据 JSON、证据文件路径、`.json/.md/.txt/.csv/.yaml/.log` 文本证据内容和 PNG/JPEG/WebP 图片元数据，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready`、`base_url` 为绝对 HTTPS 且不含凭证或 token、`api_status` 证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，并证明三个插件无 token 访问返回 401/403 的远程冒烟报告；同时拒绝过小、占位文本、缺少 PNG/JPEG/WebP 文件头、分辨率低于 640x360 或元数据含敏感字符串的截图；截图画面是否完全脱敏仍需人工确认。
 
 截图和用例填写过程中，可以随时生成缺口报告：
 
@@ -85,7 +85,7 @@ cd excel_dify_project
 - `agent.repo_commit` 必须匹配当前 Git HEAD，避免用旧提交截图或远程报告证明新 release。
 - `security_confirmations` 全部为 `true`。
 - 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录；截图放在 `screenshots/`，必须是实际 PNG/JPEG/WebP 截图，且图片元数据不能含 token、手机号、邮箱等敏感字符串；远程冒烟等机器证据可放在 `reports/`。最终证据附件只允许文本/JSON/YAML/CSV/Markdown 或 PNG/JPEG/WebP，不能引用 `.zip`、`.xlsx` 等不可直接扫描的二进制附件。
-- `remote_plugin_chain_and_final_gate` 验收用例必须引用 `reports/remote_smoke.json`；该归档报告必须满足远程冒烟报告契约，且 `overall_status=ready`、`base_url` 为绝对 HTTPS、无 warning 检查、`api_status` 证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭、必需检查项全部通过。
+- `remote_plugin_chain_and_final_gate` 验收用例必须引用 `reports/remote_smoke.json`；该归档报告必须满足远程冒烟报告契约，且 `overall_status=ready`、`base_url` 为绝对 HTTPS、无 warning 检查、`api_status` 证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭、三个插件无 token 访问返回 401/403、必需检查项全部通过。
 - JSON 备注、证据文件路径和文本证据内容中不能出现明显 token、API key、手机号、身份证号、邮箱等敏感内容。
 
 ## 4. 随交付包归档

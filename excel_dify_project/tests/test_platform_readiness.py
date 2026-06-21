@@ -70,6 +70,18 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+        {
+            "id": "protected_endpoints_require_token",
+            "label": "受保护插件拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "status_codes": {
+                    "employment_analyze": 401,
+                    "notice_generate": 401,
+                    "consult_ask": 401,
+                }
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
@@ -315,6 +327,23 @@ def test_platform_readiness_rejects_remote_smoke_with_invalid_audit_retention(tm
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "remote smoke api_status must prove audit retention is 1..365 days" in details["errors"]
+
+
+def test_platform_readiness_rejects_remote_smoke_with_unprotected_plugin(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    protected = next(item for item in data["checks"] if item["id"] == "protected_endpoints_require_token")
+    protected["details"]["status_codes"]["consult_ask"] = 200
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke protected endpoints must reject missing token: consult_ask" in details["errors"]
 
 
 def test_platform_readiness_rejects_remote_smoke_with_raw_detail_export(tmp_path):

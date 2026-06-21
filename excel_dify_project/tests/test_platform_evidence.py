@@ -91,6 +91,18 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+        {
+            "id": "protected_endpoints_require_token",
+            "label": "受保护插件拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "status_codes": {
+                    "employment_analyze": 401,
+                    "notice_generate": 401,
+                    "consult_ask": 401,
+                }
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
