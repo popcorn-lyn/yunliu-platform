@@ -34,7 +34,7 @@ repo_ready_platform_pending
   --output /tmp/zhifutong_platform_readiness_final.json
 ```
 
-最终自检必须达到 `overall_status=ready`，才表示仓库侧证据、远程后端链路和平台侧证据均已闭环。
+最终自检会同时校验证据包内归档的 `reports/remote_smoke.json` 与 `--remote-smoke` 传入报告的 sha256 是否一致。必须达到 `overall_status=ready`，才表示仓库侧证据、远程后端链路和平台侧证据均已闭环。
 
 ## 3. 自检覆盖范围
 
@@ -47,6 +47,7 @@ repo_ready_platform_pending
 - 平台操作包是否可生成并复核：`prepare_platform_operator_pack.py` 可汇总单页复制包、证据缺口、部署审计、培训对齐和核心文档，`validate_platform_operator_pack.py` 可核验操作包清单和 sha256。
 - API 插件是否可跑：`/healthz`、`/readyz`、`/api/status`、`/demo/status`、脱敏样例下载、就业分析、通知生成、咨询命中、咨询未命中、敏感信息脱敏。
 - 远程插件链路是否可验证：`remote_platform_smoke.py` 可用真实部署地址检查状态、就业分析、通知生成和咨询问答。
+- 远程冒烟证据是否一致：最终自检会比对证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入报告，防止证据包和最终参数不是同一份报告。
 - 发布安全是否通过：`preflight_release.py`、`validate_env_template.py` 和 Git 工作区状态。
 - 环境模板是否安全：`validate_env_template.py` 可检查 `.env.example` 关键变量、安全默认值和空 secret 占位。
 - 部署配置审计是否可执行：`audit_deployment_config.py` 可检查公开部署 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置。

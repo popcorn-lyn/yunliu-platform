@@ -162,10 +162,13 @@ def test_platform_readiness_accepts_complete_evidence(tmp_path):
     assert evidence_section["status"] == "pass"
     assert evidence_section["checks"][0]["details"]["evidence_file_count"] == 15
     assert section_by_id(report, "remote_platform_smoke")["status"] == "pass"
+    consistency_section = section_by_id(report, "remote_smoke_consistency")
+    assert consistency_section["status"] == "pass"
+    assert check_by_id(consistency_section, "remote_smoke_attachment_match")["details"]["sha256_match"] is True
     assert report["overall_status"] in {"ready", "ready_with_warnings"}
 
 
-def test_platform_readiness_accepts_remote_smoke_warnings(tmp_path):
+def test_platform_readiness_rejects_remote_smoke_warning_mismatch(tmp_path):
     readiness = load_readiness_module()
     evidence = complete_evidence(tmp_path)
     remote_report = remote_smoke_report(tmp_path, overall_status="ready_with_warnings")
@@ -173,7 +176,26 @@ def test_platform_readiness_accepts_remote_smoke_warnings(tmp_path):
     report = readiness.build_readiness_report(evidence=evidence, remote_smoke=remote_report)
 
     assert section_by_id(report, "remote_platform_smoke")["status"] == "warn"
-    assert report["overall_status"] == "ready_with_warnings"
+    assert section_by_id(report, "remote_smoke_consistency")["status"] == "fail"
+    assert report["overall_status"] == "failed"
+
+
+def test_platform_readiness_rejects_mismatched_archived_remote_smoke(tmp_path):
+    readiness = load_readiness_module()
+    evidence = complete_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://different.example.edu"
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(evidence=evidence, remote_smoke=remote_report)
+
+    consistency_section = section_by_id(report, "remote_smoke_consistency")
+    details = check_by_id(consistency_section, "remote_smoke_attachment_match")["details"]
+    assert report["overall_status"] == "failed"
+    assert consistency_section["status"] == "fail"
+    assert details["sha256_match"] is False
+    assert "--remote-smoke must match platform evidence reports/remote_smoke.json" in details["errors"]
 
 
 def test_platform_readiness_rejects_failed_remote_smoke(tmp_path):

@@ -753,6 +753,59 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
     )
 
 
+def check_remote_smoke_consistency(evidence: Path | None, remote_smoke: Path | None) -> dict[str, Any] | None:
+    if evidence is None or remote_smoke is None:
+        return None
+
+    from scripts.build_release_package import (
+        ARCHIVED_REMOTE_SMOKE,
+        archived_remote_smoke_file,
+        collect_platform_evidence_files,
+        file_sha256,
+    )
+
+    errors: list[str] = []
+    details: dict[str, Any] = {
+        "evidence": str(evidence),
+        "remote_smoke": str(remote_smoke),
+        "archived_remote_smoke": ARCHIVED_REMOTE_SMOKE,
+    }
+    try:
+        evidence_files = collect_platform_evidence_files(evidence)
+        archived = archived_remote_smoke_file(evidence_files)
+        if not archived:
+            errors.append(f"platform evidence must reference {ARCHIVED_REMOTE_SMOKE}")
+        else:
+            archived_sha = file_sha256(archived[0])
+            remote_sha = file_sha256(remote_smoke)
+            details.update(
+                {
+                    "archived_remote_smoke_path": str(archived[0]),
+                    "archived_remote_smoke_sha256": archived_sha,
+                    "remote_smoke_sha256": remote_sha,
+                    "sha256_match": archived_sha == remote_sha,
+                }
+            )
+            if archived_sha != remote_sha:
+                errors.append(f"--remote-smoke must match platform evidence {ARCHIVED_REMOTE_SMOKE}")
+    except Exception as exc:
+        errors.append(str(exc))
+
+    details["errors"] = errors
+    return section(
+        "remote_smoke_consistency",
+        "远程冒烟证据一致性",
+        [
+            check_item(
+                "remote_smoke_attachment_match",
+                "证据包归档远程冒烟报告与命令参数一致",
+                "pass" if not errors else "fail",
+                details,
+            )
+        ],
+    )
+
+
 def overall_status(sections: list[dict[str, Any]]) -> str:
     statuses = {item["status"] for item in sections}
     if "fail" in statuses:
@@ -779,6 +832,9 @@ def build_readiness_report(
         check_remote_smoke(remote_smoke=remote_smoke, require_remote_smoke=require_remote_smoke),
         check_platform_evidence(evidence=evidence, require_evidence=require_evidence),
     ]
+    consistency_section = check_remote_smoke_consistency(evidence=evidence, remote_smoke=remote_smoke)
+    if consistency_section is not None:
+        sections.append(consistency_section)
     status = overall_status(sections)
     return {
         "schema_version": "zhifutong.platform_readiness.v1",
