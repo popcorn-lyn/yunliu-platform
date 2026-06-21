@@ -36,6 +36,7 @@ cd excel_dify_project
 - `overall_status=ready`：可以进入最终人工复核和提交。
 - `overall_status=failed`：至少一个关键步骤失败，不应提交。
 - `release_package`：最终白名单交付包路径。
+- `release_package_sha256`：最终白名单交付包 sha256，用于人工复核和后续归档时确认文件未被替换。
 - `release_commit_alignment`：确认最终包对应的提交号与最终自检提交号一致。
 - `steps[].stdout_tail` / `steps[].stderr_tail`：只保留命令输出尾部，写入报告前会先脱敏常见 token、API key、`api_token=` 查询参数和私钥形态。
 - `gate_report_verification`：闸门报告写入前的自检步骤，会扫描即将落盘的 JSON；若发现疑似泄漏，会失败并擦除调试输出字段。

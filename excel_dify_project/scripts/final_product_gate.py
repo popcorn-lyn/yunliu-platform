@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -120,6 +121,14 @@ def run_step(
 
 def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def parse_release_path(stdout: str) -> str:
@@ -266,6 +275,7 @@ def finalize_report_for_output(
             "inputs": sanitize_report_strings(report.get("inputs", {})),
             "readiness_overall_status": report.get("readiness_overall_status", ""),
             "release_package": "",
+            "release_package_sha256": "",
             "steps": safe_steps,
         }
     return report
@@ -284,6 +294,7 @@ def run_final_product_gate(
     steps: list[dict[str, Any]] = []
     readiness_report: dict[str, Any] | None = None
     release_package = ""
+    release_package_sha256 = ""
 
     if not skip_check:
         steps.append(
@@ -351,7 +362,24 @@ def run_final_product_gate(
         )
         release_package = parse_release_path(package_step["stdout_tail"])
         if release_package:
-            package_step["details"] = {"release_package": release_package}
+            try:
+                release_package_sha256 = file_sha256(Path(release_package))
+            except Exception as exc:
+                package_step["status"] = "fail"
+                package_step["stderr_tail"] = (
+                    package_step["stderr_tail"] + f"\nrelease package hash error: {exc}"
+                ).strip()
+                release_package = ""
+            else:
+                package_step["details"] = {
+                    "release_package": release_package,
+                    "release_package_sha256": release_package_sha256,
+                }
+        elif package_step["status"] == "pass":
+            package_step["status"] = "fail"
+            package_step["stderr_tail"] = (
+                package_step["stderr_tail"] + "\nrelease package path was not reported"
+            ).strip()
         steps.append(package_step)
 
     if release_package and steps and all(step["status"] == "pass" for step in steps):
@@ -401,6 +429,7 @@ def run_final_product_gate(
         },
         "readiness_overall_status": readiness_report.get("overall_status") if readiness_report else "",
         "release_package": release_package,
+        "release_package_sha256": release_package_sha256,
         "steps": steps,
     }
     report = finalize_report_for_output(report, readiness_report)
@@ -434,6 +463,8 @@ def main() -> int:
         print(f"- {step['id']}: {step['status']}")
     if report["release_package"]:
         print(f"Release package: {report['release_package']}")
+    if report.get("release_package_sha256"):
+        print(f"Release package sha256: {report['release_package_sha256']}")
     if args.gate_output:
         print(f"Gate report written: {args.gate_output}")
     return 0 if report["overall_status"] == "ready" else 1

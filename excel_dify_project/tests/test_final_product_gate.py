@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -28,6 +29,7 @@ class FakeRunner:
         leak_outputs: bool = False,
         readiness_git_commit: str = "abc1234",
         release_git_commit: str = "abc1234",
+        omit_release_path: bool = False,
     ):
         self.readiness_output = readiness_output
         self.readiness_status = readiness_status
@@ -35,6 +37,7 @@ class FakeRunner:
         self.leak_outputs = leak_outputs
         self.readiness_git_commit = readiness_git_commit
         self.release_git_commit = release_git_commit
+        self.omit_release_path = omit_release_path
         self.release_path = readiness_output.parent / "release.zip"
         self.commands: list[list[str]] = []
 
@@ -84,11 +87,10 @@ class FakeRunner:
                         ensure_ascii=False,
                     ),
                 )
-            return self.result(
-                command,
-                0,
-                f"Release package written: {self.release_path}\nIncluded files: 131\n",
-            )
+            stdout_text = "Included files: 131\n"
+            if not self.omit_release_path:
+                stdout_text = f"Release package written: {self.release_path}\n" + stdout_text
+            return self.result(command, 0, stdout_text)
         if "verify_release_package.py" in command_text:
             assert str(self.release_path) in command
             return self.result(command, 0, f"Release package verification passed: {self.release_path}")
@@ -124,6 +126,12 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
     ]
     assert report["steps"][-1]["status"] == "pass"
     assert report["release_package"] == str(runner.release_path)
+    expected_sha = hashlib.sha256(runner.release_path.read_bytes()).hexdigest()
+    assert report["release_package_sha256"] == expected_sha
+    assert report["steps"][2]["details"] == {
+        "release_package": str(runner.release_path),
+        "release_package_sha256": expected_sha,
+    }
     assert gate_output.is_file()
     assert "--require-remote-smoke" in " ".join(runner.commands[1])
 
@@ -201,6 +209,34 @@ def test_final_product_gate_rejects_release_from_different_commit(tmp_path):
         "expected_git_commit": "abc1234",
         "release_git_commit": "def5678",
     }
+    assert not any("verify_final_artifacts.py" in " ".join(command) for command in runner.commands)
+
+
+def test_final_product_gate_fails_when_release_path_is_not_reported(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, omit_release_path=True)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert report["release_package"] == ""
+    assert report["release_package_sha256"] == ""
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "release_package",
+        "gate_report_verification",
+    ]
+    assert report["steps"][2]["status"] == "fail"
+    assert "release package path was not reported" in report["steps"][2]["stderr_tail"]
+    assert not any("verify_release_package.py" in " ".join(command) for command in runner.commands)
     assert not any("verify_final_artifacts.py" in " ".join(command) for command in runner.commands)
 
 
