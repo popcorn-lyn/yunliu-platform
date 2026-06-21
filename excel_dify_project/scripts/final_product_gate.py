@@ -617,6 +617,8 @@ def run_final_product_gate(
                     sys.executable,
                     str(PROJECT_ROOT / "scripts" / "verify_release_package.py"),
                     release_package,
+                    "--manifest",
+                    str(REPO_ROOT / "docs" / "release_manifest.json"),
                 ],
                 runner=runner,
             )

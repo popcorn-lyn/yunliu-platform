@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import re
 import stat
+import subprocess
 import sys
 import zipfile
 from dataclasses import dataclass
@@ -20,6 +22,9 @@ RELEASE_SCHEMA = "zhifutong.release_contents.v1"
 METADATA_NAME = "RELEASE_CONTENTS.json"
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 REMOTE_SMOKE_FILE = "remote_smoke.json"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+DEFAULT_MANIFEST = REPO_ROOT / "docs" / "release_manifest.json"
 GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 PACKAGE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z._-]{0,63}$")
@@ -35,6 +40,14 @@ class Finding:
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def safe_relative_zip_path(value: object, label: str) -> str:
@@ -169,6 +182,133 @@ def duplicate_values(values: list[str]) -> list[str]:
     return sorted(duplicates)
 
 
+def run_git(args: list[str], repo_root: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=repo_root,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def git_tracked_files(repo_root: Path = REPO_ROOT) -> list[str]:
+    result = run_git(["ls-files", "-z"], repo_root)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip())
+    return [item for item in result.stdout.split("\0") if item]
+
+
+def has_any_prefix(path: str, prefixes: list[str]) -> bool:
+    return any(path.startswith(prefix) for prefix in prefixes)
+
+
+def matches_any_glob(path: str, patterns: list[str]) -> bool:
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+
+
+def select_manifest_files(tracked_files: list[str], manifest: dict[str, Any]) -> list[str]:
+    include_paths = set(manifest.get("include_paths", []))
+    include_prefixes = list(manifest.get("include_prefixes", []))
+    include_globs = list(manifest.get("include_globs", []))
+    exclude_paths = set(manifest.get("exclude_paths", []))
+    exclude_prefixes = list(manifest.get("exclude_prefixes", []))
+    exclude_globs = list(manifest.get("exclude_globs", []))
+
+    selected: list[str] = []
+    tracked_set = set(tracked_files)
+    for path in tracked_files:
+        included = (
+            path in include_paths
+            or has_any_prefix(path, include_prefixes)
+            or matches_any_glob(path, include_globs)
+        )
+        excluded = (
+            path in exclude_paths
+            or has_any_prefix(path, exclude_prefixes)
+            or matches_any_glob(path, exclude_globs)
+        )
+        if included and not excluded:
+            selected.append(path)
+
+    missing_explicit = sorted(path for path in include_paths if path not in tracked_set)
+    if missing_explicit:
+        raise RuntimeError(
+            "release manifest references missing tracked files: "
+            + ", ".join(missing_explicit)
+        )
+    return sorted(dict.fromkeys(selected))
+
+
+def metadata_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
+    files = metadata.get("files", [])
+    if not isinstance(files, list):
+        return {}
+    result: dict[str, str] = {}
+    for item in files:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path", "")).strip()
+        digest = str(item.get("sha256", "")).strip()
+        if path and digest:
+            result[path] = digest
+    return result
+
+
+def manifest_match_findings(
+    metadata_name: str,
+    metadata: dict[str, Any],
+    manifest_path: Path,
+    repo_root: Path = REPO_ROOT,
+) -> list[Finding]:
+    findings: list[Finding] = []
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected_paths = select_manifest_files(git_tracked_files(repo_root), manifest)
+    except Exception as exc:
+        return [Finding(str(manifest_path), f"release manifest match check failed: {exc}")]
+
+    if metadata.get("package_name") != manifest.get("package_name"):
+        findings.append(Finding(metadata_name, "package_name must match release manifest"))
+    if metadata.get("version") != manifest.get("version"):
+        findings.append(Finding(metadata_name, "version must match release manifest"))
+
+    metadata_hashes = metadata_file_hashes(metadata)
+    metadata_paths = sorted(metadata_hashes)
+    missing = sorted(set(expected_paths) - set(metadata_paths))
+    unexpected = sorted(set(metadata_paths) - set(expected_paths))
+    if missing:
+        findings.append(
+            Finding(
+                metadata_name,
+                "RELEASE_CONTENTS.files missing release manifest paths: "
+                + ", ".join(missing[:20]),
+            )
+        )
+    if unexpected:
+        findings.append(
+            Finding(
+                metadata_name,
+                "RELEASE_CONTENTS.files contains paths outside release manifest: "
+                + ", ".join(unexpected[:20]),
+            )
+        )
+
+    for path in expected_paths:
+        if path not in metadata_hashes:
+            continue
+        repo_file = repo_root / path
+        try:
+            expected_digest = file_sha256(repo_file)
+        except OSError as exc:
+            findings.append(Finding(path, f"release manifest source file cannot be hashed: {exc}"))
+            continue
+        if metadata_hashes[path] != expected_digest:
+            findings.append(Finding(path, "RELEASE_CONTENTS sha256 must match current release manifest source file"))
+    return findings
+
+
 def release_generated_at_findings(metadata_name: str, value: Any) -> list[Finding]:
     if not isinstance(value, str) or not value.strip():
         return [Finding(metadata_name, "generated_at must be an ISO timestamp with timezone")]
@@ -301,7 +441,7 @@ def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) 
     return findings
 
 
-def verify_release_package(path: Path) -> list[Finding]:
+def verify_release_package(path: Path, manifest_path: Path | None = None) -> list[Finding]:
     findings: list[Finding] = []
     try:
         archive = zipfile.ZipFile(path)
@@ -320,6 +460,8 @@ def verify_release_package(path: Path) -> list[Finding]:
                 Finding(metadata_name, f"schema_version must be {RELEASE_SCHEMA}")
             )
         findings.extend(metadata_consistency_findings(metadata_name, metadata))
+        if manifest_path:
+            findings.extend(manifest_match_findings(metadata_name, metadata, manifest_path))
 
         package_root = safe_relative_zip_path(
             metadata.get("package_root", ""),
@@ -366,9 +508,15 @@ def verify_release_package(path: Path) -> list[Finding]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify a Zhifutong release zip integrity manifest.")
     parser.add_argument("release_zip", type=Path)
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=None,
+        help="Optional release_manifest.json. When provided, RELEASE_CONTENTS.files must match the current repo whitelist and sha256 values.",
+    )
     args = parser.parse_args()
 
-    findings = verify_release_package(args.release_zip)
+    findings = verify_release_package(args.release_zip, args.manifest)
     if findings:
         print("Release package verification failed:", file=sys.stderr)
         for finding in findings:

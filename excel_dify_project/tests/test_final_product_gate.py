@@ -156,6 +156,7 @@ class FakeRunner:
             return self.result(command, 0, stdout_text)
         if "verify_release_package.py" in command_text:
             assert str(self.release_path) in command
+            assert "--manifest" in command
             return self.result(command, 0, f"Release package verification passed: {self.release_path}")
         if "verify_final_artifacts.py" in command_text:
             assert str(self.release_path) in command

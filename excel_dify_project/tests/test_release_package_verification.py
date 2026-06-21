@@ -93,11 +93,18 @@ def test_release_package_verification_accepts_generated_package(tmp_path):
     assert verifier.verify_release_package(release_zip) == []
 
 
+def test_release_package_verification_accepts_generated_package_with_manifest(tmp_path):
+    verifier = load_verify_module()
+    release_zip = build_test_release(tmp_path)
+
+    assert verifier.verify_release_package(release_zip, MANIFEST_PATH) == []
+
+
 def test_release_package_verification_cli_accepts_generated_package(tmp_path):
     release_zip = build_test_release(tmp_path)
 
     result = subprocess.run(
-        [sys.executable, str(VERIFY_SCRIPT_PATH), str(release_zip)],
+        [sys.executable, str(VERIFY_SCRIPT_PATH), str(release_zip), "--manifest", str(MANIFEST_PATH)],
         cwd=PROJECT_ROOT,
         check=False,
         text=True,
@@ -107,6 +114,45 @@ def test_release_package_verification_cli_accepts_generated_package(tmp_path):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Release package verification passed" in result.stdout
+
+
+def test_release_package_verification_rejects_manifest_mismatch(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(tmp_path, minimal_metadata())
+
+    findings = verifier.verify_release_package(release_zip, MANIFEST_PATH)
+
+    rendered = "\n".join(finding.message for finding in findings)
+    assert "RELEASE_CONTENTS.files missing release manifest paths" in rendered
+    assert "RELEASE_CONTENTS.files contains paths outside release manifest" in rendered
+
+
+def test_release_package_verification_rejects_manifest_source_hash_mismatch(tmp_path):
+    verifier = load_verify_module()
+    release = load_release_module()
+    manifest = release.load_manifest(MANIFEST_PATH)
+    files = release.select_release_files(release.git_tracked_files(), manifest)
+    output_path = tmp_path / "release.zip"
+    release.build_release_zip(manifest, files, output_path)
+
+    with zipfile.ZipFile(output_path, "r") as archive:
+        root = f"{manifest['package_name']}/"
+        metadata = json.loads(archive.read(root + "RELEASE_CONTENTS.json").decode("utf-8"))
+    metadata["files"][0]["sha256"] = "0" * 64
+    tampered_zip = tmp_path / "release-tampered-metadata.zip"
+    with zipfile.ZipFile(output_path, "r") as source, zipfile.ZipFile(tampered_zip, "w") as target:
+        for info in source.infolist():
+            if info.filename.endswith("RELEASE_CONTENTS.json"):
+                target.writestr(info.filename, json.dumps(metadata, ensure_ascii=False, indent=2))
+            else:
+                target.writestr(info, source.read(info.filename))
+
+    findings = verifier.verify_release_package(tampered_zip, MANIFEST_PATH)
+
+    assert any(
+        "sha256 must match current release manifest source file" in finding.message
+        for finding in findings
+    )
 
 
 def test_release_package_verification_rejects_extra_zip_entries(tmp_path):

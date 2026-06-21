@@ -18,7 +18,7 @@ cd excel_dify_project
 - `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
 - `sync_policies.py --sources ../docs/policy_sources.json --output /tmp/zhifutong_policy_sync_final.json`，确认最终知识库来源不是模板占位
 - `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`
-- `verify_release_package.py` 根据 `RELEASE_CONTENTS.json` 核验最终 zip 内文件清单、sha256 和交付元数据一致性
+- `verify_release_package.py --manifest ../docs/release_manifest.json` 根据 `RELEASE_CONTENTS.json` 和仓库白名单核验最终 zip 内文件清单、sha256 和交付元数据一致性
 - `final_product_gate.py` 读取 release 包内 `RELEASE_CONTENTS.json`，确认 `git_commit` 与最终自检报告中的 `git.commit` 一致
 - `verify_final_artifacts.py` 扫描最终 zip、证据 JSON、远程冒烟报告和 readiness 报告中的 token / secret 泄露风险
 
