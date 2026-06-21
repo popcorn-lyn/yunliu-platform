@@ -25,6 +25,7 @@ env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.
 "$PYTHON_BIN" scripts/validate_frontend_dist.py
 "$PYTHON_BIN" scripts/validate_platform_setup.py
 "$PYTHON_BIN" scripts/validate_platform_contract.py
+"$PYTHON_BIN" scripts/validate_dependency_pins.py
 "$PYTHON_BIN" scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json
 "$PYTHON_BIN" scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 "$PYTHON_BIN" scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack

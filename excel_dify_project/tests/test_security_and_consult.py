@@ -17,6 +17,7 @@ from zhifutong.security import (
     cleanup_expired_outputs,
     redact_dataframe,
     resolve_output_file,
+    safe_error_response,
     sanitize_dataframe_for_excel,
 )
 
@@ -100,6 +101,35 @@ def test_consult_empty_question_returns_public_400():
 
     assert response.status_code == 400
     assert response.json() == {"status": "error", "message": "请先输入学生问题。"}
+
+
+def test_safe_error_response_hides_traceback_by_default(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.debug_errors = False
+    monkeypatch.setattr(security, "settings", settings)
+    traceback_detail = "Traceback (most recent call last):\nRuntimeError: sensitive internals"
+
+    response = safe_error_response(RuntimeError("sensitive internals"), traceback_detail)
+
+    payload = json.loads(response.body.decode("utf-8"))
+    assert payload == {
+        "status": "error",
+        "message": "服务处理失败，请检查上传内容或稍后重试。",
+    }
+    assert "Traceback" not in response.body.decode("utf-8")
+
+
+def test_safe_error_response_only_returns_traceback_when_debug_enabled(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.debug_errors = True
+    monkeypatch.setattr(security, "settings", settings)
+    traceback_detail = "Traceback (most recent call last):\nRuntimeError: local debug detail"
+
+    response = safe_error_response(RuntimeError("local debug detail"), traceback_detail)
+
+    payload = json.loads(response.body.decode("utf-8"))
+    assert payload["message"] == "服务处理失败，请检查上传内容或稍后重试。"
+    assert payload["error_detail"] == traceback_detail
 
 
 def test_notice_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatch):

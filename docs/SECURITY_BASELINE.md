@@ -185,13 +185,13 @@ Dify/LLM 节点必须遵守：
 - [x] `/audit/summary` 通过 token 和 `admin`/`auditor` 角色保护，审计员只能查看聚合后的事件、状态、actor、role、path 和拒绝类计数。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 清理过期 JSONL 行。
 - [x] 每个请求有 `request_id`，并通过 `X-Request-ID` 响应头返回。
-- [ ] 生产默认关闭 debug traceback。
+- [x] 生产默认关闭 debug traceback，并用单元测试覆盖默认不返回 `error_detail`。
 - [x] 提供 `validate_env_template.py` 环境模板校验脚本，阻断 `.env.example` 缺关键变量、危险默认值或疑似真实密钥。
 - [x] 提供 `audit_deployment_config.py` 部署配置审计脚本，公开 profile 会阻断空 token、占位 token、宽泛 CORS、debug、原始明细导出和历史输出暴露。
 
 ### 依赖与部署
 
-- [ ] 固定依赖版本。
+- [x] Python 与前端直接依赖固定版本，并通过 `validate_dependency_pins.py` 纳入提交前门禁。
 - [ ] 演示环境使用本地回环地址或受控内网。
 - [ ] 生产环境不得使用宽泛 CORS。
 - [ ] `.env` 不进入 Git，真实 secret 只存本地或部署平台密钥管理。
