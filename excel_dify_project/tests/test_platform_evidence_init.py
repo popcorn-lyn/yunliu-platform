@@ -154,6 +154,24 @@ def test_init_platform_evidence_rejects_placeholder_backend_base_url(tmp_path):
     assert not output.exists()
 
 
+def test_init_platform_evidence_rejects_localhost_backend_base_url(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+
+    try:
+        init.init_evidence_package(
+            output,
+            backend_base_url="https://127.0.0.1:8010",
+            repo_commit="abc1234",
+        )
+    except ValueError as exc:
+        assert "must not point to localhost or loopback addresses" in str(exc)
+    else:
+        raise AssertionError("backend_base_url must not be a localhost URL")
+
+    assert not output.exists()
+
+
 def test_init_platform_evidence_rejects_non_ascii_backend_placeholder(tmp_path):
     init = load_init_module()
     output = tmp_path / "platform_evidence" / "evidence.json"

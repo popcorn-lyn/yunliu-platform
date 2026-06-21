@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import ipaddress
 import json
 import subprocess
 import sys
@@ -25,6 +26,7 @@ REMOTE_SMOKE_SCHEMA = "zhifutong.remote_platform_smoke.v1"
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 PLACEHOLDER_REMOTE_BASE_URL_MARKERS = ("example", "placeholder", "replace")
+LOCAL_ONLY_HOSTS = {"localhost", "0.0.0.0", "::", "::1"}
 REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "healthz",
     "readyz",
@@ -73,6 +75,17 @@ def is_placeholder_remote_base_url(base_url: str) -> bool:
     )
 
 
+def is_local_only_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized in LOCAL_ONLY_HOSTS:
+        return True
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified or address.is_link_local
+
+
 def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> None:
     parsed_url = urlparse(base_url)
     if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
@@ -83,6 +96,8 @@ def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> Non
         )
     if require_https and parsed_url.scheme != "https":
         raise RuntimeError("remote smoke report base_url must use HTTPS before final packaging")
+    if is_local_only_host(parsed_url.hostname or ""):
+        raise RuntimeError("remote smoke report base_url must not point to localhost or loopback addresses")
     if is_placeholder_remote_base_url(base_url):
         raise RuntimeError("remote smoke report base_url must be a real backend URL, not a placeholder")
 

@@ -435,6 +435,18 @@ def test_platform_evidence_rejects_placeholder_backend_base_url(tmp_path):
     assert "agent.backend_base_url must be a real backend URL, not a placeholder" in errors
 
 
+def test_platform_evidence_rejects_localhost_backend_base_url(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["backend_base_url"] = "https://localhost:8010"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.backend_base_url must not point to localhost or loopback addresses" in errors
+
+
 def test_platform_evidence_rejects_non_ascii_backend_placeholder(tmp_path):
     evidence = complete_evidence(tmp_path)
     data = json.loads(evidence.read_text(encoding="utf-8"))

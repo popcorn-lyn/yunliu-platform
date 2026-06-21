@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import re
 import struct
@@ -101,6 +102,7 @@ ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 REQUIRED_PLATFORM_HOST = "chat.dlut.edu.cn"
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 PLACEHOLDER_MARKERS = ("todo", "pending", "replace", "placeholder", "example")
+LOCAL_ONLY_HOSTS = {"localhost", "0.0.0.0", "::", "::1"}
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -203,6 +205,17 @@ def normalize_base_url(value: str) -> str:
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
 
 
+def is_local_only_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized in LOCAL_ONLY_HOSTS:
+        return True
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified or address.is_link_local
+
+
 def validate_backend_base_url(backend_base_url: Any, allow_pending: bool, errors: list[str]) -> None:
     text = str(backend_base_url or "").strip()
     if allow_pending and not text:
@@ -215,6 +228,8 @@ def validate_backend_base_url(backend_base_url: Any, allow_pending: bool, errors
         errors.append("agent.backend_base_url must be an absolute HTTPS URL")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         errors.append("agent.backend_base_url must not contain credentials, query strings, or fragments")
+    if is_local_only_host(parsed.hostname or ""):
+        errors.append("agent.backend_base_url must not point to localhost or loopback addresses")
     host = (parsed.hostname or "").lower()
     if (
         not allow_pending

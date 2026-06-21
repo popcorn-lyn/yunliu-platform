@@ -526,6 +526,21 @@ def test_release_package_rejects_placeholder_remote_smoke_base_url(tmp_path):
         raise AssertionError("remote smoke reports must not package placeholder base_url values")
 
 
+def test_release_package_rejects_localhost_remote_smoke_base_url(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://127.0.0.1:8010"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "must not point to localhost or loopback addresses" in str(exc)
+    else:
+        raise AssertionError("remote smoke reports must not package localhost base_url values")
+
+
 def test_release_package_rejects_non_ascii_remote_smoke_base_url(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path)

@@ -308,6 +308,27 @@ def test_record_remote_smoke_evidence_rejects_placeholder_base_url(tmp_path):
     assert remote_case(evidence_data)["status"] == "pending"
 
 
+def test_record_remote_smoke_evidence_rejects_localhost_base_url(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://[::1]:8010"
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "must not point to localhost or loopback addresses" in str(exc)
+    else:
+        raise AssertionError("remote smoke evidence must not archive localhost backend URLs")
+
+    assert not (evidence.parent / "reports" / "remote_smoke.json").exists()
+    evidence_data = json.loads(evidence.read_text(encoding="utf-8"))
+    assert not evidence_data["agent"].get("backend_base_url")
+    assert remote_case(evidence_data)["status"] == "pending"
+
+
 def test_record_remote_smoke_evidence_rejects_backend_base_url_mismatch(tmp_path):
     recorder = load_record_module()
     evidence = pending_evidence(tmp_path)

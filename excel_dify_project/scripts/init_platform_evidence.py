@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import subprocess
 import sys
@@ -19,6 +20,7 @@ DEFAULT_TEMPLATE = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
 DEFAULT_OUTPUT = REPO_ROOT / "platform_evidence" / "evidence.json"
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 PLACEHOLDER_BACKEND_BASE_URL_MARKERS = ("example", "placeholder", "replace")
+LOCAL_ONLY_HOSTS = {"localhost", "0.0.0.0", "::", "::1"}
 
 
 def git_short_sha() -> str:
@@ -60,6 +62,17 @@ def validate_configured_at(value: str) -> None:
         raise ValueError("configured_at must not be in the future")
 
 
+def is_local_only_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized in LOCAL_ONLY_HOSTS:
+        return True
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified or address.is_link_local
+
+
 def validate_backend_base_url(value: str) -> None:
     text = value.strip()
     if not text:
@@ -69,6 +82,8 @@ def validate_backend_base_url(value: str) -> None:
         raise ValueError("backend_base_url must be an absolute HTTPS URL")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("backend_base_url must not contain credentials, query strings, or fragments")
+    if is_local_only_host(parsed.hostname or ""):
+        raise ValueError("backend_base_url must not point to localhost or loopback addresses")
     host = (parsed.hostname or "").lower()
     placeholder_scope = f"{host}{parsed.path}".lower()
     if (
