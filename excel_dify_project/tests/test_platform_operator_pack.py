@@ -119,6 +119,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "question_logs_statistics_review" in security_task["evidence"]["acceptance_case_ids"]
     assert "统计分析" in security_task["next_action"]
     remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
+    assert "agent.backend_base_url" in remote_task["next_action"]
+    assert "base_url" in remote_task["next_action"]
     assert "operational_surfaces_require_token" in remote_task["next_action"]
     assert "download_endpoint_requires_token" in remote_task["next_action"]
     assert "download_endpoint_allows_token" in remote_task["next_action"]
@@ -136,6 +138,9 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert final_gate_task["status"] == "blocked"
     assert "platform_evidence/evidence.json" in final_gate_task["evidence"]["evidence_files"]
     assert "platform_evidence/reports/remote_smoke.json" in final_gate_task["evidence"]["evidence_files"]
+    fill_evidence_task = next(task for task in checklist["tasks"] if task["id"] == "fill_platform_evidence")
+    assert "agent.backend_base_url" in fill_evidence_task["next_action"]
+    assert "reports/remote_smoke.json" in fill_evidence_task["next_action"]
 
     deployment_matrix = json.loads((output_dir / "generated" / "deployment_profile_matrix.json").read_text(encoding="utf-8"))
     assert deployment_matrix["schema_version"] == "zhifutong.deployment_profile_matrix.v1"
@@ -155,12 +160,14 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
         (output_dir / "generated" / "platform_evidence_starter" / "evidence.json").read_text(encoding="utf-8")
     )
     assert starter["agent"]["repo_commit"] == manifest["git_commit"]
+    assert starter["agent"]["backend_base_url"] == ""
     assert starter["configuration_evidence"][0]["status"] == "pending"
     assert set(starter["security_confirmations"].values()) == {False}
     screenshot_manifest = (
         output_dir / "generated" / "platform_evidence_starter" / "screenshot_manifest.md"
     ).read_text(encoding="utf-8")
     assert "screenshots/01_agent_home.png" in screenshot_manifest
+    assert "agent.backend_base_url" in screenshot_manifest
     assert "reports/remote_smoke.json" in screenshot_manifest
 
     checklist_md = (output_dir / "generated" / "operator_task_checklist.md").read_text(encoding="utf-8")
@@ -169,6 +176,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "configure_workflow_and_code_blocks" in checklist_md
     assert "run_final_product_gate" in checklist_md
     assert "状态：`受阻`" in checklist_md
+    assert "agent.backend_base_url" in checklist_md
+    assert "base_url" in checklist_md
     assert "operational_surfaces_require_token" in checklist_md
     assert "download_endpoint_requires_token" in checklist_md
     assert "download_endpoint_allows_token" in checklist_md
@@ -189,6 +198,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "operator_task_checklist.json" in readme
     assert "deployment_profile_matrix.md" in readme
     assert "platform_evidence_starter/evidence.json" in readme
+    assert "agent.backend_base_url" in readme
+    assert "base_url" in readme
     assert "remote_platform_smoke.py" in readme
     assert "docs/API_CONTRACT.md" in readme
     assert "docs/ARCHITECTURE.md" in readme
@@ -373,6 +384,22 @@ def test_platform_operator_pack_validator_requires_remote_smoke_security_markers
     assert any("remote smoke task missing security markers" in finding.message for finding in findings)
 
 
+def test_platform_operator_pack_validator_requires_backend_alignment_marker(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    checklist_path = output_dir / "generated" / "operator_task_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
+    remote_task["next_action"] = remote_task["next_action"].replace("agent.backend_base_url", "backend address")
+    checklist_path.write_text(json.dumps(checklist, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("remote smoke task missing backend alignment markers" in finding.message for finding in findings)
+
+
 def test_platform_operator_pack_validator_blocks_final_gate_until_prerequisites_ready(tmp_path):
     pack = load_pack_module()
     validator = load_validator_module()
@@ -460,6 +487,36 @@ def test_platform_operator_pack_validator_rejects_evidence_starter_commit_mismat
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("agent.repo_commit must match operator pack git_commit" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_requires_evidence_starter_backend_field(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    starter_path = output_dir / "generated" / "platform_evidence_starter" / "evidence.json"
+    starter = json.loads(starter_path.read_text(encoding="utf-8"))
+    starter["agent"].pop("backend_base_url")
+    starter_path.write_text(json.dumps(starter, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("agent.backend_base_url is required" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_prefilled_starter_backend_url(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    starter_path = output_dir / "generated" / "platform_evidence_starter" / "evidence.json"
+    starter = json.loads(starter_path.read_text(encoding="utf-8"))
+    starter["agent"]["backend_base_url"] = "https://demo.example.edu"
+    starter_path.write_text(json.dumps(starter, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("agent.backend_base_url must start empty" in finding.message for finding in findings)
 
 
 def test_prepare_platform_operator_pack_refuses_existing_output_without_force(tmp_path):

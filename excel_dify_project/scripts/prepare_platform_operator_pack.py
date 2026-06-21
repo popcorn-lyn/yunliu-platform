@@ -418,6 +418,7 @@ def render_operator_task_checklist(
             "source_docs": [
                 "docs/PLATFORM_REMOTE_SMOKE.md",
                 "docs/DEPLOYMENT.md",
+                "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
             ],
             "evidence": {
                 "configuration_ids": [],
@@ -433,7 +434,8 @@ def render_operator_task_checklist(
                 "./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force",
             ],
             "next_action": (
-                "远程报告必须为 overall_status=ready，且证明 token 鉴权、受保护插件拒绝无 token 访问，"
+                "远程报告必须为 overall_status=ready，报告 base_url 必须等于平台插件实际指向的 agent.backend_base_url，"
+                "且证明 token 鉴权、受保护插件拒绝无 token 访问，"
                 f"并通过 {REMOTE_OPERATIONAL_SURFACE_CHECK_ID}："
                 + "、".join(REMOTE_OPERATIONAL_SURFACE_PATHS)
                 + f" 无 token 访问返回 401/403，通过 {REMOTE_DOWNLOAD_CHECK_ID} 证明实际生成文件 /download/{{filename}} 无 token 访问返回 401/403，"
@@ -464,7 +466,7 @@ def render_operator_task_checklist(
                 "./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete",
                 "./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json",
             ],
-            "next_action": "把所有待补截图、用例状态和安全确认补齐后再进入最终闸门。",
+            "next_action": "把 agent.backend_base_url 回填为平台插件实际指向的 HTTPS 后端地址，并与 reports/remote_smoke.json 的 base_url 保持一致；所有待补截图、用例状态和安全确认补齐后再进入最终闸门。",
         },
         {
             "id": "run_final_product_gate",
@@ -757,6 +759,7 @@ def render_readme(
             f"- 截图清单：`{generated_files['evidence_screenshot_manifest']}`",
             f"- 当前证据状态：`{evidence_report['overall_status']}`",
             "- 可先把起始文件复制为 `platform_evidence/evidence.json`，再在真实平台完成截图后回填状态和 notes。",
+            "- 回填 `agent.backend_base_url` 时必须使用平台插件/API 节点实际指向的 HTTPS 后端地址，并确保它与远程冒烟报告 `base_url` 一致。",
             "",
             "## 3. 部署前检查环境变量",
             "",
@@ -776,7 +779,7 @@ def render_readme(
             "## 5. 完成后运行",
             "",
             (
-                f"- 远程冒烟报告必须包含 `{REMOTE_OPERATIONAL_SURFACE_CHECK_ID}`，证明 "
+                f"- 远程冒烟报告 `base_url` 必须等于证据包中的 `agent.backend_base_url`，并包含 `{REMOTE_OPERATIONAL_SURFACE_CHECK_ID}`，证明 "
                 + "、".join(f"`{path}`" for path in REMOTE_OPERATIONAL_SURFACE_PATHS)
                 + f" 无 token 访问返回 `401/403`；同时包含 `{REMOTE_DOWNLOAD_CHECK_ID}`，证明实际生成文件 `/download/{{filename}}` 无 token 访问返回 `401/403`。"
                 + f"还必须包含 `{REMOTE_DOWNLOAD_ACCESS_CHECK_ID}`，证明同一下载入口带 token 可返回 `200` 和有效 `xlsx` 文件。"

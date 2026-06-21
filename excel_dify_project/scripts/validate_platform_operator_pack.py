@@ -75,6 +75,10 @@ REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "401/403",
     "xlsx",
 )
+REMOTE_SMOKE_REQUIRED_ALIGNMENT_MARKERS = (
+    "agent.backend_base_url",
+    "base_url",
+)
 SENSITIVE_VALUE_PATTERNS = [
     re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
     re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*\S+", re.IGNORECASE),
@@ -249,6 +253,17 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
                 findings.append(Finding(source, "remote smoke task must require overall_status=ready"))
             if REMOTE_SMOKE_FORBIDDEN_STATUS_MARKER in task_text:
                 findings.append(Finding(source, "remote smoke task must not allow ready_with_warnings"))
+            missing_alignment_markers = [
+                marker for marker in REMOTE_SMOKE_REQUIRED_ALIGNMENT_MARKERS if marker not in task_text
+            ]
+            if missing_alignment_markers:
+                findings.append(
+                    Finding(
+                        source,
+                        "remote smoke task missing backend alignment markers: "
+                        + ", ".join(missing_alignment_markers),
+                    )
+                )
             missing_markers = [
                 marker for marker in REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS if marker not in task_text
             ]
@@ -312,6 +327,17 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
         findings.append(Finding(str(checklist_markdown_relative), "remote smoke markdown must require overall_status=ready"))
     if REMOTE_SMOKE_FORBIDDEN_STATUS_MARKER in markdown_text:
         findings.append(Finding(str(checklist_markdown_relative), "remote smoke markdown must not allow ready_with_warnings"))
+    missing_alignment_markers = [
+        marker for marker in REMOTE_SMOKE_REQUIRED_ALIGNMENT_MARKERS if marker not in markdown_text
+    ]
+    if missing_alignment_markers:
+        findings.append(
+            Finding(
+                str(checklist_markdown_relative),
+                "remote smoke backend alignment markers missing from markdown: "
+                + ", ".join(missing_alignment_markers),
+            )
+        )
     if missing_remote_markers:
         findings.append(
             Finding(
@@ -343,7 +369,15 @@ def validate_evidence_starter(operator_pack: Path, manifest: dict[str, Any], fin
 
     if starter.get("schema_version") != "1.0":
         findings.append(Finding(str(starter_relative), "schema_version must be 1.0"))
-    starter_commit = starter.get("agent", {}).get("repo_commit")
+    agent = starter.get("agent", {})
+    if not isinstance(agent, dict):
+        findings.append(Finding(str(starter_relative), "agent must be an object"))
+        agent = {}
+    if "backend_base_url" not in agent:
+        findings.append(Finding(str(starter_relative), "agent.backend_base_url is required"))
+    elif str(agent.get("backend_base_url", "")).strip():
+        findings.append(Finding(str(starter_relative), "agent.backend_base_url must start empty in the operator starter"))
+    starter_commit = agent.get("repo_commit")
     if starter_commit != manifest.get("git_commit"):
         findings.append(Finding(str(starter_relative), "agent.repo_commit must match operator pack git_commit"))
 
@@ -370,6 +404,7 @@ def validate_evidence_starter(operator_pack: Path, manifest: dict[str, Any], fin
     required_markers = [
         "# 智服通平台证据截图清单",
         "screenshots/01_agent_home.png",
+        "agent.backend_base_url",
         "reports/remote_smoke.json",
         "validate_platform_evidence.py",
     ]
