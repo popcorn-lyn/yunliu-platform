@@ -49,6 +49,7 @@ REQUIRED_COPIED_FILES = {
     "docs/release_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/plugin_manifest.json",
+    "excel_dify_project/scripts/sync_policies.py",
 }
 REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
 REMOTE_SMOKE_FINAL_STATUS_PATTERN = re.compile(r"overall_status=ready(?![A-Za-z0-9_])")

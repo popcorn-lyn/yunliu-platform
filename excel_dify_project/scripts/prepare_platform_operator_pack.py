@@ -62,6 +62,7 @@ CORE_DOCS = [
     "docs/dify/WORKFLOW_BLUEPRINT.md",
     "docs/dify/API_VARIABLES.md",
     "docs/dify/workflow_blueprint.json",
+    "excel_dify_project/scripts/sync_policies.py",
 ]
 
 PLATFORM_FILES = [

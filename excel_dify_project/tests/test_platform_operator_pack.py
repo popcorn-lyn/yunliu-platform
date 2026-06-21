@@ -59,6 +59,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "docs" / "ERROR_CODES.md").is_file()
     assert (output_dir / "docs" / "release_manifest.json").is_file()
     assert (output_dir / "docs" / "policy_sources.template.json").is_file()
+    assert (output_dir / "excel_dify_project" / "scripts" / "sync_policies.py").is_file()
     assert (output_dir / "docs" / "PRODUCT_ACCEPTANCE_MATRIX.md").is_file()
     assert (output_dir / "docs" / "platform" / "code_blocks" / "extract_employment_summary.php").is_file()
 
@@ -73,6 +74,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "docs/COMPETITION_PACKAGE.md" in manifest["copied_files"]
     assert "docs/ERROR_CODES.md" in manifest["copied_files"]
     assert "docs/release_manifest.json" in manifest["copied_files"]
+    assert "excel_dify_project/scripts/sync_policies.py" in manifest["copied_files"]
     assert manifest["generated_files"]["deployment_profile_matrix"] == "generated/deployment_profile_matrix.json"
     assert manifest["generated_files"]["deployment_profile_matrix_markdown"] == "generated/deployment_profile_matrix.md"
     assert manifest["generated_files"]["task_checklist"] == "generated/operator_task_checklist.json"
@@ -180,6 +182,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "docs/API_CONTRACT.md" in readme
     assert "docs/ARCHITECTURE.md" in readme
     assert "docs/ERROR_CODES.md" in readme
+    assert "excel_dify_project/scripts/sync_policies.py" in readme
 
     serialized = "\n".join(
         path.read_text(encoding="utf-8")
@@ -244,6 +247,24 @@ def test_platform_operator_pack_validator_requires_api_contract_doc(tmp_path):
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("copied_files missing required files: docs/API_CONTRACT.md" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_requires_policy_sync_script(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    manifest_path = output_dir / "OPERATOR_PACK_MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["copied_files"].remove("excel_dify_project/scripts/sync_policies.py")
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any(
+        "copied_files missing required files: excel_dify_project/scripts/sync_policies.py" in finding.message
+        for finding in findings
+    )
 
 
 def test_platform_operator_pack_validator_rejects_missing_doc_reference(tmp_path):
