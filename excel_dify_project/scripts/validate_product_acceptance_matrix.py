@@ -79,11 +79,13 @@ REMOTE_FINAL_REQUIRED_SURFACE_TERMS = {
     "/redoc",
     "/openapi.json",
     "/download/",
+    "/audit/events",
     "401/403",
 }
 REMOTE_FINAL_REQUIRED_AUTOMATED_CHECKS = {
     "remote_platform_smoke.py.operational_surfaces_require_token",
     "remote_platform_smoke.py.download_endpoint_requires_token",
+    "remote_platform_smoke.py.audit_events_requires_auditor",
 }
 
 

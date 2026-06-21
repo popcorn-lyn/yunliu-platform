@@ -183,6 +183,19 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {
+            "id": "audit_events_requires_auditor",
+            "label": "/audit/events 审计明细需审计身份",
+            "status": "pass",
+            "details": {
+                "identity_secret_configured": True,
+                "non_auditor_status_code": 403,
+                "auditor_status_code": 200,
+                "limit": 1,
+                "returned_count": 1,
+                "has_events_array": True,
+            },
+        },
+        {
             "id": "audit_summary_requires_auditor",
             "label": "/audit/summary 审计汇总需审计身份",
             "status": "pass",
@@ -589,6 +602,22 @@ def test_release_package_rejects_remote_smoke_with_unprotected_audit_summary(tmp
         assert "audit summary must reject non-auditor access" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove audit summary rejects non-auditors")
+
+
+def test_release_package_rejects_remote_smoke_with_unprotected_audit_events(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    audit = next(item for item in data["checks"] if item["id"] == "audit_events_requires_auditor")
+    audit["details"]["non_auditor_status_code"] = 200
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "audit events must reject non-auditor access" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove audit events reject non-auditors")
 
 
 def test_release_package_rejects_remote_smoke_with_raw_detail_export(tmp_path):

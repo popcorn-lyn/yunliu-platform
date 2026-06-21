@@ -93,7 +93,7 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
     case["expected_user_outcome"] = [
         item
         for item in case["expected_user_outcome"]
-        if "/openapi.json" not in item
+        if "/openapi.json" not in item and "/audit/events" not in item
     ]
     case["automated_checks"] = [
         item
@@ -102,6 +102,7 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
         not in {
             "remote_platform_smoke.py.operational_surfaces_require_token",
             "remote_platform_smoke.py.download_endpoint_requires_token",
+            "remote_platform_smoke.py.audit_events_requires_auditor",
         }
     ]
     matrix = tmp_path / "product_acceptance_matrix.json"
@@ -113,3 +114,4 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
     assert any("remote operational surface auth controls" in error for error in errors)
     assert any("operational_surfaces_require_token" in error for error in errors)
     assert any("download_endpoint_requires_token" in error for error in errors)
+    assert any("audit_events_requires_auditor" in error for error in errors)

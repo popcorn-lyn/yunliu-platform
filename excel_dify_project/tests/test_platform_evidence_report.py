@@ -57,12 +57,25 @@ def remote_smoke_payload() -> dict:
                     "audit_retention_days": 30,
                     "raw_detail_export_enabled": False,
                 },
+        },
+        {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {
+            "id": "audit_events_requires_auditor",
+            "label": "/audit/events 审计明细需审计身份",
+            "status": "pass",
+            "details": {
+                "identity_secret_configured": True,
+                "non_auditor_status_code": 403,
+                "auditor_status_code": 200,
+                "limit": 1,
+                "returned_count": 1,
+                "has_events_array": True,
             },
-            {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
-            {
-                "id": "audit_summary_requires_auditor",
-                "label": "/audit/summary 审计汇总需审计身份",
-                "status": "pass",
+        },
+        {
+            "id": "audit_summary_requires_auditor",
+            "label": "/audit/summary 审计汇总需审计身份",
+            "status": "pass",
                 "details": {
                     "identity_secret_configured": True,
                     "non_auditor_status_code": 403,

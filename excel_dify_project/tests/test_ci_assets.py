@@ -151,7 +151,9 @@ def test_remote_platform_smoke_script_and_doc_are_available():
     assert "record_remote_smoke_evidence.py" in doc_content
     assert "operational_surfaces_require_token" in content
     assert "download_endpoint_requires_token" in content
-    for protected_path in ("/files", "/docs", "/redoc", "/openapi.json", "/download/"):
+    assert "audit_events_requires_auditor" in content
+    assert "audit_events_requires_auditor" in doc_content
+    for protected_path in ("/files", "/docs", "/redoc", "/openapi.json", "/download/", "/audit/events"):
         assert protected_path in content
         assert protected_path in doc_content
         assert protected_path in readiness_content

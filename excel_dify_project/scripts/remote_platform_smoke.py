@@ -44,6 +44,17 @@ AUDIT_SUMMARY_ALLOWED_FIELDS = {
     "latest_timestamp",
     *AUDIT_SUMMARY_COUNTER_FIELDS,
 }
+AUDIT_EVENT_ALLOWED_FIELDS = {
+    "timestamp",
+    "event",
+    "request_id",
+    "status_code",
+    "actor",
+    "role",
+    "method",
+    "path",
+    "metadata",
+}
 OPERATIONAL_SURFACE_PATHS = {
     "files": "/files",
     "docs": "/docs",
@@ -308,6 +319,21 @@ def audit_summary_is_aggregate(payload: dict[str, Any]) -> bool:
         and int_in_range(payload.get("window_days"), 1, 365)
         and int_in_range(payload.get("total_events"), 0, 10_000_000)
         and all(counter_items_are_aggregate(payload.get(field)) for field in AUDIT_SUMMARY_COUNTER_FIELDS)
+    )
+
+
+def audit_events_payload_is_sanitized(payload: dict[str, Any]) -> bool:
+    if set(payload) - {"status", "count", "event_filter", "limit", "events"}:
+        return False
+    events = payload.get("events")
+    limit = payload.get("limit")
+    return (
+        payload.get("status") == "success"
+        and int_in_range(payload.get("count"), 0, 1000)
+        and int_in_range(limit, 1, 100)
+        and isinstance(events, list)
+        and len(events) <= limit
+        and all(isinstance(event, dict) and not (set(event) - AUDIT_EVENT_ALLOWED_FIELDS) for event in events)
     )
 
 
@@ -674,6 +700,44 @@ def run_remote_smoke(
             "details": {
                 "download_path": download_path,
                 "status_code": download_without_token.get("status_code"),
+            },
+        }
+    )
+
+    audit_events_without_signed_identity = send_request(
+        f"{normalized_base}/audit/events?limit=1",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    audit_events_with_signed_identity = send_request(
+        f"{normalized_base}/audit/events?limit=1",
+        token=token,
+        headers=build_remote_smoke_auditor_headers(identity_context_secret),
+        timeout=timeout,
+        opener=opener,
+    )
+    audit_events_payload = audit_events_with_signed_identity.get("json", {})
+    checks.append(
+        {
+            "id": "audit_events_requires_auditor",
+            "label": "/audit/events 审计明细需审计身份",
+            "status": (
+                "pass"
+                if identity_context_secret.strip()
+                and unauthorized_response(audit_events_without_signed_identity)
+                and audit_events_with_signed_identity.get("transport_error") == ""
+                and audit_events_with_signed_identity.get("status_code") == 200
+                and audit_events_payload_is_sanitized(audit_events_payload)
+                else "fail"
+            ),
+            "details": {
+                "identity_secret_configured": bool(identity_context_secret.strip()),
+                "non_auditor_status_code": audit_events_without_signed_identity.get("status_code"),
+                "auditor_status_code": audit_events_with_signed_identity.get("status_code"),
+                "limit": audit_events_payload.get("limit"),
+                "returned_count": audit_events_payload.get("count"),
+                "has_events_array": isinstance(audit_events_payload.get("events"), list),
             },
         }
     )

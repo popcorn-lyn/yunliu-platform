@@ -67,6 +67,7 @@ def fake_opener(request, timeout=20):
         "/excel/analyze",
         "/notice/generate",
         "/consult/ask",
+        "/audit/events",
         "/audit/summary",
         "/files",
         "/docs",
@@ -135,6 +136,33 @@ def fake_opener(request, timeout=20):
                 "denied_events": [{"key": "rbac.denied", "count": 1}],
             }
         )
+    if path == "/audit/events":
+        if not (
+            request.headers.get("X-zhifutong-identity")
+            and request.headers.get("X-zhifutong-identity-signature")
+        ):
+            return FakeResponse({"detail": "Forbidden"}, status=403)
+        return FakeResponse(
+            {
+                "status": "success",
+                "count": 1,
+                "event_filter": "",
+                "limit": 1,
+                "events": [
+                    {
+                        "timestamp": "2026-06-20T12:00:00",
+                        "event": "consult.ask",
+                        "request_id": "audit-query-001",
+                        "status_code": 200,
+                        "actor": "authenticated",
+                        "role": "auditor",
+                        "method": "POST",
+                        "path": "/consult/ask",
+                        "metadata": {"question": "[REDACTED]"},
+                    }
+                ],
+            }
+        )
     if path == "/excel/analyze":
         assert request.get_method() == "POST"
         content_type = request.headers.get("Content-type") or request.headers.get("Content-Type")
@@ -177,6 +205,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "frontend_assets",
         "api_status",
         "demo_status",
+        "audit_events_requires_auditor",
         "audit_summary_requires_auditor",
         "employment_analyze",
         "notice_generate",
@@ -210,6 +239,18 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "download_path": "/download/safe.xlsx",
         "status_code": 401,
     }
+
+    audit_events = next(check for check in report["checks"] if check["id"] == "audit_events_requires_auditor")
+    assert audit_events["status"] == "pass"
+    assert audit_events["details"] == {
+        "identity_secret_configured": True,
+        "non_auditor_status_code": 403,
+        "auditor_status_code": 200,
+        "limit": 1,
+        "returned_count": 1,
+        "has_events_array": True,
+    }
+    assert "events" not in audit_events["details"]
 
     audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
     assert audit["status"] == "pass"
@@ -253,9 +294,12 @@ def test_remote_platform_smoke_fails_without_identity_secret():
     )
 
     audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
+    audit_events = next(check for check in report["checks"] if check["id"] == "audit_events_requires_auditor")
     assert report["overall_status"] == "failed"
     assert audit["status"] == "fail"
+    assert audit_events["status"] == "fail"
     assert audit["details"]["identity_secret_configured"] is False
+    assert audit_events["details"]["identity_secret_configured"] is False
 
 
 def test_remote_platform_smoke_fails_when_audit_summary_allows_business_role():
@@ -290,6 +334,36 @@ def test_remote_platform_smoke_fails_when_audit_summary_allows_business_role():
     assert report["overall_status"] == "failed"
     assert audit["status"] == "fail"
     assert audit["details"]["non_auditor_status_code"] == 200
+
+
+def test_remote_platform_smoke_fails_when_audit_events_allow_business_role():
+    smoke = load_smoke_module()
+
+    def unprotected_audit_events_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/audit/events":
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "count": 0,
+                    "event_filter": "",
+                    "limit": 1,
+                    "events": [],
+                }
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=unprotected_audit_events_opener,
+    )
+
+    audit_events = next(check for check in report["checks"] if check["id"] == "audit_events_requires_auditor")
+    assert report["overall_status"] == "failed"
+    assert audit_events["status"] == "fail"
+    assert audit_events["details"]["non_auditor_status_code"] == 200
 
 
 def test_remote_platform_smoke_warns_for_public_http():

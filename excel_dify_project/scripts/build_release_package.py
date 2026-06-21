@@ -30,6 +30,7 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "frontend_assets",
     "api_status",
     "demo_status",
+    "audit_events_requires_auditor",
     "audit_summary_requires_auditor",
     "employment_analyze",
     "notice_generate",
@@ -125,6 +126,35 @@ def remote_smoke_audit_summary_errors(audit_check: dict) -> list[str]:
     }
     if not isinstance(aggregate_fields, list) or not required_fields <= set(aggregate_fields):
         errors.append("remote smoke audit summary must prove aggregate-only audit fields")
+    return errors
+
+
+def remote_smoke_audit_events_errors(audit_check: dict) -> list[str]:
+    details = audit_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke audit events check must include details"]
+
+    errors: list[str] = []
+    if details.get("identity_secret_configured") is not True:
+        errors.append("remote smoke audit events must prove identity context secret is configured")
+    if details.get("non_auditor_status_code") not in {401, 403}:
+        errors.append("remote smoke audit events must reject non-auditor access")
+    if details.get("auditor_status_code") != 200:
+        errors.append("remote smoke audit events must allow signed auditor access")
+
+    limit = details.get("limit")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+        errors.append("remote smoke audit events must prove a bounded event limit")
+    returned_count = details.get("returned_count")
+    if (
+        not isinstance(returned_count, int)
+        or isinstance(returned_count, bool)
+        or returned_count < 0
+        or (isinstance(limit, int) and not isinstance(limit, bool) and returned_count > limit)
+    ):
+        errors.append("remote smoke audit events must prove bounded sanitized event counts")
+    if details.get("has_events_array") is not True:
+        errors.append("remote smoke audit events must prove sanitized events are returned as an array")
     return errors
 
 
@@ -388,6 +418,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if audit_summary_errors:
         raise RuntimeError("; ".join(audit_summary_errors))
+    audit_events_errors = remote_smoke_audit_events_errors(
+        check_by_id.get("audit_events_requires_auditor", {})
+    )
+    if audit_events_errors:
+        raise RuntimeError("; ".join(audit_events_errors))
 
     serialized = json.dumps(data, ensure_ascii=False)
     try:

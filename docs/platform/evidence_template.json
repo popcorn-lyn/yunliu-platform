@@ -142,7 +142,7 @@
     {
       "id": "remote_plugin_chain_and_final_gate",
       "input": "使用平台可访问 HTTPS 后端地址运行远程冒烟。",
-      "expected": "远程 /app/ 工作台、前端资源、/api/status、审计汇总、就业分析、通知生成和咨询问答均通过；最终产品闸门将继续校验该报告。",
+      "expected": "远程 /app/ 工作台、前端资源、/api/status、审计明细、审计汇总、就业分析、通知生成和咨询问答均通过；最终产品闸门将继续校验该报告。",
       "status": "pending",
       "evidence_files": ["reports/remote_smoke.json"],
       "notes": ""

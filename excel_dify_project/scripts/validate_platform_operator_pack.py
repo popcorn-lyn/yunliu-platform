@@ -34,11 +34,13 @@ REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
 REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
+    "audit_events_requires_auditor",
     "/files",
     "/docs",
     "/redoc",
     "/openapi.json",
     "/download/",
+    "/audit/events",
     "401/403",
 )
 SENSITIVE_VALUE_PATTERNS = [
