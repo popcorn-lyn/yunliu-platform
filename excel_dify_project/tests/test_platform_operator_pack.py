@@ -41,6 +41,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "generated" / "platform_evidence_gap_report.md").is_file()
     assert (output_dir / "generated" / "deployment_config_audit.json").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.json").is_file()
+    assert (output_dir / "generated" / "operator_task_checklist.md").is_file()
     assert (output_dir / "docs" / "platform" / "app_config.json").is_file()
     assert (output_dir / "docs" / "platform" / "product_acceptance_matrix.json").is_file()
     assert (output_dir / "docs" / "dify" / "workflow_blueprint.json").is_file()
@@ -55,9 +56,11 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert manifest["training_alignment_status"] == "pass"
     assert "generated/platform_setup_bundle.md" in manifest["generated_files"].values()
     assert manifest["generated_files"]["task_checklist"] == "generated/operator_task_checklist.json"
+    assert manifest["generated_files"]["task_checklist_markdown"] == "generated/operator_task_checklist.md"
     assert "OPERATOR_PACK_MANIFEST.json" in manifest["generated_files"].values()
     assert any(item["path"] == "README.md" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.json" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/operator_task_checklist.md" and item["sha256"] for item in manifest["file_hashes"])
 
     checklist = json.loads((output_dir / "generated" / "operator_task_checklist.json").read_text(encoding="utf-8"))
     assert checklist["schema_version"] == "zhifutong.platform_operator_task_checklist.v1"
@@ -76,9 +79,16 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "docs/dify/workflow_blueprint.json" in workflow_task["source_docs"]
     assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
 
+    checklist_md = (output_dir / "generated" / "operator_task_checklist.md").read_text(encoding="utf-8")
+    assert "# 智服通平台操作任务清单" in checklist_md
+    assert "- [ ]" in checklist_md
+    assert "configure_workflow_and_code_blocks" in checklist_md
+    assert "run_final_product_gate" in checklist_md
+
     readme = (output_dir / "README.md").read_text(encoding="utf-8")
     assert "智服通平台配置操作包" in readme
     assert "不包含真实平台截图" in readme
+    assert "operator_task_checklist.md" in readme
     assert "operator_task_checklist.json" in readme
     assert "remote_platform_smoke.py" in readme
 
@@ -140,6 +150,19 @@ def test_platform_operator_pack_validator_rejects_invalid_task_reference(tmp_pat
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("missing_configuration" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_incomplete_task_markdown(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    markdown_path = output_dir / "generated" / "operator_task_checklist.md"
+    markdown_path.write_text("# 智服通平台操作任务清单\n\nmissing tasks\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("task id missing from markdown" in finding.message for finding in findings)
 
 
 def test_prepare_platform_operator_pack_refuses_existing_output_without_force(tmp_path):

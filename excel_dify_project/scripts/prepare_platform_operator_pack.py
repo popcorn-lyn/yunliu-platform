@@ -443,6 +443,67 @@ def render_operator_task_checklist(
     }
 
 
+def markdown_list(items: list[str], *, empty_text: str = "无") -> str:
+    if not items:
+        return f"- {empty_text}"
+    return "\n".join(f"- `{item}`" for item in items)
+
+
+def render_operator_task_checklist_markdown(checklist: dict[str, Any]) -> str:
+    status_labels = {
+        "passed": "已完成",
+        "pending": "待完成",
+        "blocked": "受阻",
+    }
+    sections = [
+        "# 智服通平台操作任务清单",
+        "",
+        f"- 生成时间：`{checklist.get('generated_at', '')}`",
+        f"- 仓库提交：`{checklist.get('git_commit', '')}`",
+        f"- 总体状态：`{checklist.get('overall_status', '')}`",
+        "",
+        "本清单用于真实配置 `https://chat.dlut.edu.cn/` 平台智能体。勾选只代表操作进度，最终仍以 `platform_evidence/evidence.json`、远程冒烟报告和最终产品闸门为准。",
+        "",
+    ]
+    for index, task in enumerate(checklist.get("tasks", []), start=1):
+        status = str(task.get("status", "pending"))
+        checked = "x" if status == "passed" else " "
+        evidence = task.get("evidence", {})
+        sections.extend(
+            [
+                f"## {index}. {task.get('title', '')}",
+                "",
+                f"- [{checked}] 完成",
+                f"- 任务 ID：`{task.get('id', '')}`",
+                f"- 阶段：`{task.get('phase', '')}`",
+                f"- 负责人：`{task.get('owner', '')}`",
+                f"- 状态：`{status_labels.get(status, status)}`",
+                f"- 下一步：{task.get('next_action', '')}",
+                "",
+                "来源材料：",
+                markdown_list([str(item) for item in task.get("source_docs", [])]),
+                "",
+                "证据文件：",
+                markdown_list([str(item) for item in evidence.get("evidence_files", [])], empty_text="该任务不直接新增文件"),
+                "",
+                "关联证据 ID：",
+                markdown_list(
+                    [
+                        *[str(item) for item in evidence.get("configuration_ids", [])],
+                        *[str(item) for item in evidence.get("acceptance_case_ids", [])],
+                        *[str(item) for item in evidence.get("security_confirmation_ids", [])],
+                    ],
+                    empty_text="无直接证据 ID",
+                ),
+                "",
+                "建议命令：",
+                markdown_list([str(item) for item in task.get("commands", [])], empty_text="无命令"),
+                "",
+            ]
+        )
+    return "\n".join(sections).rstrip() + "\n"
+
+
 def render_readme(
     *,
     generated_at: str,
@@ -469,7 +530,8 @@ def render_readme(
             "## 1. 先复制平台配置",
             "",
             f"- 单页复制包：`{generated_files['setup_bundle']}`",
-            f"- 任务清单：`{generated_files['task_checklist']}`",
+            f"- 人工勾选任务清单：`{generated_files['task_checklist_markdown']}`",
+            f"- 机器校验任务清单：`{generated_files['task_checklist']}`",
             "- 平台配置人员可从该文件复制智能体名称、描述、开场白、系统提示词、推荐问题、知识库参数、插件字段、工作流路由和 PHP 代码块。",
             "",
             "## 2. 再补真实平台证据",
@@ -581,23 +643,25 @@ def prepare_operator_pack(
         "evidence_gap_report": relative_to_output(evidence_report_path, output_dir),
         "deployment_config_audit": relative_to_output(deployment_report_path, output_dir),
     }
+    task_checklist = render_operator_task_checklist(
+        generated_at=generated_at,
+        commit=commit,
+        evidence_report=evidence_report,
+        deployment_report=deployment_report,
+        training_errors=training_errors,
+    )
     task_checklist_path = output_dir / "generated" / "operator_task_checklist.json"
     task_checklist_path.write_text(
-        json.dumps(
-            render_operator_task_checklist(
-                generated_at=generated_at,
-                commit=commit,
-                evidence_report=evidence_report,
-                deployment_report=deployment_report,
-                training_errors=training_errors,
-            ),
-            ensure_ascii=False,
-            indent=2,
-        )
-        + "\n",
+        json.dumps(task_checklist, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     generated_files["task_checklist"] = relative_to_output(task_checklist_path, output_dir)
+    task_checklist_md_path = output_dir / "generated" / "operator_task_checklist.md"
+    task_checklist_md_path.write_text(
+        render_operator_task_checklist_markdown(task_checklist),
+        encoding="utf-8",
+    )
+    generated_files["task_checklist_markdown"] = relative_to_output(task_checklist_md_path, output_dir)
     readme_path = output_dir / "README.md"
     readme_path.write_text(
         render_readme(

@@ -132,6 +132,10 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
     if not checklist_relative:
         findings.append(Finding(MANIFEST_NAME, "generated_files.task_checklist is required"))
         return
+    checklist_markdown_relative = generated.get("task_checklist_markdown")
+    if not checklist_markdown_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.task_checklist_markdown is required"))
+        return
 
     checklist_path = operator_pack / str(checklist_relative)
     try:
@@ -212,6 +216,18 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
         findings.append(Finding(str(checklist_relative), "task checklist missing required ids: " + ", ".join(missing)))
     if extra:
         findings.append(Finding(str(checklist_relative), "task checklist contains unknown ids: " + ", ".join(extra)))
+
+    markdown_path = operator_pack / str(checklist_markdown_relative)
+    try:
+        markdown_text = markdown_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        findings.append(Finding(str(checklist_markdown_relative), "task checklist markdown is missing"))
+        return
+    if "# 智服通平台操作任务清单" not in markdown_text:
+        findings.append(Finding(str(checklist_markdown_relative), "task checklist markdown title is missing"))
+    for task_id in sorted(REQUIRED_TASK_IDS):
+        if task_id not in markdown_text:
+            findings.append(Finding(str(checklist_markdown_relative), f"task id missing from markdown: {task_id}"))
 
 
 def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[Finding]:

@@ -1,6 +1,6 @@
 # 智服通平台配置操作包
 
-本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、结构化任务清单、证据缺口报告、部署配置审计、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
+本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据缺口报告、部署配置审计、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
 
 生成命令：
 
@@ -30,6 +30,7 @@ cd excel_dify_project
 - `README.md`：给平台配置人员的操作顺序和最终命令。
 - `OPERATOR_PACK_MANIFEST.json`：机器可读 manifest，记录生成时间、提交号、状态和文件清单。
 - `generated/platform_setup_bundle.md`：可复制到平台的单页配置包。
+- `generated/operator_task_checklist.md`：给平台配置人员勾选的 8 步任务清单。
 - `generated/operator_task_checklist.json`：机器可读任务清单，拆解平台配置、知识库、插件、工作流、权限、远程冒烟、证据包和最终闸门，并列出对应证据文件和命令。
 - `generated/platform_evidence_gap_report.md`：真实平台截图、验收用例和安全确认缺口。
 - `generated/deployment_config_audit.json`：部署环境变量安全审计。
@@ -46,7 +47,7 @@ cd excel_dify_project
 ## 3. 使用顺序
 
 1. 打开 `README.md`。
-2. 按 `generated/operator_task_checklist.json` 的 8 个任务逐项配置和留证。
+2. 按 `generated/operator_task_checklist.md` 的 8 个任务逐项配置和留证；`generated/operator_task_checklist.json` 供脚本校验。
 3. 从 `generated/platform_setup_bundle.md` 复制智能体基础信息、系统提示词、推荐问题、知识库、插件字段、工作流路由和 PHP 代码块。
 4. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
 5. 按 `generated/platform_evidence_gap_report.md` 在真实平台截图留证。

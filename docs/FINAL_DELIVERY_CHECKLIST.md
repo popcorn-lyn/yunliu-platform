@@ -87,7 +87,7 @@ docker compose up --build
 - 平台配置清单：`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`
 - 平台配置包：`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/platform/app_config.json`、`docs/platform/code_blocks/`、`excel_dify_project/scripts/export_platform_setup_bundle.py`
 - 平台操作包：`docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py`
-- 平台操作包校验：`excel_dify_project/scripts/validate_platform_operator_pack.py`，包括 `generated/operator_task_checklist.json` 任务清单
+- 平台操作包校验：`excel_dify_project/scripts/validate_platform_operator_pack.py`，包括 `generated/operator_task_checklist.md` 和 `generated/operator_task_checklist.json` 任务清单
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py`
 - 平台产品自检：`docs/PLATFORM_READINESS.md`
 - 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py`
