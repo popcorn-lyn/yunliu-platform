@@ -670,6 +670,9 @@ def item_map(items: Any, field_name: str, errors: list[str]) -> dict[str, dict[s
         if not isinstance(item_id, str) or not item_id.strip():
             errors.append(f"{field_name}[{index}].id is required")
             continue
+        if item_id in result:
+            errors.append(f"{field_name} contains duplicate id: {item_id}")
+            continue
         result[item_id] = item
     return result
 
@@ -779,6 +782,8 @@ def validate_agent(data: dict[str, Any], allow_pending: bool, errors: list[str])
             errors.append(f"agent.{field} is required for final evidence")
     if not allow_pending and is_placeholder_text(str(agent.get("platform_app_id", ""))):
         errors.append("agent.platform_app_id must be a real platform app id, not a placeholder")
+    if not allow_pending and is_placeholder_text(str(agent.get("configured_by", ""))):
+        errors.append("agent.configured_by must identify a real platform configurator, not a placeholder")
     validate_configured_at(agent.get("configured_at"), allow_pending, errors)
     repo_commit = str(agent.get("repo_commit", "")).strip()
     current_commit = git_head_commit()

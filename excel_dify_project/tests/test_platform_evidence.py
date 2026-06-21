@@ -359,6 +359,32 @@ def test_platform_evidence_rejects_missing_or_placeholder_platform_app_id(tmp_pa
     assert "agent.platform_app_id must be a real platform app id, not a placeholder" in errors
 
 
+def test_platform_evidence_rejects_placeholder_configured_by(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["configured_by"] = "TODO"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.configured_by must identify a real platform configurator, not a placeholder" in errors
+
+
+def test_platform_evidence_rejects_duplicate_evidence_ids(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["configuration_evidence"].append(dict(data["configuration_evidence"][0]))
+    data["acceptance_cases"].append(dict(data["acceptance_cases"][0]))
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "configuration_evidence contains duplicate id: agent_home" in errors
+    assert "acceptance_cases contains duplicate id: product_scope_and_platform_entry" in errors
+
+
 def test_platform_evidence_rejects_spoofed_platform_url(tmp_path):
     evidence = complete_evidence(tmp_path)
     data = json.loads(evidence.read_text(encoding="utf-8"))
