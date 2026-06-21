@@ -199,12 +199,34 @@ def test_github_actions_uses_shared_check_script_and_dependency_cache():
     workflow = (REPO_ROOT / ".github" / "workflows" / "python-ci.yml").read_text(encoding="utf-8")
 
     assert "name: Zhifutong CI" in workflow
+    assert "permissions:" in workflow
+    assert "pull-requests: read" in workflow
     assert "branches:" in workflow
     assert "- lianghao" in workflow
     assert "- platform-agent-alignment" in workflow
+    assert "dependency-review:" in workflow
+    assert "actions/dependency-review-action@v4" in workflow
+    assert "fail-on-severity: high" in workflow
     assert "actions/setup-python@v5" in workflow
     assert 'cache: "pip"' in workflow
     assert "actions/setup-node@v4" in workflow
     assert "node-version: \"20\"" in workflow
     assert "python -m pip install -r requirements-dev.txt" in workflow
     assert "run: ./scripts/check.sh" in workflow
+
+
+def test_dependabot_tracks_runtime_and_ci_dependencies():
+    config_path = REPO_ROOT / ".github" / "dependabot.yml"
+    content = config_path.read_text(encoding="utf-8")
+
+    assert config_path.exists()
+    assert "version: 2" in content
+    assert 'package-ecosystem: "pip"' in content
+    assert 'directory: "/excel_dify_project"' in content
+    assert 'package-ecosystem: "npm"' in content
+    assert 'directory: "/excel_dify_project/frontend"' in content
+    assert 'package-ecosystem: "github-actions"' in content
+    assert 'directory: "/"' in content
+    assert 'interval: "weekly"' in content
+    assert 'timezone: "Asia/Shanghai"' in content
+    assert '"security"' in content

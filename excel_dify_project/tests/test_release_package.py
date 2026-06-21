@@ -57,6 +57,8 @@ def test_release_manifest_selects_safe_product_files_only():
     manifest = release.load_manifest(MANIFEST_PATH)
     files = release.select_release_files(release.git_tracked_files(), manifest)
 
+    assert ".github/dependabot.yml" in files
+    assert ".github/workflows/python-ci.yml" in files
     assert "docs/platform/openapi.json" in files
     assert "docs/platform/plugin_manifest.json" in files
     assert "docs/platform/training_alignment.json" in files
@@ -131,6 +133,8 @@ def test_release_package_zip_contains_metadata(tmp_path):
         metadata_name = root + "RELEASE_CONTENTS.json"
 
         assert root + "docs/platform/openapi.json" in names
+        assert root + ".github/dependabot.yml" in names
+        assert root + ".github/workflows/python-ci.yml" in names
         assert root + "docs/platform/training_alignment.json" in names
         assert root + "docs/PLATFORM_TRAINING_ALIGNMENT.md" in names
         assert root + "docs/PLATFORM_REMOTE_SMOKE.md" in names

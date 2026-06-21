@@ -193,6 +193,7 @@ Dify/LLM 节点必须遵守：
 ### 依赖与部署
 
 - [x] Python 与前端直接依赖固定版本，并通过 `validate_dependency_pins.py` 纳入提交前门禁。
+- [x] 已配置 Dependabot 跟踪 pip、npm 和 GitHub Actions 依赖更新，并在 PR 中使用 Dependency Review 阻断 high 及以上严重度的新增依赖风险。
 - [x] 演示环境使用本地回环地址或受控内网，`.env.example` 校验会阻断非 localhost 模板来源。
 - [x] 生产环境不得使用宽泛 CORS，公开 profile 审计会阻断 `*`、localhost 和非 HTTPS 来源。
 - [x] `.env` 不进入 Git，真实 secret 只存本地或部署平台密钥管理；`.gitignore` 与 `preflight_release.py` 会阻断 `.env`、日志、运行产物和明显 secret 入库。

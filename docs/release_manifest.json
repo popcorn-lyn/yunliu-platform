@@ -3,6 +3,7 @@
   "version": "2026.06",
   "description": "智服通平台智能体参赛/交付包白名单。默认排除本地原始知识库资料、简报范文、运行产物、日志和本地配置。",
   "include_paths": [
+    ".github/dependabot.yml",
     ".github/workflows/python-ci.yml",
     ".gitignore",
     "excel_dify_project/.dockerignore",

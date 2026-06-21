@@ -107,6 +107,7 @@ cd excel_dify_project
 yunliu-platform/
   README.md
   .env.example
+  .github/dependabot.yml
   .github/workflows/python-ci.yml
   excel_dify_project/
     main.py
