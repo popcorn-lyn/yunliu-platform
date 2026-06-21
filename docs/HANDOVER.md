@@ -35,7 +35,7 @@
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
 - 签名身份上下文：`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 可启用 `X-Zhifutong-Identity` + `X-Zhifutong-Identity-Signature` 验签，平台或可信网关可短期签发角色、学院范围和资源范围；`docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json` 记录接入契约，`scripts/validate_identity_gateway_contract.py` 可校验契约与后端角色、header 和 TTL 一致，`scripts/sign_identity_context.py` 可生成可验证 header，公开/平台部署审计会阻断缺少该密钥。
 - 审计报表导出：`scripts/export_audit_report.py` 可从 JSONL 审计日志导出脱敏 Markdown/JSON 聚合报表，并标记拒绝类事件、5xx 和异常日志行；已纳入 `scripts/check.sh`。
-- 官网政策来源治理：`scripts/validate_policy_sources.py` 会校验 `docs/policy_sources.template.json` 和可选的 `docs/policy_sources.json`，阻断 HTTP、占位域名、未授权来源、不受支持文件类型或缺少个人信息规则的来源；已纳入 `scripts/check.sh`。
+- 官网政策来源治理：`scripts/validate_policy_sources.py` 会校验 `docs/policy_sources.template.json` 和可选的 `docs/policy_sources.json`，阻断 HTTP、占位域名、未授权来源、不受支持文件类型或缺少个人信息规则的来源；`scripts/sync_policies.py` 可生成 dry-run 同步计划，并在显式授权时抓取列表页、暂存候选政策文件到被忽略的 `policies/` 目录，等待人工复核后再入库；已纳入 `scripts/check.sh`。
 - 环境模板校验：`scripts/validate_env_template.py` 可检查 `.env.example` 是否覆盖关键变量、安全默认值和空 secret 占位；已纳入 `scripts/check.sh`。
 - 依赖固定校验：`scripts/validate_dependency_pins.py` 会检查 Python requirements 和前端 package/lock 的直接依赖版本固定；已纳入 `scripts/check.sh`。
 - 依赖安全治理：`.github/dependabot.yml` 会按周跟踪 pip、npm 和 GitHub Actions 依赖更新；PR 上的 `dependency-review` job 会阻断 high 及以上严重度的新增依赖风险。
@@ -72,6 +72,7 @@
 ./scripts/validate_platform_contract.py
 ./scripts/validate_identity_gateway_contract.py
 ./scripts/validate_knowledge_base_manifest.py
+./scripts/sync_policies.py --output /tmp/zhifutong_policy_sync_plan.json
 ./scripts/validate_dify_workflow_blueprint.py
 ./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json
 ./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
@@ -100,6 +101,7 @@
 - `./scripts/validate_platform_contract.py` 通过。
 - `./scripts/validate_identity_gateway_contract.py` 通过。
 - `./scripts/validate_knowledge_base_manifest.py` 通过。
+- `./scripts/sync_policies.py --output /tmp/zhifutong_policy_sync_plan.json` 可生成官网政策来源 dry-run 同步计划；未填真实 `docs/policy_sources.json` 时状态为 `template_only`。
 - `./scripts/validate_dify_workflow_blueprint.py` 通过。
 - `./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json` 可生成待填写证据包和截图清单。
 - `./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md` 可生成待补配置、验收用例和安全确认报告。
@@ -108,7 +110,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `385 passed`。
+- `pytest` 当前为 `388 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

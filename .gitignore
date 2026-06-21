@@ -18,6 +18,7 @@ excel_dify_project/outputs/*
 !excel_dify_project/outputs/.gitkeep
 excel_dify_project/logs/*
 !excel_dify_project/logs/.gitkeep
+excel_dify_project/policies/*
 *.log
 *.err
 

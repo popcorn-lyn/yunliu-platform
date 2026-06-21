@@ -39,17 +39,19 @@
 ### 目标
 定期从指定官网检查并下载**新政策文件**，自动解析→分块→向量化→并入本地知识库，使咨询问答始终基于最新政策。
 
-### 运行方式（计划）
+### 运行方式
 1. **可配置来源表** `docs/policy_sources.json`：每条含 `名称 / 列表页URL / 文件类型 / 是否启用 / 更新频率 / 访问要求 / 个人信息规则`。
-2. **抓取器** `scripts/sync_policies.py`：逐个来源抓列表页 → 提取 pdf/docx/html 政策链接 → 按 URL+内容哈希**去重**，只下载新文件到 `policies/`（不入库）。
-3. **增量向量化**：对新文件解析→分块→embed→并入本地向量索引（按哈希跳过已处理）。
-4. **定时**：①生产用 cron 跑 `sync_policies.py`（如每日）②演示用「知识库管理」页一个「立即更新」按钮，现场点一下就拉取+入库。
-5. **留痕**：每次同步写日志（来源、新增文件数、新增块数、时间），可在前端展示"最近更新时间 / 知识库文档数"。
+2. **同步工具** `scripts/sync_policies.py`：默认 dry-run 生成可审计同步计划；显式加 `--fetch-list-pages` 后才抓列表页并提取 pdf/docx/html 等候选政策链接；再加 `--download` 才把候选文件按内容哈希去重暂存到 `excel_dify_project/policies/`（不直接入库）。
+3. **人工复核**：暂存文件默认不进入咨询知识库；需确认来源、版本、文件内容和隐私规则后，再由知识库维护者上传到平台知识库或通过 `/consult/import` 导入本地调试库。
+4. **增量向量化**：复核通过并入库后，现有 RAG 缓存会在语料变化后重建，按内容哈希跳过重复材料。
+5. **定时**：生产可用 cron 跑 `sync_policies.py --sources ../docs/policy_sources.json --fetch-list-pages --download`；演示环境建议先跑 dry-run 报告，确认无异常后再下载。
+6. **留痕**：同步计划写 JSON/Markdown 报告，下载时写 `policy_sync_manifest.json`，记录来源、URL、sha256、大小和人工复核状态。
 
 ### 合规与稳健（重要）
 - 只抓**公开政策文件**；遵守 robots、限速、带 User-Agent，避免对官网造成压力。
 - 每个官网结构不同 → 抓取规则**按来源单独配置**，你给网址我来适配。
 - 抓取失败/格式异常不影响既有知识库（容错 + 回退）。
+- 下载文件只进被 `.gitignore` 排除的 staging 目录；脚本不会覆盖既有咨询知识库资料，也不会把未复核材料自动上传到平台。
 
 ### 需要你提供
 - **官网来源清单**：网址 + 大致说明（哪个栏目、什么类型文件）。我据此写每个来源的抓取规则。
@@ -67,9 +69,21 @@
 ```bash
 python scripts/validate_knowledge_base_manifest.py
 python scripts/validate_policy_sources.py --sources ../docs/policy_sources.json
+python scripts/sync_policies.py --sources ../docs/policy_sources.json --output /tmp/zhifutong_policy_sync_plan.json
 ```
 
-`scripts/check.sh` 会校验知识库 manifest、模板和已存在的 `docs/policy_sources.json`，防止目录/检索参数与平台配置漂移，也防止把占位域名、HTTP URL、未授权来源或不受支持的文件类型带入知识库更新流程。
+如需实际检查官网候选链接，先确认来源清单无误，再运行：
+
+```bash
+python scripts/sync_policies.py \
+  --sources ../docs/policy_sources.json \
+  --fetch-list-pages \
+  --download \
+  --output /tmp/zhifutong_policy_sync_report.json \
+  --markdown-output /tmp/zhifutong_policy_sync_report.md
+```
+
+`scripts/check.sh` 会校验知识库 manifest、模板和已存在的 `docs/policy_sources.json`，并运行 `sync_policies.py` dry-run，防止目录/检索参数与平台配置漂移，也防止把占位域名、HTTP URL、未授权来源或不受支持的文件类型带入知识库更新流程。
 
 ---
 
@@ -101,6 +115,6 @@ ZHIFUTONG_RAG_ENABLED=1
 - [ ] Embedding：选千问还是 OpenAI + 对应 API Key
 - [ ] 初始补充语料（可选）：上述 B 节里你能提供的办事指南文档
 - [ ] 是否同意：删除重复旧版值班 docx 与冗余 PDF、细化网签说明分块
-- [ ] **官网政策来源清单**：网址 + 栏目/文件类型说明（用于自动更新）；填好后先运行 `scripts/validate_policy_sources.py --sources ../docs/policy_sources.json`
+- [ ] **官网政策来源清单**：网址 + 栏目/文件类型说明（用于自动更新）；填好后先运行 `scripts/validate_policy_sources.py --sources ../docs/policy_sources.json` 和 `scripts/sync_policies.py --sources ../docs/policy_sources.json --output /tmp/zhifutong_policy_sync_plan.json`
 
 > 你给齐后：我让 Codex 做后端（LLM 客户端 / 向量 RAG / 政策抓取增量入库，全部带降级与脱敏护栏），我做前端（AI 润色稿 + 审核校验 + 带引用答案 + 知识库管理页），并全程把关验证。

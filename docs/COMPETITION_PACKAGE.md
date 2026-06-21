@@ -48,7 +48,7 @@
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
 | 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、审计明细、审计汇总、就业分析、通知生成、通知敏感输入脱敏、咨询问答、咨询敏感输入脱敏、运维/接口文档入口、生成文件下载入口鉴权和带 token xlsx 下载可用性 |
 | 平台身份网关契约 | `docs/PLATFORM_IDENTITY_GATEWAY.md`、`docs/platform/identity_gateway_contract.json`、`excel_dify_project/scripts/validate_identity_gateway_contract.py` | 约定平台或可信网关如何签发角色、学院范围和资源范围，并校验契约与后端实现一致 |
-| 平台知识库 manifest | `docs/platform/knowledge_base_manifest.json`、`docs/KNOWLEDGE_BASE_SETUP.md`、`excel_dify_project/scripts/validate_knowledge_base_manifest.py` | 约定知识库目录、资料治理、检索参数、证据映射和隐私要求，并校验它与平台配置一致 |
+| 平台知识库 manifest | `docs/platform/knowledge_base_manifest.json`、`docs/KNOWLEDGE_BASE_SETUP.md`、`excel_dify_project/scripts/validate_knowledge_base_manifest.py`、`excel_dify_project/scripts/sync_policies.py` | 约定知识库目录、资料治理、检索参数、证据映射和隐私要求，并生成官网政策来源同步计划 |
 | 培训要求对齐 | `docs/PLATFORM_TRAINING_ALIGNMENT.md`、`docs/platform/training_alignment.json`、`excel_dify_project/scripts/validate_training_alignment.py` | 将培训材料要求映射到仓库证据，并纳入质量门禁 |
 | 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`、`excel_dify_project/scripts/validate_platform_contract.py` | 插件/API 节点字段、分支、manifest、OpenAPI 导入规格和真实 API 契约校验 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |

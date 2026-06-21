@@ -114,7 +114,7 @@ def validate_knowledge_base_manifest(manifest_path: Path = DEFAULT_MANIFEST) -> 
     if not isinstance(source_governance, dict):
         errors.append("source_governance must be an object")
         source_governance = {}
-    for key in ("setup_doc", "policy_sources_template", "validator"):
+    for key in ("setup_doc", "policy_sources_template", "validator", "sync_helper"):
         value = str(source_governance.get(key, "")).strip()
         if not value:
             errors.append(f"source_governance.{key} is required")

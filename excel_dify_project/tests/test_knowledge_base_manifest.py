@@ -35,6 +35,7 @@ def test_knowledge_base_manifest_matches_platform_app_config():
         "03_材料模板",
         "04_演示样例",
     ]
+    assert manifest["source_governance"]["sync_helper"] == "excel_dify_project/scripts/sync_policies.py"
     assert manifest["acceptance_mapping"]["configuration_evidence_id"] == "knowledge_base"
     assert manifest["does_not_include_private_materials"] is True
 

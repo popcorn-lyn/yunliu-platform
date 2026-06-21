@@ -20,7 +20,8 @@
 
 - **用途**：让知识库能自动从官网拉取最新政策文件，保持最新。
 - **需要填写**：每个来源的 名称 / 列表页URL / 该栏目主要文件类型 / 备注。
-- **放置路径**：填写 `docs/policy_sources.template.json`（我已建好模板，照着填即可；填好后我为每个站点编写抓取规则）。
+- **放置路径**：复制 `docs/policy_sources.template.json` 为 `docs/policy_sources.json` 后填写真实 HTTPS 来源。
+- **提交前校验**：运行 `python scripts/validate_policy_sources.py --sources ../docs/policy_sources.json` 和 `python scripts/sync_policies.py --sources ../docs/policy_sources.json --output /tmp/zhifutong_policy_sync_plan.json`；实际下载前需人工确认同步计划。
 
 ## 【P1】3. 真实就业数据"列名"样例（脱敏）
 
