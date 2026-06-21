@@ -132,17 +132,29 @@ def test_remote_platform_smoke_script_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "remote_platform_smoke.py"
     record_script = PROJECT_ROOT / "scripts" / "record_remote_smoke_evidence.py"
     doc = REPO_ROOT / "docs" / "PLATFORM_REMOTE_SMOKE.md"
+    readiness_doc = REPO_ROOT / "docs" / "PLATFORM_READINESS.md"
+    competition_doc = REPO_ROOT / "docs" / "COMPETITION_PACKAGE.md"
     content = script.read_text(encoding="utf-8")
     record_content = record_script.read_text(encoding="utf-8")
     doc_content = doc.read_text(encoding="utf-8")
+    readiness_content = readiness_doc.read_text(encoding="utf-8")
+    competition_content = competition_doc.read_text(encoding="utf-8")
 
     assert script.exists()
     assert record_script.exists()
     assert doc.exists()
+    assert readiness_doc.exists()
+    assert competition_doc.exists()
     assert "Smoke test a deployed Zhifutong backend" in content
     assert "run_remote_smoke" in content
     assert "Record a validated remote smoke report" in record_content
     assert "record_remote_smoke_evidence.py" in doc_content
+    assert "operational_surfaces_require_token" in content
+    for protected_path in ("/files", "/docs", "/redoc", "/openapi.json"):
+        assert protected_path in content
+        assert protected_path in doc_content
+        assert protected_path in readiness_content
+    assert "运维/接口文档入口鉴权" in competition_content
     assert "platform token" not in content.lower()
 
 
