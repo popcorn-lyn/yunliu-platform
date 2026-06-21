@@ -225,7 +225,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     smoke = load_smoke_module()
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -328,7 +328,7 @@ def test_remote_platform_smoke_uses_token_from_environment(monkeypatch):
     monkeypatch.setenv("ZHIFUTONG_IDENTITY_CONTEXT_SECRET", IDENTITY_SECRET)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token=smoke.resolve_cli_token("", "ZHIFUTONG_API_TOKEN"),
         identity_context_secret=smoke.resolve_identity_context_secret("ZHIFUTONG_IDENTITY_CONTEXT_SECRET"),
         sample_excel=SAMPLE_EXCEL,
@@ -349,7 +349,7 @@ def test_remote_platform_smoke_fails_without_identity_secret():
     smoke = load_smoke_module()
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret="",
         sample_excel=SAMPLE_EXCEL,
@@ -386,7 +386,7 @@ def test_remote_platform_smoke_fails_when_audit_summary_allows_business_role():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -416,7 +416,7 @@ def test_remote_platform_smoke_fails_when_audit_events_allow_business_role():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -462,7 +462,7 @@ def test_remote_platform_smoke_fails_when_audit_events_count_exceeds_limit():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -509,7 +509,7 @@ def test_remote_platform_smoke_fails_when_audit_events_include_sensitive_values(
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -551,7 +551,7 @@ def test_remote_platform_smoke_fails_when_sensitive_consult_response_leaks_value
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -591,7 +591,7 @@ def test_remote_platform_smoke_fails_when_sensitive_notice_response_leaks_value(
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -611,7 +611,7 @@ def test_remote_platform_smoke_warns_for_public_http():
     smoke = load_smoke_module()
 
     report = smoke.run_remote_smoke(
-        "http://example.edu",
+        "http://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -632,7 +632,7 @@ def test_remote_platform_smoke_fails_when_remote_auth_is_disabled():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -654,7 +654,7 @@ def test_remote_platform_smoke_fails_when_historical_outputs_are_exposed():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -676,7 +676,7 @@ def test_remote_platform_smoke_fails_when_output_ttl_is_too_long():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -698,7 +698,7 @@ def test_remote_platform_smoke_fails_when_audit_retention_is_invalid():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -720,7 +720,7 @@ def test_remote_platform_smoke_fails_when_raw_detail_export_is_enabled():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -745,7 +745,7 @@ def test_remote_platform_smoke_fails_when_plugin_allows_missing_token():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -770,7 +770,7 @@ def test_remote_platform_smoke_fails_when_operational_surface_allows_missing_tok
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -795,7 +795,7 @@ def test_remote_platform_smoke_fails_when_download_allows_missing_token():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -830,7 +830,7 @@ def test_remote_platform_smoke_rejects_download_url_with_query_token_without_lea
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -863,7 +863,7 @@ def test_remote_platform_smoke_fails_when_token_download_is_not_xlsx():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -888,7 +888,7 @@ def test_remote_platform_smoke_fails_on_plugin_error():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -909,7 +909,7 @@ def test_remote_platform_smoke_fails_when_frontend_asset_is_missing():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -939,7 +939,7 @@ def test_remote_platform_smoke_fails_when_frontend_html_exposes_token_marker():
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
-        "https://example.edu",
+        "https://zhifutong-demo.dlut.edu.cn",
         token="expected-token",
         identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
@@ -955,7 +955,7 @@ def test_remote_platform_smoke_rejects_base_url_with_query_token():
     smoke = load_smoke_module()
 
     try:
-        smoke.normalize_base_url("https://example.edu?api_token=<token>")
+        smoke.normalize_base_url("https://zhifutong-demo.dlut.edu.cn?api_token=<token>")
     except ValueError as exc:
         assert "must not contain credentials" in str(exc)
     else:
@@ -966,24 +966,41 @@ def test_remote_platform_smoke_rejects_base_url_credentials():
     smoke = load_smoke_module()
 
     try:
-        smoke.normalize_base_url("https://user:secret@example.edu")
+        smoke.normalize_base_url("https://user:secret@zhifutong-demo.dlut.edu.cn")
     except ValueError as exc:
         assert "must not contain credentials" in str(exc)
     else:
         raise AssertionError("URL credentials must be rejected")
 
 
+def test_remote_platform_smoke_rejects_placeholder_base_url():
+    smoke = load_smoke_module()
+
+    try:
+        smoke.normalize_base_url("https://your-demo-domain.example")
+    except ValueError as exc:
+        assert "real deployed backend URL" in str(exc)
+    else:
+        raise AssertionError("placeholder base URLs must be rejected")
+
+
 def test_remote_platform_smoke_normalizes_whitespace_and_trailing_slash():
     smoke = load_smoke_module()
 
-    assert smoke.normalize_base_url("  https://example.edu/api/  ") == "https://example.edu/api"
+    assert (
+        smoke.normalize_base_url("  https://zhifutong-demo.dlut.edu.cn/api/  ")
+        == "https://zhifutong-demo.dlut.edu.cn/api"
+    )
 
 
 def test_remote_platform_smoke_rejects_unsafe_download_url_parts():
     smoke = load_smoke_module()
 
-    assert smoke.safe_same_origin_download_path("/download/safe.xlsx", "https://example.edu") == "/download/safe.xlsx"
-    assert smoke.safe_same_origin_download_path("/download/safe.xlsx?api_token=secret", "https://example.edu") == ""
-    assert smoke.safe_same_origin_download_path("/download/safe.xlsx#token", "https://example.edu") == ""
-    assert smoke.safe_same_origin_download_path("https://user:secret@example.edu/download/safe.xlsx", "https://example.edu") == ""
-    assert smoke.safe_same_origin_download_path("https://other.example.edu/download/safe.xlsx", "https://example.edu") == ""
+    assert (
+        smoke.safe_same_origin_download_path("/download/safe.xlsx", "https://zhifutong-demo.dlut.edu.cn")
+        == "/download/safe.xlsx"
+    )
+    assert smoke.safe_same_origin_download_path("/download/safe.xlsx?api_token=secret", "https://zhifutong-demo.dlut.edu.cn") == ""
+    assert smoke.safe_same_origin_download_path("/download/safe.xlsx#token", "https://zhifutong-demo.dlut.edu.cn") == ""
+    assert smoke.safe_same_origin_download_path("https://user:secret@zhifutong-demo.dlut.edu.cn/download/safe.xlsx", "https://zhifutong-demo.dlut.edu.cn") == ""
+    assert smoke.safe_same_origin_download_path("https://other-demo.dlut.edu.cn/download/safe.xlsx", "https://zhifutong-demo.dlut.edu.cn") == ""

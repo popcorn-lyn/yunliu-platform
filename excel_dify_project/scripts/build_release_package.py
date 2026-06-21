@@ -24,6 +24,7 @@ EVIDENCE_VALIDATOR = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
 REMOTE_SMOKE_SCHEMA = "zhifutong.remote_platform_smoke.v1"
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
+PLACEHOLDER_REMOTE_BASE_URL_MARKERS = ("example", "placeholder", "replace")
 REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "healthz",
     "readyz",
@@ -56,6 +57,15 @@ OPERATIONAL_SURFACE_IDS = {
 }
 
 
+def is_placeholder_remote_base_url(base_url: str) -> bool:
+    parsed_url = urlparse(base_url.strip())
+    host = (parsed_url.hostname or "").lower()
+    placeholder_scope = f"{host}{parsed_url.path}".lower()
+    return host.startswith("your-") or any(
+        marker in placeholder_scope for marker in PLACEHOLDER_REMOTE_BASE_URL_MARKERS
+    )
+
+
 def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> None:
     parsed_url = urlparse(base_url)
     if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
@@ -66,6 +76,8 @@ def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> Non
         )
     if require_https and parsed_url.scheme != "https":
         raise RuntimeError("remote smoke report base_url must use HTTPS before final packaging")
+    if is_placeholder_remote_base_url(base_url):
+        raise RuntimeError("remote smoke report base_url must be a real backend URL, not a placeholder")
 
 
 def validate_remote_smoke_generated_at(value: object) -> None:

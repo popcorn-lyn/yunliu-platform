@@ -455,7 +455,7 @@ def test_release_package_rejects_mismatched_archived_remote_smoke(tmp_path):
     archived_report = remote_smoke_report(archived_dir)
     supplied_report = remote_smoke_report(supplied_dir)
     data = json.loads(supplied_report.read_text(encoding="utf-8"))
-    data["base_url"] = "https://different.example.edu"
+    data["base_url"] = "https://different-demo.dlut.edu.cn"
     supplied_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     evidence_files = [
@@ -500,7 +500,7 @@ def test_release_package_rejects_ready_remote_smoke_with_http_base_url(tmp_path)
     release = load_release_module()
     report = remote_smoke_report(tmp_path)
     data = json.loads(report.read_text(encoding="utf-8"))
-    data["base_url"] = "http://demo.example.edu"
+    data["base_url"] = "http://zhifutong-demo.dlut.edu.cn"
     report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     try:
@@ -511,11 +511,26 @@ def test_release_package_rejects_ready_remote_smoke_with_http_base_url(tmp_path)
         raise AssertionError("ready remote smoke reports must use HTTPS before packaging")
 
 
+def test_release_package_rejects_placeholder_remote_smoke_base_url(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://your-demo-domain.example"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "real backend URL, not a placeholder" in str(exc)
+    else:
+        raise AssertionError("remote smoke reports must not package placeholder base_url values")
+
+
 def test_release_package_rejects_remote_smoke_base_url_credentials(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path)
     data = json.loads(report.read_text(encoding="utf-8"))
-    data["base_url"] = "https://user:secret@demo.example.edu"
+    data["base_url"] = "https://user:secret@zhifutong-demo.dlut.edu.cn"
     report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     try:

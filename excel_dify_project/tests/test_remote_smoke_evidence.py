@@ -11,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "record_remote_smoke_evidence.py"
 TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+REMOTE_BASE_URL = "https://zhifutong-demo.dlut.edu.cn"
 
 
 def load_record_module():
@@ -186,7 +187,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
     report = {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
-        "base_url": "https://demo.example.edu",
+        "base_url": REMOTE_BASE_URL,
         "overall_status": overall_status,
         "checks": checks,
     }
@@ -222,7 +223,7 @@ def test_record_remote_smoke_evidence_archives_report_and_updates_case(tmp_path)
     assert "overall_status=ready" in case["notes"]
     assert "generated_at=2026-06-20T20:00:00+00:00" in case["notes"]
     assert f"sha256={expected_sha}" in case["notes"]
-    assert data["agent"]["backend_base_url"] == "https://demo.example.edu"
+    assert data["agent"]["backend_base_url"] == REMOTE_BASE_URL
     assert "Bearer " not in archived.read_text(encoding="utf-8")
 
 
@@ -286,11 +287,32 @@ def test_record_remote_smoke_evidence_rejects_stale_repo_commit(tmp_path):
     assert remote_case(data)["status"] == "pending"
 
 
+def test_record_remote_smoke_evidence_rejects_placeholder_base_url(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://your-demo-domain.example"
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "real backend URL, not a placeholder" in str(exc)
+    else:
+        raise AssertionError("remote smoke evidence must not archive placeholder backend URLs")
+
+    assert not (evidence.parent / "reports" / "remote_smoke.json").exists()
+    evidence_data = json.loads(evidence.read_text(encoding="utf-8"))
+    assert not evidence_data["agent"].get("backend_base_url")
+    assert remote_case(evidence_data)["status"] == "pending"
+
+
 def test_record_remote_smoke_evidence_rejects_backend_base_url_mismatch(tmp_path):
     recorder = load_record_module()
     evidence = pending_evidence(tmp_path)
     data = json.loads(evidence.read_text(encoding="utf-8"))
-    data["agent"]["backend_base_url"] = "https://different.example.edu"
+    data["agent"]["backend_base_url"] = "https://different-demo.dlut.edu.cn"
     evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     remote_report = remote_smoke_report(tmp_path)
 
