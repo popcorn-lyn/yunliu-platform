@@ -63,7 +63,7 @@ def api_status_payload(**overrides):
 
 def fake_opener(request, timeout=20):
     path = urlparse(request.full_url).path
-    protected_paths = {
+    protected_path = path in {
         "/excel/analyze",
         "/notice/generate",
         "/consult/ask",
@@ -72,9 +72,9 @@ def fake_opener(request, timeout=20):
         "/docs",
         "/redoc",
         "/openapi.json",
-    }
+    } or path.startswith("/download/")
     if request.headers.get("Authorization") != "Bearer expected-token":
-        if path in protected_paths:
+        if protected_path:
             return FakeResponse({"detail": "Not authenticated"}, status=401)
         raise AssertionError(f"unexpected unauthenticated request to {path}")
 
@@ -140,12 +140,14 @@ def fake_opener(request, timeout=20):
         content_type = request.headers.get("Content-type") or request.headers.get("Content-Type")
         assert "multipart/form-data" in content_type
         assert b"employment_sample_anonymized.xlsx" in request.data
+        parsed_request = urlparse(request.full_url)
         return FakeResponse(
             {
                 "status": "success",
                 "total_count": 12,
                 "data_quality_score": 96,
-                "download_url": "https://example.edu/download/safe.xlsx",
+                "download_url": f"{parsed_request.scheme}://{parsed_request.netloc}/download/safe.xlsx",
+                "output_filename": "safe.xlsx",
             }
         )
     if path == "/notice/generate":
@@ -181,6 +183,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "consult_ask",
         "protected_endpoints_require_token",
         "operational_surfaces_require_token",
+        "download_endpoint_requires_token",
     }
     assert "expected-token" not in serialized
 
@@ -199,6 +202,13 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "docs": 401,
         "redoc": 401,
         "openapi_json": 401,
+    }
+
+    download = next(check for check in report["checks"] if check["id"] == "download_endpoint_requires_token")
+    assert download["status"] == "pass"
+    assert download["details"] == {
+        "download_path": "/download/safe.xlsx",
+        "status_code": 401,
     }
 
     audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
@@ -456,6 +466,32 @@ def test_remote_platform_smoke_fails_when_operational_surface_allows_missing_tok
     assert report["overall_status"] == "failed"
     assert operational["status"] == "fail"
     assert operational["details"]["status_codes"]["docs"] == 200
+
+
+def test_remote_platform_smoke_fails_when_download_allows_missing_token():
+    smoke = load_smoke_module()
+
+    def unprotected_download_opener(request, timeout=20):
+        if (
+            urlparse(request.full_url).path == "/download/safe.xlsx"
+            and request.headers.get("Authorization") != "Bearer expected-token"
+        ):
+            return FakeResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", body=b"xlsx")
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=unprotected_download_opener,
+    )
+
+    download = next(check for check in report["checks"] if check["id"] == "download_endpoint_requires_token")
+    assert report["overall_status"] == "failed"
+    assert download["status"] == "fail"
+    assert download["details"]["download_path"] == "/download/safe.xlsx"
+    assert download["details"]["status_code"] == 200
 
 
 def test_remote_platform_smoke_fails_on_plugin_error():

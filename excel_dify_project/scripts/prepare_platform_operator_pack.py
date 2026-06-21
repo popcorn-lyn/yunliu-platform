@@ -71,6 +71,7 @@ OPERATOR_TASK_CHECKLIST_SCHEMA = "zhifutong.platform_operator_task_checklist.v1"
 DEPLOYMENT_PROFILE_MATRIX_SCHEMA = "zhifutong.deployment_profile_matrix.v1"
 REMOTE_OPERATIONAL_SURFACE_CHECK_ID = "operational_surfaces_require_token"
 REMOTE_OPERATIONAL_SURFACE_PATHS = ("/files", "/docs", "/redoc", "/openapi.json")
+REMOTE_DOWNLOAD_CHECK_ID = "download_endpoint_requires_token"
 REQUIRED_OPERATOR_TASK_IDS = [
     "copy_platform_app_profile",
     "configure_knowledge_base",
@@ -392,7 +393,7 @@ def render_operator_task_checklist(
                 "远程报告必须为 overall_status=ready，且证明 token 鉴权、受保护插件拒绝无 token 访问，"
                 f"并通过 {REMOTE_OPERATIONAL_SURFACE_CHECK_ID}："
                 + "、".join(REMOTE_OPERATIONAL_SURFACE_PATHS)
-                + " 无 token 访问返回 401/403。"
+                + f" 无 token 访问返回 401/403，同时通过 {REMOTE_DOWNLOAD_CHECK_ID} 证明实际生成文件 /download/{{filename}} 无 token 访问返回 401/403。"
             ),
         },
         {
@@ -729,7 +730,7 @@ def render_readme(
             (
                 f"- 远程冒烟报告必须包含 `{REMOTE_OPERATIONAL_SURFACE_CHECK_ID}`，证明 "
                 + "、".join(f"`{path}`" for path in REMOTE_OPERATIONAL_SURFACE_PATHS)
-                + " 无 token 访问返回 `401/403`。"
+                + f" 无 token 访问返回 `401/403`；同时包含 `{REMOTE_DOWNLOAD_CHECK_ID}`，证明实际生成文件 `/download/{{filename}}` 无 token 访问返回 `401/403`。"
             ),
             "",
             "```bash",

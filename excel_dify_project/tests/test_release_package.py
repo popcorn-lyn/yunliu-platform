@@ -230,6 +230,15 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
                 }
             },
         },
+        {
+            "id": "download_endpoint_requires_token",
+            "label": "生成文件下载入口拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "download_path": "/download/safe.xlsx",
+                "status_code": 401,
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
@@ -548,6 +557,22 @@ def test_release_package_rejects_remote_smoke_with_unprotected_operational_surfa
         assert "docs" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove operational surfaces reject missing tokens")
+
+
+def test_release_package_rejects_remote_smoke_with_unprotected_download_endpoint(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    download = next(item for item in data["checks"] if item["id"] == "download_endpoint_requires_token")
+    download["details"]["status_code"] = 200
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "download endpoint must reject missing token" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove downloads reject missing tokens")
 
 
 def test_release_package_rejects_remote_smoke_with_unprotected_audit_summary(tmp_path):

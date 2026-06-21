@@ -150,11 +150,12 @@ def test_remote_platform_smoke_script_and_doc_are_available():
     assert "Record a validated remote smoke report" in record_content
     assert "record_remote_smoke_evidence.py" in doc_content
     assert "operational_surfaces_require_token" in content
-    for protected_path in ("/files", "/docs", "/redoc", "/openapi.json"):
+    assert "download_endpoint_requires_token" in content
+    for protected_path in ("/files", "/docs", "/redoc", "/openapi.json", "/download/"):
         assert protected_path in content
         assert protected_path in doc_content
         assert protected_path in readiness_content
-    assert "运维/接口文档入口鉴权" in competition_content
+    assert "运维/接口文档入口和生成文件下载入口鉴权" in competition_content
     assert "platform token" not in content.lower()
 
 

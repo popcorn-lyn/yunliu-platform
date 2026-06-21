@@ -107,6 +107,15 @@ def remote_smoke_payload() -> dict:
                     }
                 },
             },
+            {
+                "id": "download_endpoint_requires_token",
+                "label": "生成文件下载入口拒绝无 token 请求",
+                "status": "pass",
+                "details": {
+                    "download_path": "/download/safe.xlsx",
+                    "status_code": 401,
+                },
+            },
         ],
     }
 

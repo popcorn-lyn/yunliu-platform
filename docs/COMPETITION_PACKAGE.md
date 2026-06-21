@@ -46,7 +46,7 @@
 | 平台验收证据包 | `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py` | 收集并校验平台截图、端到端用例和安全确认，生成缺口报告 |
 | 产品验收矩阵 | `docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py` | 将平台证据、远程冒烟和自动化检查映射到端到端产品任务 |
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
-| 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、审计汇总、就业分析、通知生成、咨询问答以及运维/接口文档入口鉴权 |
+| 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、审计汇总、就业分析、通知生成、咨询问答、运维/接口文档入口和生成文件下载入口鉴权 |
 | 平台身份网关契约 | `docs/PLATFORM_IDENTITY_GATEWAY.md`、`docs/platform/identity_gateway_contract.json`、`excel_dify_project/scripts/validate_identity_gateway_contract.py` | 约定平台或可信网关如何签发角色、学院范围和资源范围，并校验契约与后端实现一致 |
 | 平台知识库 manifest | `docs/platform/knowledge_base_manifest.json`、`docs/KNOWLEDGE_BASE_SETUP.md`、`excel_dify_project/scripts/validate_knowledge_base_manifest.py` | 约定知识库目录、资料治理、检索参数、证据映射和隐私要求，并校验它与平台配置一致 |
 | 培训要求对齐 | `docs/PLATFORM_TRAINING_ALIGNMENT.md`、`docs/platform/training_alignment.json`、`excel_dify_project/scripts/validate_training_alignment.py` | 将培训材料要求映射到仓库证据，并纳入质量门禁 |

@@ -33,10 +33,12 @@ REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
 REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
 REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "operational_surfaces_require_token",
+    "download_endpoint_requires_token",
     "/files",
     "/docs",
     "/redoc",
     "/openapi.json",
+    "/download/",
     "401/403",
 )
 SENSITIVE_VALUE_PATTERNS = [

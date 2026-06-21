@@ -327,6 +327,18 @@ def unauthorized_response(response: dict[str, Any]) -> bool:
     return response.get("transport_error") == "" and response.get("status_code") in {401, 403}
 
 
+def safe_same_origin_download_path(download_url: Any, base_url: str) -> str:
+    if not isinstance(download_url, str) or not download_url.strip():
+        return ""
+    base = urlparse(base_url)
+    parsed = urlparse(urljoin(base_url + "/", download_url.strip()))
+    if parsed.scheme != base.scheme or parsed.netloc != base.netloc:
+        return ""
+    if not parsed.path.startswith("/download/"):
+        return ""
+    return parsed.path
+
+
 def run_remote_smoke(
     base_url: str,
     *,
@@ -485,6 +497,7 @@ def run_remote_smoke(
         opener=opener,
     )
     employment_payload = employment.get("json", {})
+    download_path = safe_same_origin_download_path(employment_payload.get("download_url"), normalized_base)
     checks.append(
         check_result(
             "employment_analyze",
@@ -495,6 +508,7 @@ def run_remote_smoke(
                 "total_count": employment_payload.get("total_count"),
                 "data_quality_score": employment_payload.get("data_quality_score"),
                 "has_download_url": bool(employment_payload.get("download_url")),
+                "has_safe_download_path": bool(download_path),
             },
         )
     )
@@ -632,6 +646,34 @@ def run_remote_smoke(
                     surface_id: response.get("status_code")
                     for surface_id, response in operational_surface_responses.items()
                 },
+            },
+        }
+    )
+
+    download_without_token = (
+        send_request(
+            f"{normalized_base}{download_path}",
+            token="",
+            timeout=timeout,
+            opener=opener,
+        )
+        if download_path
+        else {
+            "status_code": 0,
+            "content_type": "",
+            "body": b"",
+            "json": {},
+            "transport_error": "missing or unsafe download_url",
+        }
+    )
+    checks.append(
+        {
+            "id": "download_endpoint_requires_token",
+            "label": "生成文件下载入口拒绝无 token 请求",
+            "status": "pass" if unauthorized_response(download_without_token) else "fail",
+            "details": {
+                "download_path": download_path,
+                "status_code": download_without_token.get("status_code"),
             },
         }
     )

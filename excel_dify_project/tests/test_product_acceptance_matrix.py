@@ -98,7 +98,11 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
     case["automated_checks"] = [
         item
         for item in case["automated_checks"]
-        if item != "remote_platform_smoke.py.operational_surfaces_require_token"
+        if item
+        not in {
+            "remote_platform_smoke.py.operational_surfaces_require_token",
+            "remote_platform_smoke.py.download_endpoint_requires_token",
+        }
     ]
     matrix = tmp_path / "product_acceptance_matrix.json"
     matrix.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -108,3 +112,4 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
 
     assert any("remote operational surface auth controls" in error for error in errors)
     assert any("operational_surfaces_require_token" in error for error in errors)
+    assert any("download_endpoint_requires_token" in error for error in errors)

@@ -98,6 +98,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
     remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
     assert "operational_surfaces_require_token" in remote_task["next_action"]
+    assert "download_endpoint_requires_token" in remote_task["next_action"]
+    assert "/download/{filename}" in remote_task["next_action"]
     for protected_path in ("/files", "/docs", "/redoc", "/openapi.json"):
         assert protected_path in remote_task["next_action"]
 
@@ -133,7 +135,9 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "configure_workflow_and_code_blocks" in checklist_md
     assert "run_final_product_gate" in checklist_md
     assert "operational_surfaces_require_token" in checklist_md
+    assert "download_endpoint_requires_token" in checklist_md
     assert "/openapi.json" in checklist_md
+    assert "/download/{filename}" in checklist_md
 
     readme = (output_dir / "README.md").read_text(encoding="utf-8")
     assert "智服通平台配置操作包" in readme

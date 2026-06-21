@@ -376,7 +376,7 @@
       "input_fixture": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json",
       "expected_user_outcome": [
         "远程 /app/ 工作台、引用资源、/api/status、审计汇总、就业分析、通知生成和咨询问答均通过。",
-        "远程冒烟报告证明三个插件以及 /files、/docs、/redoc、/openapi.json 无 token 访问均返回 401/403。",
+        "远程冒烟报告证明三个插件、/files、/docs、/redoc、/openapi.json 以及实际生成文件 /download/{filename} 无 token 访问均返回 401/403。",
         "platform_readiness.py 在 require 模式下 overall_status=ready。",
         "final_product_gate.py 只在真实证据和远程冒烟都通过时生成 release 包。"
       ],
@@ -396,6 +396,7 @@
       "automated_checks": [
         "remote_platform_smoke.py",
         "remote_platform_smoke.py.operational_surfaces_require_token",
+        "remote_platform_smoke.py.download_endpoint_requires_token",
         "record_remote_smoke_evidence.py",
         "platform_readiness.py --require-evidence --require-remote-smoke --require-clean",
         "final_product_gate.py"

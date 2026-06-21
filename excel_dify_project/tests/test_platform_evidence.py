@@ -125,6 +125,15 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
                 }
             },
         },
+        {
+            "id": "download_endpoint_requires_token",
+            "label": "生成文件下载入口拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "download_path": "/download/safe.xlsx",
+                "status_code": 401,
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})

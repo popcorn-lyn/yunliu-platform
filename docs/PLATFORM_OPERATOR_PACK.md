@@ -58,5 +58,5 @@ cd excel_dify_project
 5. 把 `generated/platform_evidence_starter/evidence.json` 复制为 `platform_evidence/evidence.json`，再按 `generated/platform_evidence_starter/screenshot_manifest.md` 截图留证。
 6. 按 `generated/platform_evidence_gap_report.md` 检查真实平台截图、验收用例和安全确认缺口。
 7. 若要公开演示或部署，先阅读 `generated/deployment_profile_matrix.md`，再使用 `--deployment-profile public --env-file .env` 或 `--deployment-profile platform --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
-8. 后端部署并配置 `ZHIFUTONG_API_TOKEN`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 后运行 `remote_platform_smoke.py`，确认报告包含 `operational_surfaces_require_token`，且 `/files`、`/docs`、`/redoc`、`/openapi.json` 无 token 访问返回 `401/403`，再用 `record_remote_smoke_evidence.py` 归档到证据包。
+8. 后端部署并配置 `ZHIFUTONG_API_TOKEN`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 后运行 `remote_platform_smoke.py`，确认报告包含 `operational_surfaces_require_token` 和 `download_endpoint_requires_token`，且 `/files`、`/docs`、`/redoc`、`/openapi.json`、实际生成文件 `/download/{filename}` 无 token 访问返回 `401/403`，再用 `record_remote_smoke_evidence.py` 归档到证据包。
 9. 证据和远程冒烟都完成后运行 `final_product_gate.py`。

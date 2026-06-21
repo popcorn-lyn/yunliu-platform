@@ -36,6 +36,7 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "consult_ask",
     "protected_endpoints_require_token",
     "operational_surfaces_require_token",
+    "download_endpoint_requires_token",
 }
 PROTECTED_REMOTE_ENDPOINT_IDS = {
     "employment_analyze",
@@ -168,6 +169,20 @@ def remote_smoke_operational_surface_errors(surface_check: dict) -> list[str]:
     )
     if invalid:
         errors.append("remote smoke operational surfaces must reject missing token: " + ", ".join(invalid))
+    return errors
+
+
+def remote_smoke_download_endpoint_errors(download_check: dict) -> list[str]:
+    details = download_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke download endpoint check must include details"]
+
+    errors: list[str] = []
+    download_path = details.get("download_path")
+    if not isinstance(download_path, str) or not download_path.startswith("/download/"):
+        errors.append("remote smoke download endpoint must include a /download/ path")
+    if details.get("status_code") not in {401, 403}:
+        errors.append("remote smoke download endpoint must reject missing token")
     return errors
 
 
@@ -363,6 +378,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if operational_surface_errors:
         raise RuntimeError("; ".join(operational_surface_errors))
+    download_endpoint_errors = remote_smoke_download_endpoint_errors(
+        check_by_id.get("download_endpoint_requires_token", {})
+    )
+    if download_endpoint_errors:
+        raise RuntimeError("; ".join(download_endpoint_errors))
     audit_summary_errors = remote_smoke_audit_summary_errors(
         check_by_id.get("audit_summary_requires_auditor", {})
     )
