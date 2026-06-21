@@ -28,6 +28,7 @@ def test_dockerignore_excludes_runtime_outputs_and_secrets():
     assert "!outputs/.gitkeep" in dockerignore
     assert "logs/*" in dockerignore
     assert "!logs/.gitkeep" in dockerignore
+    assert "policies/*" in dockerignore
     assert ".venv/" in dockerignore
 
 

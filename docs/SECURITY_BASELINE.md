@@ -17,7 +17,7 @@
 
 当前代码已具备的阶段 0 默认保护：
 
-- `outputs/`、日志、缓存、虚拟环境等运行产物应通过 `.gitignore` 排除。
+- `outputs/`、日志、政策来源 staging、缓存、虚拟环境等运行产物应通过 `.gitignore` 排除。
 - 上传文件默认限制为 20 MB，可通过 `ZHIFUTONG_MAX_UPLOAD_MB` 调整。
 - 上传文件扩展名仅允许 `.xlsx` 和 `.xls`。
 - 配置 `ZHIFUTONG_API_TOKEN` 后，上传、文件列表、下载、接口文档和审计查询需要访问令牌。
@@ -82,7 +82,7 @@
 
 - 不自动删除历史文件，避免误删用户仍需要的本地材料。
 - 仓库提交前确认 `outputs/` 不包含可识别学生数据。
-- 发布前运行 `excel_dify_project/scripts/preflight_release.py --require-clean`，自动检查 Git 追踪文件中是否误纳入 `.env`、日志、运行产物、私钥或明显 token。
+- 发布前运行 `excel_dify_project/scripts/preflight_release.py --require-clean`，自动检查 Git 追踪文件中是否误纳入 `.env`、日志、运行产物、政策 staging、私钥或明显 token。
 - 发布前运行 `excel_dify_project/scripts/validate_env_template.py`，自动检查 `.env.example` 关键变量、安全默认值和空 secret 占位。
 - 公开部署前运行 `excel_dify_project/scripts/audit_deployment_config.py --profile public --env-file <env-file>`，自动检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置。
 - 默认交付包通过 `excel_dify_project/scripts/build_release_package.py` 生成，白名单见 `docs/release_manifest.json`；原始 `咨询/`、`简报/` 和 `0615.txt` 需人工确认授权与脱敏后才可另行提交。

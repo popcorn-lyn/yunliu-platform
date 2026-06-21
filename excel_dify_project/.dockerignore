@@ -15,6 +15,7 @@ outputs/*
 !outputs/.gitkeep
 logs/*
 !logs/.gitkeep
+policies/*
 
 *.log
 *.err

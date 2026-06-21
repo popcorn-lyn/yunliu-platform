@@ -18,6 +18,7 @@ fi
 cd "$PROJECT_DIR"
 
 "$PYTHON_BIN" -m pytest
+"$PYTHON_BIN" scripts/preflight_release.py
 env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.py mainback.py zhifutong
 "$PYTHON_BIN" scripts/validate_training_alignment.py
 "$PYTHON_BIN" scripts/validate_product_acceptance_matrix.py

@@ -30,6 +30,7 @@ FORBIDDEN_TRACKED_PATTERNS = [
     re.compile(r"(^|/)\.env($|\.)"),
     re.compile(r"(^|/)outputs/(?!\.gitkeep$)"),
     re.compile(r"(^|/)logs/(?!\.gitkeep$)"),
+    re.compile(r"(^|/)policies/"),
     re.compile(r"(^|/)release/"),
     re.compile(r"(^|/)platform_evidence/"),
     re.compile(r"(^|/)(\.venv|__pycache__|\.pytest_cache|node_modules|data)($|/)"),
