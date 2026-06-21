@@ -19,17 +19,32 @@ def load_gate_module():
 
 
 class FakeRunner:
-    def __init__(self, readiness_output: Path, readiness_status: str = "ready", fail_check: bool = False):
+    def __init__(
+        self,
+        readiness_output: Path,
+        readiness_status: str = "ready",
+        fail_check: bool = False,
+        leak_outputs: bool = False,
+    ):
         self.readiness_output = readiness_output
         self.readiness_status = readiness_status
         self.fail_check = fail_check
+        self.leak_outputs = leak_outputs
         self.commands: list[list[str]] = []
+
+    def result(self, command, returncode: int, stdout: str, stderr: str = ""):
+        if self.leak_outputs:
+            stdout += "\nAuthorization: " + "Bearer " + "abcdefghijklmnopqrstuvwxyz123456"
+            stdout += "\ncallback?api_token=realprodtoken123"
+            stderr += "\nZHIFUTONG_API_TOKEN=real-prod-token-1234567890"
+            stderr += "\nsk-" + "A" * 40
+        return subprocess.CompletedProcess(command, returncode, stdout, stderr)
 
     def __call__(self, command, cwd, check, text, stdout, stderr):
         self.commands.append(list(command))
         command_text = " ".join(str(item) for item in command)
         if "check.sh" in command_text and self.fail_check:
-            return subprocess.CompletedProcess(command, 1, "quality failed", "")
+            return self.result(command, 1, "quality failed")
         if "platform_readiness.py" in command_text:
             self.readiness_output.write_text(
                 json.dumps(
@@ -43,17 +58,17 @@ class FakeRunner:
                 ),
                 encoding="utf-8",
             )
-            return subprocess.CompletedProcess(command, 0, "Platform readiness: " + self.readiness_status, "")
+            return self.result(command, 0, "Platform readiness: " + self.readiness_status)
         if "build_release_package.py" in command_text:
             assert "--remote-smoke" in command
-            return subprocess.CompletedProcess(command, 0, "Release package written: /tmp/release.zip\nIncluded files: 131\n", "")
+            return self.result(command, 0, "Release package written: /tmp/release.zip\nIncluded files: 131\n")
         if "verify_release_package.py" in command_text:
             assert "/tmp/release.zip" in command
-            return subprocess.CompletedProcess(command, 0, "Release package verification passed: /tmp/release.zip", "")
+            return self.result(command, 0, "Release package verification passed: /tmp/release.zip")
         if "verify_final_artifacts.py" in command_text:
             assert "/tmp/release.zip" in command
-            return subprocess.CompletedProcess(command, 0, "Final artifact verification passed: 4 artifact(s) scanned.", "")
-        return subprocess.CompletedProcess(command, 0, "ok", "")
+            return self.result(command, 0, "Final artifact verification passed: 4 artifact(s) scanned.")
+        return self.result(command, 0, "ok")
 
 
 def test_final_product_gate_builds_release_only_when_ready(tmp_path):
@@ -117,3 +132,27 @@ def test_final_product_gate_stops_when_quality_gate_fails(tmp_path):
 
     assert report["overall_status"] == "failed"
     assert [step["id"] for step in report["steps"]] == ["quality_gate"]
+
+
+def test_final_product_gate_redacts_step_output_before_writing_report(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    gate_output = tmp_path / "gate.json"
+    runner = FakeRunner(readiness_output, leak_outputs=True)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=gate_output,
+        runner=runner,
+    )
+
+    rendered_report = json.dumps(report, ensure_ascii=False)
+    rendered_file = gate_output.read_text(encoding="utf-8")
+    for rendered in (rendered_report, rendered_file):
+        assert "abcdefghijklmnopqrstuvwxyz123456" not in rendered
+        assert "realprodtoken123" not in rendered
+        assert "real-prod-token-1234567890" not in rendered
+        assert "sk-" + "A" * 40 not in rendered
+        assert "[REDACTED]" in rendered

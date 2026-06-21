@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -21,9 +22,50 @@ DEFAULT_GATE_OUTPUT = Path("/tmp/zhifutong_final_product_gate.json")
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
+REDACTION_PATTERNS = (
+    (
+        re.compile(r"(Authorization\s*:\s*Bearer\s+)[A-Za-z0-9._~+/=$-]{8,}", re.IGNORECASE),
+        r"\1[REDACTED]",
+    ),
+    (
+        re.compile(r"(?<![A-Za-z0-9_])(Bearer\s+)[A-Za-z0-9._~+/=$-]{12,}", re.IGNORECASE),
+        r"\1[REDACTED]",
+    ),
+    (
+        re.compile(r"(?<![A-Za-z0-9_])(api_token=)[^\s\"'<>`&]+", re.IGNORECASE),
+        r"\1[REDACTED]",
+    ),
+    (
+        re.compile(r"(--token\s+)[^\s\"'`]+", re.IGNORECASE),
+        r"\1[REDACTED]",
+    ),
+    (
+        re.compile(r"\b(?P<key>ZHIFUTONG_API_TOKEN|ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)\s*=\s*[^\s\"'`]+"),
+        r"\g<key>=[REDACTED]",
+    ),
+    (
+        re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"),
+        "[REDACTED_PRIVATE_KEY]",
+    ),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_ACCESS_KEY]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\bsk-[A-Za-z0-9]{32,}\b"), "[REDACTED_API_KEY]"),
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
+        "[REDACTED_JWT]",
+    ),
+)
+
 
 def command_text(command: list[str]) -> str:
     return " ".join(command)
+
+
+def redact_sensitive_text(text: str) -> str:
+    redacted = text
+    for pattern, replacement in REDACTION_PATTERNS:
+        redacted = pattern.sub(replacement, redacted)
+    return redacted
 
 
 def output_tail(text: str, limit: int = 4000) -> str:
@@ -50,10 +92,10 @@ def run_step(
         "id": step_id,
         "label": label,
         "status": "pass" if result.returncode == 0 else "fail",
-        "command": command_text(command),
+        "command": redact_sensitive_text(command_text(command)),
         "returncode": result.returncode,
-        "stdout_tail": output_tail(result.stdout),
-        "stderr_tail": output_tail(result.stderr),
+        "stdout_tail": output_tail(redact_sensitive_text(result.stdout)),
+        "stderr_tail": output_tail(redact_sensitive_text(result.stderr)),
     }
 
 
