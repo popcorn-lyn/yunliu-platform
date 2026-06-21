@@ -14,7 +14,8 @@ docs/platform/evidence_template.json
 
 ```bash
 cd excel_dify_project
-./scripts/init_platform_evidence.py
+./scripts/init_platform_evidence.py \
+  --backend-base-url https://your-demo-domain.example
 ```
 
 脚本会生成：

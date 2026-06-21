@@ -237,9 +237,13 @@ def test_platform_evidence_report_uses_template_when_evidence_is_missing(tmp_pat
 
     assert report["overall_status"] == "pending"
     assert report["source_type"] == "template"
+    assert report["summaries"]["agent_metadata"]["passed"] == 1
+    assert report["summaries"]["agent_metadata"]["pending"] == 5
     assert report["summaries"]["configuration_evidence"]["pending"] == 9
     assert report["summaries"]["acceptance_cases"]["pending"] == 11
     assert report["summaries"]["security_confirmations"]["pending"] == 6
+    assert "智能体元数据待补" in markdown
+    assert "backend_base_url" in markdown
     assert "screenshots/01_agent_home.png" in markdown
     assert "平台权限仅团队成员可见" in markdown
     assert "尚未发现实际证据包" in markdown
@@ -254,6 +258,7 @@ def test_platform_evidence_report_marks_complete_evidence_ready(tmp_path):
 
     assert report["overall_status"] == "ready"
     assert report["source_type"] == "evidence"
+    assert report["summaries"]["agent_metadata"]["passed"] == 6
     assert report["summaries"]["configuration_evidence"]["passed"] == 9
     assert report["summaries"]["acceptance_cases"]["passed"] == 11
     assert report["summaries"]["security_confirmations"]["passed"] == 6

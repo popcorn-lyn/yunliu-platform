@@ -32,6 +32,8 @@ def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
             "abc1234",
             "--platform-app-id",
             "app-demo",
+            "--backend-base-url",
+            "https://zhifutong-demo.dlut.edu.cn",
         ],
         cwd=PROJECT_ROOT,
         check=False,
@@ -50,6 +52,7 @@ def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["agent"]["repo_commit"] == "abc1234"
     assert data["agent"]["platform_app_id"] == "app-demo"
+    assert data["agent"]["backend_base_url"] == "https://zhifutong-demo.dlut.edu.cn"
     assert data["configuration_evidence"][0]["status"] == "pending"
 
     manifest = (output.parent / "screenshot_manifest.md").read_text(encoding="utf-8")
@@ -111,6 +114,24 @@ def test_init_platform_evidence_rejects_configured_at_without_timezone(tmp_path)
         assert "configured_at must include a timezone offset" in str(exc)
     else:
         raise AssertionError("configured_at must include timezone when provided")
+
+    assert not output.exists()
+
+
+def test_init_platform_evidence_rejects_unsafe_backend_base_url(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+
+    try:
+        init.init_evidence_package(
+            output,
+            backend_base_url="https://user:secret@example.edu/api?token=secret",
+            repo_commit="abc1234",
+        )
+    except ValueError as exc:
+        assert "backend_base_url must not contain credentials" in str(exc)
+    else:
+        raise AssertionError("backend_base_url must be a clean HTTPS base URL")
 
     assert not output.exists()
 

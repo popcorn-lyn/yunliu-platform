@@ -10,6 +10,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -58,6 +59,17 @@ def validate_configured_at(value: str) -> None:
         raise ValueError("configured_at must not be in the future")
 
 
+def validate_backend_base_url(value: str) -> None:
+    text = value.strip()
+    if not text:
+        return
+    parsed = urlparse(text)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError("backend_base_url must be an absolute HTTPS URL")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("backend_base_url must not contain credentials, query strings, or fragments")
+
+
 def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = [
@@ -102,6 +114,7 @@ def init_evidence_package(
     *,
     template: Path = DEFAULT_TEMPLATE,
     platform_app_id: str = "",
+    backend_base_url: str = "",
     configured_by: str = "",
     configured_at: str = "",
     repo_commit: str | None = None,
@@ -119,8 +132,11 @@ def init_evidence_package(
     data = load_template(template)
     agent = data.setdefault("agent", {})
     validate_configured_at(configured_at)
+    validate_backend_base_url(backend_base_url)
     if platform_app_id:
         agent["platform_app_id"] = platform_app_id
+    if backend_base_url:
+        agent["backend_base_url"] = backend_base_url
     if configured_by:
         agent["configured_by"] = configured_by
     if configured_at:
@@ -146,6 +162,7 @@ def main() -> int:
     parser.add_argument("--template", type=Path, default=DEFAULT_TEMPLATE)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--platform-app-id", default="")
+    parser.add_argument("--backend-base-url", default="")
     parser.add_argument("--configured-by", default="")
     parser.add_argument("--configured-at", default="")
     parser.add_argument("--repo-commit", default=None)
@@ -157,6 +174,7 @@ def main() -> int:
             args.output,
             template=args.template,
             platform_app_id=args.platform_app_id,
+            backend_base_url=args.backend_base_url,
             configured_by=args.configured_by,
             configured_at=args.configured_at,
             repo_commit=args.repo_commit,

@@ -45,6 +45,15 @@ SECURITY_LABELS = {
     "no_sensitive_logs": "日志不保留敏感原文",
     "knowledge_base_desensitized": "知识库资料已脱敏",
 }
+AGENT_FIELD_LABELS = {
+    "platform_url": "大工智能体平台地址",
+    "backend_base_url": "平台插件实际调用的后端地址",
+    "platform_app_id": "真实智能体 ID",
+    "configured_by": "配置负责人或团队标识",
+    "configured_at": "配置完成时间",
+    "repo_commit": "对应仓库提交",
+}
+PLACEHOLDER_MARKERS = ("todo", "pending", "replace", "placeholder", "example")
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -80,6 +89,38 @@ def file_state(base_dir: Path, relative_path: str) -> str:
     except ValueError:
         return "路径逃逸"
     return "存在" if candidate.is_file() else "待补证据"
+
+
+def is_placeholder_text(value: str) -> bool:
+    normalized = value.strip().lower()
+    return (
+        not normalized
+        or normalized.startswith("<")
+        or normalized.startswith("${")
+        or normalized.startswith("{{")
+        or normalized in {"tbd", "n/a", "na", "none", "null", "-"}
+        or any(marker in normalized for marker in PLACEHOLDER_MARKERS)
+    )
+
+
+def agent_metadata_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
+    agent = data.get("agent")
+    if not isinstance(agent, dict):
+        agent = {}
+    rows: list[dict[str, Any]] = []
+    for field, label in AGENT_FIELD_LABELS.items():
+        value = str(agent.get(field, "")).strip()
+        status = "pending" if is_placeholder_text(value) else "passed"
+        rows.append(
+            {
+                "id": field,
+                "label": label,
+                "status": status,
+                "value": value,
+                "next_action": "已填写，最终提交前再校验。" if status == "passed" else "回填真实值。",
+            }
+        )
+    return rows
 
 
 def evidence_rows(
@@ -165,6 +206,7 @@ def section_summary(rows: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def determine_overall_status(
+    agent_rows: list[dict[str, Any]],
     config_rows: list[dict[str, Any]],
     acceptance_rows: list[dict[str, Any]],
     secure_rows: list[dict[str, Any]],
@@ -172,7 +214,7 @@ def determine_overall_status(
 ) -> str:
     if validation_errors:
         return "failed"
-    all_rows = [*config_rows, *acceptance_rows, *secure_rows]
+    all_rows = [*agent_rows, *config_rows, *acceptance_rows, *secure_rows]
     statuses = {row["status"] for row in all_rows}
     if "blocked" in statuses:
         return "blocked"
@@ -194,7 +236,8 @@ def build_gap_report(
     config_rows = evidence_rows(data, "configuration_evidence", REQUIRED_CONFIGURATION_IDS, base_dir)
     acceptance_rows = evidence_rows(data, "acceptance_cases", REQUIRED_ACCEPTANCE_CASE_IDS, base_dir)
     secure_rows = security_rows(data)
-    overall_status = determine_overall_status(config_rows, acceptance_rows, secure_rows, validation_errors)
+    agent_rows = agent_metadata_rows(data)
+    overall_status = determine_overall_status(agent_rows, config_rows, acceptance_rows, secure_rows, validation_errors)
 
     return {
         "schema_version": "zhifutong.platform_evidence_gap_report.v1",
@@ -205,10 +248,12 @@ def build_gap_report(
         "expected_evidence_path": str(evidence_path),
         "validation_errors": validation_errors,
         "summaries": {
+            "agent_metadata": section_summary(agent_rows),
             "configuration_evidence": section_summary(config_rows),
             "acceptance_cases": section_summary(acceptance_rows),
             "security_confirmations": section_summary(secure_rows),
         },
+        "agent_metadata": agent_rows,
         "configuration_evidence": config_rows,
         "acceptance_cases": acceptance_rows,
         "security_confirmations": secure_rows,
@@ -235,6 +280,7 @@ def render_summary_table(report: dict[str, Any]) -> str:
         "configuration_evidence": "配置证据",
         "acceptance_cases": "验收用例",
         "security_confirmations": "安全确认",
+        "agent_metadata": "智能体元数据",
     }
     for section_id, summary in report["summaries"].items():
         rows.append(
@@ -279,6 +325,31 @@ def render_evidence_section(title: str, rows: list[dict[str, Any]]) -> str:
             f"## {title}",
             "",
             markdown_table(["ID", "要证明什么", "状态", "证据文件", "文件状态", "下一步"], table_rows),
+        ]
+    )
+
+
+def render_agent_metadata_section(rows: list[dict[str, Any]]) -> str:
+    actionable = [row for row in rows if row["status"] != "passed"]
+    if not actionable:
+        return "## 智能体元数据待补\n\n无待补项。"
+    return "\n".join(
+        [
+            "## 智能体元数据待补",
+            "",
+            markdown_table(
+                ["字段", "含义", "状态", "当前值", "下一步"],
+                [
+                    [
+                        row["id"],
+                        row["label"],
+                        STATUS_LABELS.get(row["status"], row["status"]),
+                        row.get("value", ""),
+                        row["next_action"],
+                    ]
+                    for row in actionable
+                ],
+            ),
         ]
     )
 
@@ -332,6 +403,7 @@ def render_markdown(report: dict[str, Any]) -> str:
                 ]
             ),
             render_summary_table(report),
+            render_agent_metadata_section(report["agent_metadata"]),
             render_evidence_section("配置证据待补", report["configuration_evidence"]),
             render_evidence_section("验收用例待补", report["acceptance_cases"]),
             render_security_section(report["security_confirmations"]),

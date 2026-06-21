@@ -67,7 +67,7 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
-./scripts/init_platform_evidence.py
+./scripts/init_platform_evidence.py --backend-base-url https://your-demo-domain.example
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ```
 

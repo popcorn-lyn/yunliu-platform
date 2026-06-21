@@ -74,7 +74,7 @@
 ./scripts/validate_knowledge_base_manifest.py
 ./scripts/sync_policies.py --output /tmp/zhifutong_policy_sync_plan.json
 ./scripts/validate_dify_workflow_blueprint.py
-./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json
+./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json --backend-base-url https://your-demo-domain.example
 ./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
 ./scripts/record_remote_smoke_evidence.py --help
@@ -103,14 +103,14 @@
 - `./scripts/validate_knowledge_base_manifest.py` 通过。
 - `./scripts/sync_policies.py --output /tmp/zhifutong_policy_sync_plan.json` 可基于 `docs/policy_sources.json` 生成官网政策来源 dry-run 同步计划，当前状态应为 `ready`；模板 `template_only` 只用于排查，不得进入最终闸门。
 - `./scripts/validate_dify_workflow_blueprint.py` 通过。
-- `./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json` 可生成待填写证据包和截图清单。
+- `./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json --backend-base-url https://your-demo-domain.example` 可生成待填写证据包和截图清单，并预填平台插件实际调用的后端地址。
 - `./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md` 可生成待补配置、验收用例和安全确认报告。
 - `./scripts/record_remote_smoke_evidence.py --help` 可显示远程冒烟报告归档命令；真实远程冒烟完成后用它把报告写入证据包。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据、真实政策来源和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `445 passed`。
+- `pytest` 当前为 `446 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
