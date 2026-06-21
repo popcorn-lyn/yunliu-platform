@@ -17,6 +17,8 @@ from typing import Any
 
 RELEASE_SCHEMA = "zhifutong.release_contents.v1"
 METADATA_NAME = "RELEASE_CONTENTS.json"
+ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
+REMOTE_SMOKE_FILE = "remote_smoke.json"
 GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 PACKAGE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z._-]{0,63}$")
@@ -224,6 +226,11 @@ def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) 
             for item in evidence_hashes
             if isinstance(item, dict)
         ]
+        evidence_hash_by_path = {
+            str(item.get("path", "")).strip(): str(item.get("sha256", "")).strip()
+            for item in evidence_hashes
+            if isinstance(item, dict)
+        }
         duplicate_evidence_hash_paths = duplicate_values([path for path in evidence_hash_paths if path])
         if duplicate_evidence_hash_paths:
             findings.append(
@@ -237,6 +244,9 @@ def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) 
             findings.append(
                 Finding(metadata_name, "platform_evidence_files must match platform_evidence_file_hashes paths")
             )
+    else:
+        evidence_hash_paths = []
+        evidence_hash_by_path = {}
 
     evidence_included = metadata.get("platform_evidence_included")
     if evidence_included is not bool(evidence_paths):
@@ -249,6 +259,16 @@ def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) 
     remote_smoke_included = metadata.get("remote_smoke_included")
     if remote_smoke_included is not bool(remote_smoke_file and remote_smoke_digest):
         findings.append(Finding(metadata_name, "remote_smoke_included must match remote smoke metadata"))
+    if ARCHIVED_REMOTE_SMOKE in evidence_paths and remote_smoke_included is not True:
+        findings.append(Finding(metadata_name, f"remote_smoke_included must be true when {ARCHIVED_REMOTE_SMOKE} is included"))
+    if remote_smoke_included is True:
+        if remote_smoke_file != REMOTE_SMOKE_FILE:
+            findings.append(Finding(metadata_name, f"remote_smoke_file must be {REMOTE_SMOKE_FILE}"))
+        if ARCHIVED_REMOTE_SMOKE not in evidence_paths:
+            findings.append(Finding(metadata_name, f"platform_evidence_files must include {ARCHIVED_REMOTE_SMOKE}"))
+        archived_digest = evidence_hash_by_path.get(ARCHIVED_REMOTE_SMOKE, "")
+        if archived_digest and remote_smoke_digest and remote_smoke_digest != archived_digest:
+            findings.append(Finding(metadata_name, f"remote_smoke_sha256 must match platform evidence {ARCHIVED_REMOTE_SMOKE}"))
 
     return findings
 

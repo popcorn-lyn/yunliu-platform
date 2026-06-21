@@ -59,6 +59,8 @@ def write_minimal_release_zip(
 def minimal_metadata(**overrides) -> dict:
     data = {
         "schema_version": "zhifutong.release_contents.v1",
+        "package_name": "zhifutong-platform-agent",
+        "version": "2026.06",
         "package_root": "zhifutong-platform-agent",
         "git_commit": "abc1234",
         "generated_at": "2026-06-20T20:00:00+00:00",
@@ -310,6 +312,97 @@ def test_release_package_verification_rejects_remote_smoke_flag_mismatch(tmp_pat
     findings = verifier.verify_release_package(release_zip)
 
     assert any("remote_smoke_included must match" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_remote_smoke_without_archived_evidence(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        remote_smoke_included=True,
+        remote_smoke_file="remote_smoke.json",
+        remote_smoke_sha256="2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+    )
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        metadata,
+        {"platform_evidence/remote_smoke.json": b"hello"},
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("platform_evidence_files must include reports/remote_smoke.json" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_noncanonical_remote_smoke_file(tmp_path):
+    verifier = load_verify_module()
+    digest = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["reports/remote_smoke.json"],
+        platform_evidence_file_hashes=[{"path": "reports/remote_smoke.json", "sha256": digest}],
+        remote_smoke_included=True,
+        remote_smoke_file="reports/remote_smoke.json",
+        remote_smoke_sha256=digest,
+    )
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        metadata,
+        {"platform_evidence/reports/remote_smoke.json": b"hello"},
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("remote_smoke_file must be remote_smoke.json" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_remote_smoke_sha_mismatch(tmp_path):
+    verifier = load_verify_module()
+    archived_digest = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    remote_digest = "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["reports/remote_smoke.json"],
+        platform_evidence_file_hashes=[{"path": "reports/remote_smoke.json", "sha256": archived_digest}],
+        remote_smoke_included=True,
+        remote_smoke_file="remote_smoke.json",
+        remote_smoke_sha256=remote_digest,
+    )
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        metadata,
+        {
+            "platform_evidence/reports/remote_smoke.json": b"hello",
+            "platform_evidence/remote_smoke.json": b"data",
+        },
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        "remote_smoke_sha256 must match platform evidence reports/remote_smoke.json" in finding.message
+        for finding in findings
+    )
+
+
+def test_release_package_verification_rejects_archived_remote_smoke_without_remote_metadata(tmp_path):
+    verifier = load_verify_module()
+    digest = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["reports/remote_smoke.json"],
+        platform_evidence_file_hashes=[{"path": "reports/remote_smoke.json", "sha256": digest}],
+    )
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        metadata,
+        {"platform_evidence/reports/remote_smoke.json": b"hello"},
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        "remote_smoke_included must be true when reports/remote_smoke.json is included" in finding.message
+        for finding in findings
+    )
 
 
 def test_release_package_verification_rejects_unsafe_remote_smoke_path(tmp_path):
