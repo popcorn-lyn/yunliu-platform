@@ -53,6 +53,8 @@ REQUIRED_WORKFLOW_APPS = {
     "student_consultation_qa_assistant",
     "material_generation_assistant",
 }
+DEFAULT_POLICY_SOURCES = REPO_ROOT / "docs" / "policy_sources.json"
+DEFAULT_POLICY_TARGET_DIR = PROJECT_ROOT / "policies"
 
 
 def run_git(args: list[str]) -> str:
@@ -122,6 +124,38 @@ def check_delivery_materials() -> dict[str, Any]:
             )
         )
     return section("delivery_materials", "交付材料", checks)
+
+
+def check_policy_sources(
+    sources_path: Path = DEFAULT_POLICY_SOURCES,
+    target_dir: Path = DEFAULT_POLICY_TARGET_DIR,
+) -> dict[str, Any]:
+    try:
+        from scripts.sync_policies import build_sync_plan
+
+        report = build_sync_plan(sources_path, target_dir)
+        sources = report.get("sources") if isinstance(report.get("sources"), list) else []
+        source_statuses = [
+            str(item.get("status", "")).strip()
+            for item in sources
+            if isinstance(item, dict)
+        ]
+        overall_status = str(report.get("overall_status", "")).strip()
+        passed = overall_status == "ready" and bool(sources) and "template_only" not in source_statuses
+        return check_item(
+            "policy_sources_ready",
+            "真实政策来源 dry-run 可用",
+            "pass" if passed else "fail",
+            {
+                "sources_file": str(sources_path),
+                "overall_status": overall_status,
+                "source_count": len(sources),
+                "source_statuses": source_statuses,
+                "findings": report.get("findings", []),
+            },
+        )
+    except Exception as exc:
+        return check_item("policy_sources_ready", "真实政策来源 dry-run 可用", "fail", {"error": str(exc)})
 
 
 def check_platform_assets() -> dict[str, Any]:
@@ -236,6 +270,8 @@ def check_platform_assets() -> dict[str, Any]:
         )
     except Exception as exc:
         checks.append(check_item("knowledge_base_manifest_readable", "平台知识库 manifest 可读取", "fail", {"error": str(exc)}))
+
+    checks.append(check_policy_sources())
 
     try:
         from tempfile import TemporaryDirectory

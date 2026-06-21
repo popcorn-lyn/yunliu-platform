@@ -261,6 +261,7 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     assert check_by_id(platform_assets, "product_acceptance_matrix_valid")["status"] == "pass"
     assert check_by_id(platform_assets, "platform_contract_valid")["status"] == "pass"
     assert check_by_id(platform_assets, "platform_operator_pack_valid")["status"] == "pass"
+    assert check_by_id(platform_assets, "policy_sources_ready")["status"] == "pass"
     assert check_by_id(platform_assets, "workflow_blueprint_valid")["status"] == "pass"
     assert section_by_id(report, "api_smoke")["status"] == "pass"
     assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
@@ -268,6 +269,37 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     release_safety = section_by_id(report, "release_safety")
     assert check_by_id(release_safety, "env_template_valid")["status"] == "pass"
     assert check_by_id(release_safety, "deployment_config_audit")["status"] == "pass"
+
+
+def test_platform_readiness_policy_sources_check_requires_real_sources(tmp_path):
+    readiness = load_readiness_module()
+    missing_check = readiness.check_policy_sources(tmp_path / "missing.json", tmp_path / "policies")
+    template_path = tmp_path / "policy_sources.template.json"
+    template_path.write_text(
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "名称": "示例：政策来源",
+                        "列表页URL": "https://example.edu.cn/policies/",
+                        "文件类型": ["html"],
+                        "启用": True,
+                        "更新频率": "weekly",
+                        "访问要求": "public",
+                        "个人信息规则": "只抓公开政策，不抓取含真实学生个人信息的材料。",
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    template_check = readiness.check_policy_sources(template_path, tmp_path / "policies")
+
+    assert missing_check["status"] == "fail"
+    assert missing_check["details"]["overall_status"] == "invalid_sources"
+    assert template_check["status"] == "fail"
+    assert template_check["details"]["overall_status"] == "template_only"
 
 
 def test_platform_readiness_requires_final_evidence_when_requested():
