@@ -4,6 +4,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="$(cd "$PROJECT_DIR/.." && pwd)"
 PYTHONPYCACHEPREFIX="${PYTHONPYCACHEPREFIX:-/tmp/zhifutong_pycache}"
+CHECK_RELEASE_PACKAGE="${CHECK_RELEASE_PACKAGE:-/tmp/zhifutong_check_release.zip}"
 
 if [[ -z "${PYTHON_BIN:-}" ]]; then
   if [[ -x "$PROJECT_DIR/.venv/bin/python" ]]; then
@@ -37,6 +38,9 @@ env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.
 "$PYTHON_BIN" scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 "$PYTHON_BIN" scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack
 "$PYTHON_BIN" scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+"$PYTHON_BIN" scripts/build_release_package.py --allow-dirty --output "$CHECK_RELEASE_PACKAGE"
+"$PYTHON_BIN" scripts/verify_release_package.py "$CHECK_RELEASE_PACKAGE" --manifest "$REPO_DIR/docs/release_manifest.json"
+"$PYTHON_BIN" scripts/verify_final_artifacts.py "$CHECK_RELEASE_PACKAGE"
 node --check static/app.js
 bash -n start.sh
 "$PYTHON_BIN" -m json.tool "$REPO_DIR/docs/dify/workflow_blueprint.json" >/tmp/workflow_blueprint.pretty.json
