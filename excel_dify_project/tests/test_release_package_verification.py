@@ -61,6 +61,7 @@ def minimal_metadata(**overrides) -> dict:
         "schema_version": "zhifutong.release_contents.v1",
         "package_root": "zhifutong-platform-agent",
         "git_commit": "abc1234",
+        "generated_at": "2026-06-20T20:00:00+00:00",
         "file_count": 1,
         "files": [
             {
@@ -150,6 +151,41 @@ def test_release_package_verification_rejects_invalid_git_commit(tmp_path):
     findings = verifier.verify_release_package(release_zip)
 
     assert any("git_commit must be" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_missing_generated_at(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata()
+    metadata.pop("generated_at")
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("generated_at must be an ISO timestamp with timezone" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_generated_at_without_timezone(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(generated_at="2026-06-20T20:00:00"),
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("generated_at must include timezone" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_future_generated_at(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(generated_at="2999-01-01T00:00:00+00:00"),
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("generated_at must not be in the future" in finding.message for finding in findings)
 
 
 def test_release_package_verification_rejects_unsafe_release_file_path(tmp_path):

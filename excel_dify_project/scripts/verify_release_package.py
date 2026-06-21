@@ -10,6 +10,7 @@ import re
 import sys
 import zipfile
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from typing import Any
 RELEASE_SCHEMA = "zhifutong.release_contents.v1"
 METADATA_NAME = "RELEASE_CONTENTS.json"
 GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
+FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -135,11 +137,26 @@ def duplicate_values(values: list[str]) -> list[str]:
     return sorted(duplicates)
 
 
+def release_generated_at_findings(metadata_name: str, value: Any) -> list[Finding]:
+    if not isinstance(value, str) or not value.strip():
+        return [Finding(metadata_name, "generated_at must be an ISO timestamp with timezone")]
+    try:
+        generated_at = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return [Finding(metadata_name, "generated_at must be an ISO timestamp with timezone")]
+    if generated_at.tzinfo is None or generated_at.utcoffset() is None:
+        return [Finding(metadata_name, "generated_at must include timezone")]
+    if generated_at > datetime.now(timezone.utc) + FUTURE_TIMESTAMP_SKEW:
+        return [Finding(metadata_name, "generated_at must not be in the future")]
+    return []
+
+
 def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
     git_commit = str(metadata.get("git_commit", "")).strip()
     if not GIT_COMMIT_PATTERN.fullmatch(git_commit):
         findings.append(Finding(metadata_name, "git_commit must be a 7..40 character lowercase hex commit"))
+    findings.extend(release_generated_at_findings(metadata_name, metadata.get("generated_at")))
 
     files = metadata.get("files", [])
     if isinstance(files, list):
