@@ -31,6 +31,8 @@ REQUIRED_TASK_IDS = {
 TASK_STATUSES = {"pending", "passed", "blocked"}
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
 REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
+REMOTE_SMOKE_FINAL_STATUS_PATTERN = re.compile(r"overall_status=ready(?![A-Za-z0-9_])")
+REMOTE_SMOKE_FORBIDDEN_STATUS_MARKER = "ready_with_warnings"
 REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
@@ -212,6 +214,10 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
                 findings.append(Finding(source, f"{field} is required"))
         if task_id == REMOTE_SMOKE_TASK_ID:
             task_text = json.dumps(task, ensure_ascii=False)
+            if not REMOTE_SMOKE_FINAL_STATUS_PATTERN.search(task_text):
+                findings.append(Finding(source, "remote smoke task must require overall_status=ready"))
+            if REMOTE_SMOKE_FORBIDDEN_STATUS_MARKER in task_text:
+                findings.append(Finding(source, "remote smoke task must not allow ready_with_warnings"))
             missing_markers = [
                 marker for marker in REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS if marker not in task_text
             ]
@@ -271,6 +277,10 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
     missing_remote_markers = [
         marker for marker in REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS if marker not in markdown_text
     ]
+    if not REMOTE_SMOKE_FINAL_STATUS_PATTERN.search(markdown_text):
+        findings.append(Finding(str(checklist_markdown_relative), "remote smoke markdown must require overall_status=ready"))
+    if REMOTE_SMOKE_FORBIDDEN_STATUS_MARKER in markdown_text:
+        findings.append(Finding(str(checklist_markdown_relative), "remote smoke markdown must not allow ready_with_warnings"))
     if missing_remote_markers:
         findings.append(
             Finding(

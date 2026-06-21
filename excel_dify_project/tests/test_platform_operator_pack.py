@@ -255,6 +255,44 @@ def test_platform_operator_pack_validator_requires_remote_smoke_security_markers
     assert any("remote smoke task missing security markers" in finding.message for finding in findings)
 
 
+def test_platform_operator_pack_validator_rejects_remote_smoke_warning_status(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    checklist_path = output_dir / "generated" / "operator_task_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
+    remote_task["next_action"] = remote_task["next_action"].replace(
+        "overall_status=ready",
+        "overall_status=ready_with_warnings",
+    )
+    checklist_path.write_text(json.dumps(checklist, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("remote smoke task must require overall_status=ready" in finding.message for finding in findings)
+    assert any("remote smoke task must not allow ready_with_warnings" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_remote_smoke_warning_status_in_markdown(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    markdown_path = output_dir / "generated" / "operator_task_checklist.md"
+    markdown = markdown_path.read_text(encoding="utf-8").replace(
+        "overall_status=ready",
+        "overall_status=ready_with_warnings",
+    )
+    markdown_path.write_text(markdown, encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("remote smoke markdown must require overall_status=ready" in finding.message for finding in findings)
+    assert any("remote smoke markdown must not allow ready_with_warnings" in finding.message for finding in findings)
+
+
 def test_platform_operator_pack_validator_rejects_invalid_deployment_profile_matrix(tmp_path):
     pack = load_pack_module()
     validator = load_validator_module()
