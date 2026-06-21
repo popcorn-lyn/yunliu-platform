@@ -488,6 +488,41 @@ def test_platform_operator_pack_validator_rejects_remote_smoke_warning_status_in
     assert any("remote smoke markdown must not allow ready_with_warnings" in finding.message for finding in findings)
 
 
+def test_platform_operator_pack_validator_rejects_action_plan_without_archive_blocker(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    plan_path = output_dir / "generated" / "readiness_action_plan.json"
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    final_action = next(action for action in plan["next_actions"] if action["id"] == "run_final_readiness_and_gate")
+    final_action["blocked_by"] = [
+        blocker for blocker in final_action["blocked_by"] if blocker != "archive_remote_smoke"
+    ]
+    plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("final readiness action must be blocked by archive_remote_smoke" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_action_plan_sensitive_values(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    plan_path = output_dir / "generated" / "readiness_action_plan.json"
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    query_name = "api_" + "token"
+    token_value = "real" + "prod" + "token" + "123"
+    plan["next_actions"][0]["commands"].append(f"curl https://demo.example/callback?{query_name}={token_value}")
+    plan_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("readiness action plan contains a sensitive value pattern" in finding.message for finding in findings)
+
+
 def test_platform_operator_pack_validator_rejects_invalid_deployment_profile_matrix(tmp_path):
     pack = load_pack_module()
     validator = load_validator_module()
