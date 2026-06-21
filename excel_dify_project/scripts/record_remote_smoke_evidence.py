@@ -9,6 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +75,27 @@ def validate_evidence_repo_commit(evidence: dict[str, Any]) -> None:
         raise RuntimeError("agent.repo_commit must match the current Git HEAD before recording remote smoke evidence")
 
 
+def normalize_base_url(value: str) -> str:
+    parsed = urlparse(value.strip())
+    path = parsed.path.rstrip("/")
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
+
+
+def sync_evidence_backend_base_url(evidence: dict[str, Any], report: dict[str, Any]) -> str:
+    agent = evidence.get("agent")
+    if not isinstance(agent, dict):
+        raise RuntimeError("evidence.agent must be an object")
+    report_base_url = str(report.get("base_url", "")).strip()
+    if not report_base_url:
+        raise RuntimeError("remote smoke report base_url is required before recording evidence")
+
+    evidence_base_url = str(agent.get("backend_base_url", "")).strip()
+    if evidence_base_url and normalize_base_url(evidence_base_url) != normalize_base_url(report_base_url):
+        raise RuntimeError("agent.backend_base_url must match remote smoke report base_url before recording evidence")
+    agent["backend_base_url"] = report_base_url
+    return report_base_url
+
+
 def report_summary(report: dict[str, Any], *, report_sha256: str) -> str:
     return (
         f"远程冒烟已归档；overall_status={report.get('overall_status')}; "
@@ -124,6 +146,7 @@ def record_remote_smoke_evidence(
     if pending_errors:
         raise RuntimeError("evidence shape is invalid: " + "; ".join(pending_errors))
     validate_evidence_repo_commit(evidence)
+    backend_base_url = sync_evidence_backend_base_url(evidence, report)
 
     target_path = resolve_evidence_target(evidence_path, target_relative)
     copy_remote_report(remote_smoke, target_path, force=force)
@@ -150,6 +173,7 @@ def record_remote_smoke_evidence(
         "remote_case_status": remote_case["status"],
         "remote_smoke_status": report.get("overall_status", ""),
         "remote_smoke_generated_at": report.get("generated_at", ""),
+        "backend_base_url": backend_base_url,
         "remote_smoke_sha256": remote_smoke_sha256,
         "evidence_file_count": len(evidence_files_after),
     }
@@ -183,6 +207,7 @@ def main() -> int:
     print(f"- target: {result['target']}")
     print(f"- remote smoke status: {result['remote_smoke_status']}")
     print(f"- remote smoke generated_at: {result['remote_smoke_generated_at']}")
+    print(f"- backend base url: {result['backend_base_url']}")
     print(f"- remote smoke sha256: {result['remote_smoke_sha256']}")
     print(f"- remote case status: {result['remote_case_status']}")
     return 0

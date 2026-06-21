@@ -222,6 +222,7 @@ def test_record_remote_smoke_evidence_archives_report_and_updates_case(tmp_path)
     assert "overall_status=ready" in case["notes"]
     assert "generated_at=2026-06-20T20:00:00+00:00" in case["notes"]
     assert f"sha256={expected_sha}" in case["notes"]
+    assert data["agent"]["backend_base_url"] == "https://demo.example.edu"
     assert "Bearer " not in archived.read_text(encoding="utf-8")
 
 
@@ -283,6 +284,24 @@ def test_record_remote_smoke_evidence_rejects_stale_repo_commit(tmp_path):
     assert not (evidence.parent / "reports" / "remote_smoke.json").exists()
     data = json.loads(evidence.read_text(encoding="utf-8"))
     assert remote_case(data)["status"] == "pending"
+
+
+def test_record_remote_smoke_evidence_rejects_backend_base_url_mismatch(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["backend_base_url"] = "https://different.example.edu"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    remote_report = remote_smoke_report(tmp_path)
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "agent.backend_base_url must match remote smoke report base_url" in str(exc)
+    else:
+        raise AssertionError("remote smoke evidence must not be recorded for a mismatched backend URL")
+
+    assert not (evidence.parent / "reports" / "remote_smoke.json").exists()
 
 
 def test_record_remote_smoke_evidence_requires_resolvable_git_head(tmp_path, monkeypatch):

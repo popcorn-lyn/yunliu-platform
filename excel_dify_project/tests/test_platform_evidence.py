@@ -12,6 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
 TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+REMOTE_BASE_URL = "https://zhifutong-demo.dlut.edu.cn"
 FAKE_SCREENSHOT = png_screenshot()
 SMALL_SCREENSHOT = png_screenshot(width=320, height=180)
 HEADER_ONLY_SCREENSHOT = (
@@ -198,7 +199,7 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
     return {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
-        "base_url": "https://demo.example.edu",
+        "base_url": REMOTE_BASE_URL,
         "overall_status": overall_status,
         "checks": checks,
     }
@@ -213,6 +214,7 @@ def complete_evidence(tmp_path: Path) -> Path:
     data["agent"].update(
         {
             "platform_app_id": "app-zhifutong-20260620",
+            "backend_base_url": REMOTE_BASE_URL,
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
             "repo_commit": git_short_sha(),
@@ -395,6 +397,42 @@ def test_platform_evidence_rejects_spoofed_platform_url(tmp_path):
     _, _, errors = validator.validate_platform_evidence(evidence)
 
     assert "agent.platform_url must point to https://chat.dlut.edu.cn" in errors
+
+
+def test_platform_evidence_rejects_missing_backend_base_url(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["backend_base_url"] = ""
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.backend_base_url is required for final evidence" in errors
+
+
+def test_platform_evidence_rejects_backend_base_url_mismatch(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["backend_base_url"] = "https://other-demo.dlut.edu.cn"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.backend_base_url must match reports/remote_smoke.json base_url" in errors
+
+
+def test_platform_evidence_rejects_placeholder_backend_base_url(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["backend_base_url"] = "https://demo.example.edu"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.backend_base_url must be a real backend URL, not a placeholder" in errors
 
 
 def test_platform_evidence_rejects_configured_at_without_timezone(tmp_path):

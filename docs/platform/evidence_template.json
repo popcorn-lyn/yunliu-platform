@@ -3,6 +3,7 @@
   "agent": {
     "name": "智服通学生服务中心智能体",
     "platform_url": "https://chat.dlut.edu.cn/",
+    "backend_base_url": "",
     "platform_app_id": "",
     "configured_by": "",
     "configured_at": "",

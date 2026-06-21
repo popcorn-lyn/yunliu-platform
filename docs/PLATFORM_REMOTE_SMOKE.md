@@ -59,7 +59,7 @@ cd excel_dify_project
   --force
 ```
 
-脚本会先校验远程冒烟报告结构、安全边界和 `agent.repo_commit` 是否匹配当前 Git HEAD，再复制到 `platform_evidence/reports/remote_smoke.json`，并把 `remote_plugin_chain_and_final_gate` 验收用例标记为 `passed`；用例备注会记录 `overall_status`、`generated_at`、检查数量、`base_url` 和报告 sha256，方便后续复核证据包引用的是哪一份远程冒烟报告。
+脚本会先校验远程冒烟报告结构、安全边界和 `agent.repo_commit` 是否匹配当前 Git HEAD，再复制到 `platform_evidence/reports/remote_smoke.json`，并把 `remote_plugin_chain_and_final_gate` 验收用例标记为 `passed`；如果 `agent.backend_base_url` 为空，脚本会写入报告中的 `base_url`，如果已填写但不一致则拒绝归档。用例备注会记录 `overall_status`、`generated_at`、检查数量、`base_url` 和报告 sha256，方便后续复核证据包引用的是哪一份远程冒烟报告。
 
 最终产品自检需要读取本脚本输出的报告文件：
 

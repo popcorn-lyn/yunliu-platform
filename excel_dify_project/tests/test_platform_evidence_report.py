@@ -12,6 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "platform_evidence_report.py"
 TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+REMOTE_BASE_URL = "https://zhifutong-demo.dlut.edu.cn"
 FAKE_SCREENSHOT = png_screenshot()
 
 
@@ -43,7 +44,7 @@ def remote_smoke_payload() -> dict:
     return {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
-        "base_url": "https://demo.example.edu",
+        "base_url": REMOTE_BASE_URL,
         "overall_status": "ready",
         "checks": [
             {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
@@ -182,6 +183,7 @@ def complete_evidence(tmp_path: Path) -> Path:
     data["agent"].update(
         {
             "platform_app_id": "app-demo",
+            "backend_base_url": REMOTE_BASE_URL,
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
             "repo_commit": git_short_sha(),

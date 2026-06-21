@@ -197,6 +197,28 @@ def validate_platform_url(platform_url: Any, allow_pending: bool, errors: list[s
         errors.append("agent.platform_url must be a real platform URL, not a placeholder")
 
 
+def normalize_base_url(value: str) -> str:
+    parsed = urlparse(value.strip())
+    path = parsed.path.rstrip("/")
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{path}"
+
+
+def validate_backend_base_url(backend_base_url: Any, allow_pending: bool, errors: list[str]) -> None:
+    text = str(backend_base_url or "").strip()
+    if allow_pending and not text:
+        return
+    if not text:
+        errors.append("agent.backend_base_url is required for final evidence")
+        return
+    parsed = urlparse(text)
+    if parsed.scheme != "https" or not parsed.netloc:
+        errors.append("agent.backend_base_url must be an absolute HTTPS URL")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        errors.append("agent.backend_base_url must not contain credentials, query strings, or fragments")
+    if not allow_pending and is_placeholder_text(text):
+        errors.append("agent.backend_base_url must be a real backend URL, not a placeholder")
+
+
 def validate_configured_at(value: Any, allow_pending: bool, errors: list[str]) -> None:
     text = str(value or "").strip()
     if allow_pending and not text:
@@ -656,6 +678,38 @@ def validate_remote_smoke_case_notes(
         )
 
 
+def validate_remote_smoke_backend_alignment(
+    data: dict[str, Any],
+    base_dir: Path,
+    allow_pending: bool,
+    errors: list[str],
+) -> None:
+    if allow_pending:
+        return
+    agent = data.get("agent")
+    if not isinstance(agent, dict):
+        return
+    backend_base_url = str(agent.get("backend_base_url", "")).strip()
+    if not backend_base_url:
+        return
+    try:
+        remote_smoke_path = resolve_inside_base(base_dir, ARCHIVED_REMOTE_SMOKE)
+    except RuntimeError as exc:
+        errors.append(str(exc))
+        return
+    if not remote_smoke_path.is_file():
+        return
+    try:
+        report = json.loads(remote_smoke_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return
+    if not isinstance(report, dict):
+        return
+    remote_base_url = str(report.get("base_url", "")).strip()
+    if remote_base_url and normalize_base_url(backend_base_url) != normalize_base_url(remote_base_url):
+        errors.append(f"agent.backend_base_url must match {ARCHIVED_REMOTE_SMOKE} base_url")
+
+
 def item_map(items: Any, field_name: str, errors: list[str]) -> dict[str, dict[str, Any]]:
     if not isinstance(items, list):
         errors.append(f"{field_name} must be a list")
@@ -776,6 +830,7 @@ def validate_agent(data: dict[str, Any], allow_pending: bool, errors: list[str])
     if "智服通" not in str(name):
         errors.append("agent.name must identify 智服通")
     validate_platform_url(platform_url, allow_pending, errors)
+    validate_backend_base_url(agent.get("backend_base_url"), allow_pending, errors)
 
     for field in ["platform_app_id", "configured_by", "repo_commit"]:
         if not allow_pending and not str(agent.get(field, "")).strip():
@@ -840,6 +895,7 @@ def validate_platform_evidence(path: Path, allow_pending: bool = False) -> tuple
         allow_pending,
         errors,
     )
+    validate_remote_smoke_backend_alignment(data, base_dir, allow_pending, errors)
 
     return data, sorted(set(configuration_files + acceptance_files)), errors
 

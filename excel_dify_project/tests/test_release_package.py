@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "build_release_package.py"
 MANIFEST_PATH = REPO_ROOT / "docs" / "release_manifest.json"
+REMOTE_BASE_URL = "https://zhifutong-demo.dlut.edu.cn"
 REQUIRED_CONFIGURATION_IDS = [
     "agent_home",
     "consult_plugin",
@@ -314,7 +315,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
     report = {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
-        "base_url": "https://demo.example.edu",
+        "base_url": REMOTE_BASE_URL,
         "overall_status": overall_status,
         "checks": checks,
     }
@@ -345,6 +346,7 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
                 "agent": {
                     "name": "智服通学生服务中心智能体",
                     "platform_url": "https://chat.dlut.edu.cn/",
+                    "backend_base_url": REMOTE_BASE_URL,
                     "platform_app_id": "app-demo",
                     "configured_by": "team",
                     "configured_at": "2026-06-20T20:00:00+08:00",

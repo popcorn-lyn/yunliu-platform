@@ -69,7 +69,7 @@ def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:
         "- 报告目录：`reports/`",
         "",
         "截图或归档报告前请先确认没有 token、身份密钥、签名 header、手机号、身份证号、邮箱、真实学生姓名、成员隐私或非公开材料。",
-        "最终提交前还需回填 `agent.platform_app_id`、`agent.configured_by`、带时区且不能是未来时间的 `agent.configured_at`，并确认 `agent.repo_commit` 是当前 Git HEAD。",
+        "最终提交前还需回填 `agent.platform_app_id`、`agent.backend_base_url`、`agent.configured_by`、带时区且不能是未来时间的 `agent.configured_at`，并确认 `agent.repo_commit` 是当前 Git HEAD。",
         "",
         "| 类型 | ID | 文件名 | 要证明什么 |",
         "| --- | --- | --- | --- |",
