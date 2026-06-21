@@ -18,6 +18,7 @@ MANIFEST_NAME = "OPERATOR_PACK_MANIFEST.json"
 SCHEMA_VERSION = "zhifutong.platform_operator_pack.v1"
 TASK_CHECKLIST_SCHEMA_VERSION = "zhifutong.platform_operator_task_checklist.v1"
 DEPLOYMENT_PROFILE_MATRIX_SCHEMA_VERSION = "zhifutong.deployment_profile_matrix.v1"
+READINESS_ACTION_PLAN_SCHEMA_VERSION = "zhifutong.readiness_action_plan.v1"
 TEXT_FILE_SUFFIXES = {".json", ".md", ".txt", ".yaml", ".yml"}
 DOC_REFERENCE_PATTERN = re.compile(r"(?<![A-Za-z0-9_./-])(docs/[A-Za-z0-9_./-]+)")
 OPTIONAL_DOC_REFERENCES = {
@@ -39,6 +40,14 @@ TASK_STATUSES = {"pending", "passed", "blocked"}
 FINAL_GATE_TASK_ID = "run_final_product_gate"
 OPERATOR_READY_STATUS = "ready_for_platform_operator_review"
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
+ACTION_PLAN_STATUSES = {"manual_required", "blocked", "ready", "required", "recommended"}
+REQUIRED_PENDING_ACTION_IDS = {
+    "deploy_backend_https",
+    "run_remote_smoke",
+    "archive_remote_smoke",
+    "run_final_readiness_and_gate",
+}
+FINAL_ACTION_ID = "run_final_readiness_and_gate"
 REQUIRED_COPIED_FILES = {
     "docs/API_CONTRACT.md",
     "docs/ARCHITECTURE.md",
@@ -541,6 +550,103 @@ def validate_deployment_profile_matrix(
             findings.append(Finding(str(matrix_markdown_relative), f"profile id missing from markdown: {profile_id}"))
 
 
+def validate_readiness_action_plan(
+    operator_pack: Path,
+    manifest: dict[str, Any],
+    findings: list[Finding],
+) -> None:
+    generated = manifest.get("generated_files", {})
+    if not isinstance(generated, dict):
+        findings.append(Finding(MANIFEST_NAME, "generated_files must be an object"))
+        return
+    plan_relative = generated.get("readiness_action_plan")
+    plan_markdown_relative = generated.get("readiness_action_plan_markdown")
+    if not plan_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.readiness_action_plan is required"))
+        return
+    if not plan_markdown_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.readiness_action_plan_markdown is required"))
+        return
+
+    plan_path = operator_pack / str(plan_relative)
+    try:
+        plan = load_json_file(plan_path)
+    except RuntimeError as exc:
+        findings.append(Finding(str(plan_relative), str(exc)))
+        return
+
+    serialized_plan = json.dumps(plan, ensure_ascii=False)
+    if contains_sensitive_value(serialized_plan) or "api_token=" in serialized_plan.lower():
+        findings.append(Finding(str(plan_relative), "readiness action plan contains a sensitive value pattern"))
+
+    if plan.get("schema_version") != READINESS_ACTION_PLAN_SCHEMA_VERSION:
+        findings.append(Finding(str(plan_relative), f"schema_version must be {READINESS_ACTION_PLAN_SCHEMA_VERSION}"))
+    if plan.get("does_not_include_secret_values") is not True:
+        findings.append(Finding(str(plan_relative), "does_not_include_secret_values must be true"))
+    if not str(plan.get("readiness_overall_status", "")).strip():
+        findings.append(Finding(str(plan_relative), "readiness_overall_status is required"))
+    if not str(plan.get("evidence", "")).strip():
+        findings.append(Finding(str(plan_relative), "evidence is required"))
+    if not str(plan.get("remote_smoke", "")).strip():
+        findings.append(Finding(str(plan_relative), "remote_smoke is required"))
+
+    actions = plan.get("next_actions", [])
+    if not isinstance(actions, list) or not actions:
+        findings.append(Finding(str(plan_relative), "next_actions must be a non-empty list"))
+        actions = []
+
+    seen: set[str] = set()
+    for index, action in enumerate(actions):
+        source = f"{plan_relative}:next_actions[{index}]"
+        if not isinstance(action, dict):
+            findings.append(Finding(source, "action must be an object"))
+            continue
+        action_id = str(action.get("id", "")).strip()
+        if not action_id:
+            findings.append(Finding(source, "id is required"))
+            continue
+        if action_id in seen:
+            findings.append(Finding(source, f"duplicate action id: {action_id}"))
+        seen.add(action_id)
+        if action.get("status") not in ACTION_PLAN_STATUSES:
+            findings.append(Finding(source, "status is not a recognized readiness action status"))
+        for field in ("title", "owner", "summary"):
+            if not str(action.get(field, "")).strip():
+                findings.append(Finding(source, f"{field} is required"))
+        for field in ("commands", "evidence_outputs", "blocked_by"):
+            if not isinstance(action.get(field, []), list):
+                findings.append(Finding(source, f"{field} must be a list"))
+
+    if plan.get("readiness_overall_status") == "repo_ready_platform_pending":
+        missing = sorted(REQUIRED_PENDING_ACTION_IDS - seen)
+        if missing:
+            findings.append(Finding(str(plan_relative), "pending action plan missing required ids: " + ", ".join(missing)))
+        final_actions = [action for action in actions if isinstance(action, dict) and action.get("id") == FINAL_ACTION_ID]
+        if final_actions:
+            blocked_by = set(str(item) for item in final_actions[0].get("blocked_by", []))
+            if "archive_remote_smoke" not in blocked_by:
+                findings.append(Finding(str(plan_relative), "final readiness action must be blocked by archive_remote_smoke"))
+
+    markdown_path = operator_pack / str(plan_markdown_relative)
+    try:
+        markdown_text = markdown_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        findings.append(Finding(str(plan_markdown_relative), "readiness action plan markdown is missing"))
+        return
+    if contains_sensitive_value(markdown_text) or "api_token=" in markdown_text.lower():
+        findings.append(
+            Finding(str(plan_markdown_relative), "readiness action plan markdown contains a sensitive value pattern")
+        )
+    if "# 平台上线行动清单" not in markdown_text:
+        findings.append(Finding(str(plan_markdown_relative), "readiness action plan markdown title is missing"))
+    for action_id in sorted(seen):
+        if action_id not in markdown_text:
+            findings.append(Finding(str(plan_markdown_relative), f"action id missing from markdown: {action_id}"))
+    for marker in ("remote_platform_smoke.py", "record_remote_smoke_evidence.py", "platform_readiness.py", "final_product_gate.py"):
+        if marker not in markdown_text:
+            findings.append(Finding(str(plan_markdown_relative), f"action plan markdown missing command marker: {marker}"))
+
+
 def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[Finding]:
     findings: list[Finding] = []
     if not operator_pack.is_dir():
@@ -564,6 +670,7 @@ def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[
     validate_task_checklist(operator_pack, manifest, findings)
     validate_evidence_starter(operator_pack, manifest, findings)
     validate_deployment_profile_matrix(operator_pack, manifest, findings)
+    validate_readiness_action_plan(operator_pack, manifest, findings)
     validate_pack_doc_references(operator_pack, findings)
 
     actual_files = actual_pack_files(operator_pack)

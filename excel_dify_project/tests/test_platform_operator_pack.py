@@ -44,6 +44,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "generated" / "deployment_profile_matrix.md").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.json").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.md").is_file()
+    assert (output_dir / "generated" / "readiness_action_plan.json").is_file()
+    assert (output_dir / "generated" / "readiness_action_plan.md").is_file()
     assert (output_dir / "generated" / "platform_evidence_starter" / "evidence.json").is_file()
     assert (output_dir / "generated" / "platform_evidence_starter" / "screenshot_manifest.md").is_file()
     assert (output_dir / "docs" / "platform" / "app_config.json").is_file()
@@ -81,6 +83,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert manifest["generated_files"]["deployment_profile_matrix_markdown"] == "generated/deployment_profile_matrix.md"
     assert manifest["generated_files"]["task_checklist"] == "generated/operator_task_checklist.json"
     assert manifest["generated_files"]["task_checklist_markdown"] == "generated/operator_task_checklist.md"
+    assert manifest["generated_files"]["readiness_action_plan"] == "generated/readiness_action_plan.json"
+    assert manifest["generated_files"]["readiness_action_plan_markdown"] == "generated/readiness_action_plan.md"
     assert manifest["generated_files"]["evidence_starter"] == "generated/platform_evidence_starter/evidence.json"
     assert (
         manifest["generated_files"]["evidence_screenshot_manifest"]
@@ -92,6 +96,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert any(item["path"] == "generated/deployment_profile_matrix.md" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.json" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.md" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/readiness_action_plan.json" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/readiness_action_plan.md" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/platform_evidence_starter/evidence.json" and item["sha256"] for item in manifest["file_hashes"])
     assert any(
         item["path"] == "generated/platform_evidence_starter/screenshot_manifest.md" and item["sha256"]
@@ -191,11 +197,37 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "通知" in checklist_md
     assert "敏感" in checklist_md
 
+    action_plan = json.loads((output_dir / "generated" / "readiness_action_plan.json").read_text(encoding="utf-8"))
+    assert action_plan["schema_version"] == "zhifutong.readiness_action_plan.v1"
+    assert action_plan["readiness_overall_status"] == "repo_ready_platform_pending"
+    assert action_plan["does_not_include_secret_values"] is True
+    assert action_plan["remote_smoke"].endswith("platform_evidence/reports/remote_smoke.json")
+    assert [action["id"] for action in action_plan["next_actions"]] == [
+        "deploy_backend_https",
+        "run_remote_smoke",
+        "complete_platform_evidence",
+        "archive_remote_smoke",
+        "run_final_readiness_and_gate",
+    ]
+    final_action = next(action for action in action_plan["next_actions"] if action["id"] == "run_final_readiness_and_gate")
+    assert final_action["status"] == "blocked"
+    assert "archive_remote_smoke" in final_action["blocked_by"]
+    assert "final_product_gate.py" in "\n".join(final_action["commands"])
+    action_plan_md = (output_dir / "generated" / "readiness_action_plan.md").read_text(encoding="utf-8")
+    assert "# 平台上线行动清单" in action_plan_md
+    assert "deploy_backend_https" in action_plan_md
+    assert "remote_platform_smoke.py" in action_plan_md
+    assert "record_remote_smoke_evidence.py" in action_plan_md
+    assert "final_product_gate.py" in action_plan_md
+    assert "api_token=" not in action_plan_md.lower()
+
     readme = (output_dir / "README.md").read_text(encoding="utf-8")
     assert "智服通平台配置操作包" in readme
     assert "不包含真实平台截图" in readme
     assert "operator_task_checklist.md" in readme
     assert "operator_task_checklist.json" in readme
+    assert "readiness_action_plan.md" in readme
+    assert "readiness_action_plan.json" in readme
     assert "deployment_profile_matrix.md" in readme
     assert "platform_evidence_starter/evidence.json" in readme
     assert "agent.backend_base_url" in readme
@@ -214,6 +246,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
             output_dir / "generated" / "deployment_config_audit.json",
             output_dir / "generated" / "deployment_profile_matrix.json",
             output_dir / "generated" / "deployment_profile_matrix.md",
+            output_dir / "generated" / "readiness_action_plan.json",
+            output_dir / "generated" / "readiness_action_plan.md",
         ]
     )
     assert "api_token=" not in serialized.lower()

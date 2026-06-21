@@ -32,6 +32,8 @@ cd excel_dify_project
 - `generated/platform_setup_bundle.md`：可复制到平台的单页配置包。
 - `generated/operator_task_checklist.md`：给平台配置人员勾选的 8 步任务清单。
 - `generated/operator_task_checklist.json`：机器可读任务清单，拆解平台配置、知识库、插件、工作流、权限、远程冒烟、证据包和最终闸门，并列出对应证据文件和命令。
+- `generated/readiness_action_plan.md`：从 `platform_readiness.py` 的 `next_actions` 生成的平台上线行动清单，列出部署 HTTPS 后端、远程冒烟、平台证据、归档和最终闸门的阻塞关系。
+- `generated/readiness_action_plan.json`：机器可读上线行动清单，记录动作 ID、状态、负责人、命令、证据产物和阻塞依赖。
 - `generated/platform_evidence_starter/evidence.json`：已写入当前仓库提交号的证据包起始文件，可复制为 `platform_evidence/evidence.json` 后回填真实截图、状态和 `agent.backend_base_url`。
 - `generated/platform_evidence_starter/screenshot_manifest.md`：真实截图、`agent.backend_base_url` 和远程冒烟报告清单。
 - `generated/platform_evidence_gap_report.md`：真实平台截图、验收用例和安全确认缺口。

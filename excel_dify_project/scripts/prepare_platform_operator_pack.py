@@ -26,6 +26,7 @@ from scripts.audit_deployment_config import build_audit_report, write_report as 
 from scripts.export_platform_setup_bundle import export_platform_setup_bundle  # noqa: E402
 from scripts.init_platform_evidence import build_screenshot_manifest, load_template as load_evidence_template  # noqa: E402
 from scripts.platform_evidence_report import build_gap_report, write_report as write_evidence_report  # noqa: E402
+from scripts.platform_readiness import build_next_actions, overall_status as readiness_overall_status  # noqa: E402
 from scripts.validate_training_alignment import validate_training_alignment  # noqa: E402
 
 
@@ -82,6 +83,7 @@ PLATFORM_FILES = [
 
 OPERATOR_TASK_CHECKLIST_SCHEMA = "zhifutong.platform_operator_task_checklist.v1"
 DEPLOYMENT_PROFILE_MATRIX_SCHEMA = "zhifutong.deployment_profile_matrix.v1"
+READINESS_ACTION_PLAN_SCHEMA = "zhifutong.readiness_action_plan.v1"
 REMOTE_OPERATIONAL_SURFACE_CHECK_ID = "operational_surfaces_require_token"
 REMOTE_OPERATIONAL_SURFACE_PATHS = ("/files", "/docs", "/redoc", "/openapi.json")
 REMOTE_DOWNLOAD_CHECK_ID = "download_endpoint_requires_token"
@@ -519,6 +521,153 @@ def markdown_plain_list(items: list[str], *, empty_text: str = "无") -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
+def readiness_check(check_id: str, label: str, status: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "id": check_id,
+        "label": label,
+        "status": status,
+        "details": details or {},
+    }
+
+
+def readiness_section(section_id: str, label: str, checks: list[dict[str, Any]]) -> dict[str, Any]:
+    statuses = {item["status"] for item in checks}
+    if "fail" in statuses:
+        status = "fail"
+    elif "manual_required" in statuses:
+        status = "manual_required"
+    elif "warn" in statuses:
+        status = "warn"
+    else:
+        status = "pass"
+    return {"id": section_id, "label": label, "status": status, "checks": checks}
+
+
+def action_plan_evidence_path(evidence: Path) -> Path:
+    try:
+        if evidence.expanduser().resolve() == DEFAULT_EVIDENCE.resolve():
+            return Path("../platform_evidence/evidence.json")
+    except OSError:
+        pass
+    return evidence
+
+
+def remote_smoke_path_for_evidence(evidence: Path) -> Path:
+    return evidence.parent / "reports" / "remote_smoke.json"
+
+
+def render_readiness_action_plan(
+    *,
+    generated_at: str,
+    commit: str,
+    evidence: Path,
+    evidence_report: dict[str, Any],
+    deployment_report: dict[str, Any],
+    training_errors: list[str],
+) -> dict[str, Any]:
+    release_checks: list[dict[str, Any]] = [
+        readiness_check(
+            "operator_pack_training_alignment",
+            "培训要求对齐",
+            "pass" if not training_errors else "fail",
+            {"errors": training_errors},
+        ),
+        readiness_check(
+            "operator_pack_deployment_audit",
+            "部署配置审计",
+            "fail" if deployment_report.get("overall_status") == "failed" else "pass",
+            {"overall_status": deployment_report.get("overall_status")},
+        ),
+    ]
+    evidence_status = "pass" if evidence_report.get("overall_status") == "ready" else "manual_required"
+    sections = [
+        readiness_section("release_safety", "发布安全", release_checks),
+        readiness_section(
+            "remote_platform_smoke",
+            "远程平台冒烟",
+            [
+                readiness_check(
+                    "remote_smoke_pending",
+                    "真实部署地址远程冒烟待补齐",
+                    "manual_required",
+                    {"suggested_report": "/tmp/zhifutong_remote_smoke.json"},
+                )
+            ],
+        ),
+        readiness_section(
+            "platform_evidence",
+            "平台验收证据",
+            [
+                readiness_check(
+                    "platform_evidence_ready" if evidence_status == "pass" else "platform_evidence_pending",
+                    "真实平台证据包校验通过" if evidence_status == "pass" else "真实平台截图和端到端证据待补齐",
+                    evidence_status,
+                    {
+                        "evidence": str(evidence),
+                        "overall_status": evidence_report.get("overall_status"),
+                    },
+                )
+            ],
+        ),
+    ]
+    readiness_status = readiness_overall_status(sections)
+    action_evidence = action_plan_evidence_path(evidence)
+    remote_smoke = remote_smoke_path_for_evidence(action_evidence)
+    return {
+        "schema_version": READINESS_ACTION_PLAN_SCHEMA,
+        "generated_at": generated_at,
+        "git_commit": commit,
+        "readiness_overall_status": readiness_status,
+        "source": "operator_pack",
+        "evidence": str(action_evidence),
+        "remote_smoke": str(remote_smoke),
+        "does_not_include_secret_values": True,
+        "next_actions": build_next_actions(
+            sections,
+            readiness_status,
+            evidence=action_evidence,
+            remote_smoke=remote_smoke,
+        ),
+    }
+
+
+def render_readiness_action_plan_markdown(plan: dict[str, Any]) -> str:
+    sections = [
+        "# 平台上线行动清单",
+        "",
+        f"- 生成时间：`{plan.get('generated_at', '')}`",
+        f"- 仓库提交：`{plan.get('git_commit', '')}`",
+        f"- readiness 状态：`{plan.get('readiness_overall_status', '')}`",
+        f"- 证据文件：`{plan.get('evidence', '')}`",
+        f"- 远程冒烟报告：`{plan.get('remote_smoke', '')}`",
+        "",
+        "本清单来自 `platform_readiness.py` 的 `next_actions`，用于把真实部署、远程冒烟、平台截图证据和最终闸门串成一条可执行路径。命令只引用环境变量名，不包含真实 token 或身份密钥。",
+        "",
+    ]
+    for index, action in enumerate(plan.get("next_actions", []), start=1):
+        sections.extend(
+            [
+                f"## {index}. {action.get('title', '')}",
+                "",
+                f"- 动作 ID：`{action.get('id', '')}`",
+                f"- 状态：`{action.get('status', '')}`",
+                f"- 负责人：`{action.get('owner', '')}`",
+                f"- 摘要：{action.get('summary', '')}",
+                "",
+                "阻塞依赖：",
+                markdown_list([str(item) for item in action.get("blocked_by", [])], empty_text="无"),
+                "",
+                "建议命令：",
+                markdown_list([str(item) for item in action.get("commands", [])], empty_text="无命令"),
+                "",
+                "完成后应留下：",
+                markdown_list([str(item) for item in action.get("evidence_outputs", [])], empty_text="无新增文件"),
+                "",
+            ]
+        )
+    return "\n".join(sections).rstrip() + "\n"
+
+
 def render_operator_task_checklist_markdown(checklist: dict[str, Any]) -> str:
     status_labels = {
         "passed": "已完成",
@@ -752,6 +901,8 @@ def render_readme(
             f"- 人工勾选任务清单：`{generated_files['task_checklist_markdown']}`",
             f"- 机器校验任务清单：`{generated_files['task_checklist']}`",
             "- 平台配置人员可从该文件复制智能体名称、描述、开场白、系统提示词、推荐问题、知识库参数、插件字段、工作流路由和 PHP 代码块。",
+            f"- 上线行动清单：`{generated_files['readiness_action_plan_markdown']}`",
+            f"- 机器可读行动清单：`{generated_files['readiness_action_plan']}`",
             "",
             "## 2. 再补真实平台证据",
             "",
@@ -916,6 +1067,29 @@ def prepare_operator_pack(
         encoding="utf-8",
     )
     generated_files["task_checklist_markdown"] = relative_to_output(task_checklist_md_path, output_dir)
+    readiness_action_plan = render_readiness_action_plan(
+        generated_at=generated_at,
+        commit=commit,
+        evidence=evidence,
+        evidence_report=evidence_report,
+        deployment_report=deployment_report,
+        training_errors=training_errors,
+    )
+    readiness_action_plan_path = output_dir / "generated" / "readiness_action_plan.json"
+    readiness_action_plan_path.write_text(
+        json.dumps(readiness_action_plan, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    generated_files["readiness_action_plan"] = relative_to_output(readiness_action_plan_path, output_dir)
+    readiness_action_plan_md_path = output_dir / "generated" / "readiness_action_plan.md"
+    readiness_action_plan_md_path.write_text(
+        render_readiness_action_plan_markdown(readiness_action_plan),
+        encoding="utf-8",
+    )
+    generated_files["readiness_action_plan_markdown"] = relative_to_output(
+        readiness_action_plan_md_path,
+        output_dir,
+    )
     generated_files.update(write_evidence_starter(output_dir, commit=commit))
     readme_path = output_dir / "README.md"
     readme_path.write_text(
