@@ -121,3 +121,32 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
     assert any("audit_events_requires_auditor" in error for error in errors)
     assert any("notice_sensitive_redaction" in error for error in errors)
     assert any("consult_sensitive_redaction" in error for error in errors)
+
+
+def test_product_acceptance_matrix_requires_backend_alignment_controls(tmp_path):
+    data = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
+    case = next(
+        item
+        for item in data["acceptance_cases"]
+        if item["id"] == "remote_plugin_chain_and_final_gate"
+    )
+    case["expected_user_outcome"] = [
+        item
+        for item in case["expected_user_outcome"]
+        if "agent.backend_base_url" not in item
+    ]
+    case["risk_controls"] = [
+        item
+        for item in case["risk_controls"]
+        if "agent.backend_base_url" not in item and "reports/remote_smoke.json" not in item
+    ]
+    case["owner_verification"] = "保存最终 readiness 和 final gate 报告。"
+    matrix = tmp_path / "product_acceptance_matrix.json"
+    matrix.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_matrix_module()
+    errors = validator.validate_product_acceptance_matrix(matrix)
+
+    assert any("remote evidence backend alignment" in error for error in errors)
+    assert any("agent.backend_base_url" in error for error in errors)
+    assert any("reports/remote_smoke.json" in error for error in errors)

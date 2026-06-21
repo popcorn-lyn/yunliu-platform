@@ -87,12 +87,21 @@ REMOTE_FINAL_REQUIRED_SURFACE_TERMS = {
     "xlsx",
 }
 REMOTE_FINAL_REQUIRED_AUTOMATED_CHECKS = {
+    "remote_platform_smoke.py",
     "remote_platform_smoke.py.operational_surfaces_require_token",
     "remote_platform_smoke.py.download_endpoint_requires_token",
     "remote_platform_smoke.py.download_endpoint_allows_token",
     "remote_platform_smoke.py.audit_events_requires_auditor",
     "remote_platform_smoke.py.notice_sensitive_redaction",
     "remote_platform_smoke.py.consult_sensitive_redaction",
+    "record_remote_smoke_evidence.py",
+    "platform_readiness.py --require-evidence --require-remote-smoke --require-clean",
+    "final_product_gate.py",
+}
+REMOTE_FINAL_REQUIRED_ALIGNMENT_TERMS = {
+    "agent.backend_base_url",
+    "reports/remote_smoke.json",
+    "base_url",
 }
 
 
@@ -227,6 +236,8 @@ def validate_case(
         expected_and_risks = "\n".join(
             string_list(case.get("expected_user_outcome", []))
             + string_list(case.get("risk_controls", []))
+            + [str(case.get("owner_verification", ""))]
+            + automated_checks
         )
         missing_surface_terms = sorted(
             term for term in REMOTE_FINAL_REQUIRED_SURFACE_TERMS if term not in expected_and_risks
@@ -235,6 +246,14 @@ def validate_case(
             errors.append(
                 f"{case_id} must document remote operational surface auth controls: "
                 + ", ".join(missing_surface_terms)
+            )
+        missing_alignment_terms = sorted(
+            term for term in REMOTE_FINAL_REQUIRED_ALIGNMENT_TERMS if term not in expected_and_risks
+        )
+        if missing_alignment_terms:
+            errors.append(
+                f"{case_id} must document remote evidence backend alignment: "
+                + ", ".join(missing_alignment_terms)
             )
         missing_automated_checks = sorted(
             check for check in REMOTE_FINAL_REQUIRED_AUTOMATED_CHECKS if check not in automated_checks

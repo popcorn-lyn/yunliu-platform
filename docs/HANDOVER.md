@@ -16,7 +16,7 @@
 
 - 平台交付材料：`docs/PLATFORM_AGENT_BUILD_GUIDE.md`、`docs/PLATFORM_CONFIGURATION_CHECKLIST.md`、`docs/PLATFORM_SETUP_PACKAGE.md`、`docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/app_config.json`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`。
 - 培训要求对齐：`docs/PLATFORM_TRAINING_ALIGNMENT.md` 和 `docs/platform/training_alignment.json` 将培训 PDF 中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限要求映射到仓库证据；`scripts/validate_training_alignment.py` 已纳入本地门禁。
-- 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md` 和 `docs/platform/product_acceptance_matrix.json` 将培训要求、平台截图证据、插件、工作流、远程冒烟和自动检查映射到 11 个端到端产品验收场景；`scripts/validate_product_acceptance_matrix.py` 已纳入本地门禁。
+- 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md` 和 `docs/platform/product_acceptance_matrix.json` 将培训要求、平台截图证据、插件、工作流、远程冒烟和自动检查映射到 11 个端到端产品验收场景，并校验最终用例包含 `agent.backend_base_url` 与归档远程冒烟 `base_url` 的对齐要求；`scripts/validate_product_acceptance_matrix.py` 已纳入本地门禁。
 - 平台配置包：`docs/platform/app_config.json` 和 `docs/platform/code_blocks/` 提供可复制的系统提示词、推荐问题、知识库参数、工作流路由、PHP 代码块和验收命令链；`scripts/export_platform_setup_bundle.py` 可导出单页复制包，`scripts/validate_platform_setup.py` 可校验配置包一致性和证据初始化、远程冒烟归档、最终 readiness、最终闸门命令是否完整。
 - 平台操作包：`scripts/prepare_platform_operator_pack.py` 可生成 `/tmp/zhifutong_platform_operator_pack`，汇总单页复制包、可勾选 Markdown 任务清单、机器可读 JSON 任务清单、部署 profile 矩阵、身份网关契约、带当前提交号的证据包起始文件、证据缺口、部署审计、培训对齐、完整 API 契约、错误码总表、知识库说明、Dify 蓝图、答辩材料、release manifest、政策来源模板与真实来源清单和核心配置文档，便于真实平台配置人员按包操作。
 - 平台知识库 manifest：`docs/platform/knowledge_base_manifest.json` 和 `scripts/validate_knowledge_base_manifest.py` 可校验知识库目录、检索参数、资料治理、证据映射和隐私要求与 `app_config.json`、证据模板一致；已纳入 `scripts/check.sh` 和 `platform_readiness.py`。
@@ -110,7 +110,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据、真实政策来源和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `452 passed`。
+- `pytest` 当前为 `453 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

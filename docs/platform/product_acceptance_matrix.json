@@ -416,11 +416,13 @@
         "远程冒烟报告证明同一 /download/{filename} 带 token 下载返回 200 和有效 xlsx 文件。",
         "远程冒烟报告证明 /audit/events 非审计身份返回 401/403，签名审计员只能读取脱敏审计明细且敏感发现数为 0。",
         "远程冒烟报告证明合成手机号/学号通知和咨询都会触发脱敏，响应敏感发现数为 0。",
+        "证据包中的 agent.backend_base_url 与归档 reports/remote_smoke.json 的 base_url 一致。",
         "platform_readiness.py 在 require 模式下 overall_status=ready。",
         "final_product_gate.py 只在真实证据和远程冒烟都通过时生成 release 包。"
       ],
       "risk_controls": [
         "base_url 不包含 query、fragment 或 token。",
+        "record_remote_smoke_evidence.py 负责把远程冒烟报告归档到 reports/remote_smoke.json，并拒绝 agent.backend_base_url 与 base_url 不一致的证据包。",
         "远程冒烟报告不写入 Bearer token、身份密钥或签名 header。",
         "运维和接口文档入口不能匿名访问。",
         "审计明细只允许审计员读取脱敏字段，远程报告不归档事件正文且敏感发现数必须为 0。",

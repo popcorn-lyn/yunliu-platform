@@ -53,6 +53,7 @@ cd excel_dify_project
 ```bash
 cd excel_dify_project
 ./scripts/validate_product_acceptance_matrix.py
+./scripts/init_platform_evidence.py --backend-base-url https://your-demo-domain.example
 ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json
 ./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
@@ -66,5 +67,6 @@ cd excel_dify_project
 - 矩阵只记录用例和证明路径，不记录真实 token、学生个人信息或平台成员明细。
 - 截图必须先脱敏，再进入 `platform_evidence/`。
 - 远程冒烟报告只保存 `base_url`、状态和检查结果，不保存 Bearer token。
+- 证据包中的 `agent.backend_base_url` 必须与 `platform_evidence/reports/remote_smoke.json` 的 `base_url` 一致。
 - 远程冒烟必须证明三个插件、`/files`、`/docs`、`/redoc`、`/openapi.json` 和实际生成文件 `/download/{filename}` 无 token 访问返回 401/403，同一下载入口带 token 返回 200 和有效 xlsx 文件，并证明 `/audit/events` 非审计身份返回 401/403、签名审计员只能读取脱敏明细且敏感发现数为 0，合成手机号/学号通知和咨询都会触发脱敏且响应敏感发现数为 0。
 - 最终 zip 仍由 `verify_final_artifacts.py` 做 token/secret 泄露扫描。
