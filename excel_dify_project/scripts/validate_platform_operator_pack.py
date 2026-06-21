@@ -31,6 +31,7 @@ REQUIRED_TASK_IDS = {
 TASK_STATUSES = {"pending", "passed", "blocked"}
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
 REQUIRED_COPIED_FILES = {
+    "docs/API_CONTRACT.md",
     "docs/ERROR_CODES.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/platform/openapi.json",

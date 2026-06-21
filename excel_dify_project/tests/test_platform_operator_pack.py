@@ -50,6 +50,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "docs" / "platform" / "product_acceptance_matrix.json").is_file()
     assert (output_dir / "docs" / "dify" / "workflow_blueprint.json").is_file()
     assert (output_dir / "docs" / "KNOWLEDGE_BASE_SETUP.md").is_file()
+    assert (output_dir / "docs" / "API_CONTRACT.md").is_file()
     assert (output_dir / "docs" / "ERROR_CODES.md").is_file()
     assert (output_dir / "docs" / "PRODUCT_ACCEPTANCE_MATRIX.md").is_file()
     assert (output_dir / "docs" / "platform" / "code_blocks" / "extract_employment_summary.php").is_file()
@@ -60,6 +61,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert manifest["evidence_gap_status"] == "pending"
     assert manifest["training_alignment_status"] == "pass"
     assert "generated/platform_setup_bundle.md" in manifest["generated_files"].values()
+    assert "docs/API_CONTRACT.md" in manifest["copied_files"]
     assert "docs/ERROR_CODES.md" in manifest["copied_files"]
     assert manifest["generated_files"]["deployment_profile_matrix"] == "generated/deployment_profile_matrix.json"
     assert manifest["generated_files"]["deployment_profile_matrix_markdown"] == "generated/deployment_profile_matrix.md"
@@ -165,6 +167,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "deployment_profile_matrix.md" in readme
     assert "platform_evidence_starter/evidence.json" in readme
     assert "remote_platform_smoke.py" in readme
+    assert "docs/API_CONTRACT.md" in readme
     assert "docs/ERROR_CODES.md" in readme
 
     serialized = "\n".join(
@@ -215,6 +218,21 @@ def test_platform_operator_pack_validator_requires_error_codes_doc(tmp_path):
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("copied_files missing required files: docs/ERROR_CODES.md" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_requires_api_contract_doc(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    manifest_path = output_dir / "OPERATOR_PACK_MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["copied_files"].remove("docs/API_CONTRACT.md")
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("copied_files missing required files: docs/API_CONTRACT.md" in finding.message for finding in findings)
 
 
 def test_platform_operator_pack_validator_rejects_tampered_file(tmp_path):

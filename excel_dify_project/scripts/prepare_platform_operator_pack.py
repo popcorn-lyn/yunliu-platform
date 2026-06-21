@@ -41,6 +41,7 @@ CORE_DOCS = [
     "docs/PLATFORM_TRAINING_ALIGNMENT.md",
     "docs/PRODUCT_ACCEPTANCE_MATRIX.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
+    "docs/API_CONTRACT.md",
     "docs/FINAL_DELIVERY_CHECKLIST.md",
     "docs/FINAL_PRODUCT_GATE.md",
     "docs/ERROR_CODES.md",
