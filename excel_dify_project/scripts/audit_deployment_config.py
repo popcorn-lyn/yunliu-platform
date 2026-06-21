@@ -128,6 +128,43 @@ def audit_api_token(env: dict[str, str], profile: str) -> Finding:
     )
 
 
+def audit_identity_context_secret(env: dict[str, str], profile: str) -> Finding:
+    secret = env_value(env, "ZHIFUTONG_IDENTITY_CONTEXT_SECRET")
+    if not secret:
+        status = "pass" if profile == "local" else "fail"
+        return make_finding(
+            "identity_context_secret",
+            "签名身份上下文密钥",
+            status,
+            {
+                "configured": False,
+                "reason": "optional_for_local_demo" if profile == "local" else "required_for_platform_identity_context",
+            },
+        )
+
+    secret_lower = secret.lower()
+    if secret_lower in PLACEHOLDER_TOKENS or "replace" in secret_lower or "example" in secret_lower:
+        return make_finding(
+            "identity_context_secret",
+            "签名身份上下文密钥",
+            "fail",
+            {"configured": True, "placeholder_like": True, "length": len(secret)},
+        )
+    if len(secret) < 32:
+        return make_finding(
+            "identity_context_secret",
+            "签名身份上下文密钥",
+            "fail" if profile != "local" else "warn",
+            {"configured": True, "placeholder_like": False, "length": len(secret), "reason": "too_short"},
+        )
+    return make_finding(
+        "identity_context_secret",
+        "签名身份上下文密钥",
+        "pass",
+        {"configured": True, "placeholder_like": False, "length": len(secret)},
+    )
+
+
 def audit_allowed_origins(env: dict[str, str], profile: str) -> Finding:
     origins = csv_values(
         env,
@@ -306,6 +343,7 @@ def build_audit_report(
     env = load_env(env_file)
     findings: list[Finding] = [
         audit_api_token(env, profile),
+        audit_identity_context_secret(env, profile),
         audit_allowed_origins(env, profile),
         audit_boolean_guard(
             env,

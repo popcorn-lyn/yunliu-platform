@@ -1,6 +1,6 @@
 # 智服通审计日志基线
 
-本文档记录阶段 6 审计日志的安全基线、当前实现和后续验收建议。当前代码已接入基础 JSONL 审计日志、审计查询接口、审计摘要报表、审计日志留存清理和演示级 RBAC；后续生产级身份系统和资源范围授权仍需继续完善。所有实现必须优先遵守 `docs/SECURITY_BASELINE.md` 的数据最小化和 LLM 安全要求。
+本文档记录阶段 6 审计日志的安全基线、当前实现和后续验收建议。当前代码已接入基础 JSONL 审计日志、审计查询接口、审计摘要报表、审计日志留存清理、演示级 RBAC 和签名身份上下文；后续仍需接入学校统一身份源、正式角色生命周期和更细粒度资源授权。所有实现必须优先遵守 `docs/SECURITY_BASELINE.md` 的数据最小化和 LLM 安全要求。
 
 ## 1. 目标与边界
 
@@ -62,7 +62,7 @@
 | `download.denied` | 下载越界、历史文件拒绝或类型拒绝 | `metadata.file`、`message` | 不回显请求中的可疑路径 |
 | `download.not_found` | 下载文件不存在或已清理 | `metadata.file` | 不记录本地绝对路径 |
 | `files.list` | 访问 `/files` | `count`、`scope` | 只记录返回数量，不记录完整文件清单 |
-| `auth.failed` | token 缺失或无效 | `status_code` | 不记录 token、Cookie 或 Authorization 头 |
+| `auth.failed` | token 缺失、无效或签名身份上下文校验失败 | `status_code`、安全原因枚举 | 不记录 token、Cookie、Authorization 头或签名密钥 |
 | `consult.ask` | 咨询知识库命中、未命中或脱敏 | `status`、`retrieval_status`、`handoff_required`、`redaction`、`source_count` | 不记录咨询问题全文，只记录命中状态和敏感类型 |
 | `consult.empty_question` | 咨询问题为空 | `status_code` | 不记录请求正文 |
 | `sample_data.download` | 样例数据下载 | `metadata.file` | 样例也按下载事件留痕 |
@@ -77,7 +77,7 @@
 
 ## 4. RBAC 与审计建议
 
-阶段 6 已接入演示级 RBAC、学院行级分析授权和文件级资源范围授权雏形。当前角色来源为可信配置 `ZHIFUTONG_DEFAULT_ROLE` 或本地演示/可信网关注入的 `X-Zhifutong-Role`；文件范围来源为 `X-Zhifutong-Resource-Scope`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，并由后端或网关注入角色和资源范围，不能直接信任公网用户自填 header。
+阶段 6 已接入演示级 RBAC、学院行级分析授权、文件级资源范围授权雏形和签名身份上下文。当前角色来源优先级为：通过 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 验签通过的 `X-Zhifutong-Identity`，其次是可信配置 `ZHIFUTONG_DEFAULT_ROLE` 或本地演示/可信网关注入的 `X-Zhifutong-Role`；文件范围优先来自签名身份上下文中的 `resource_scope`，其次才是可信代理场景下的 `X-Zhifutong-Resource-Scope`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，平台或可信网关应使用签名身份上下文注入角色、学院范围和资源范围，不能直接信任公网用户自填 header。
 
 - `admin`：系统配置、角色管理和高风险操作。
 - `employment_admin`：上传就业 Excel、下载统计输出、处理历史输出。
@@ -87,9 +87,16 @@
 
 当前 `/excel/analyze` 允许 `admin` 和 `employment_admin` 全量分析；`college_operator` 必须提供学院范围，且只统计授权学院行；`/files` 与 `/download/{filename}` 对 `college_operator` 执行资源范围匹配；`/audit/events` 和 `/audit/summary` 仅允许 `admin` 和 `auditor`。权限拒绝时必须写入 `auth.failed` 或 `rbac.denied`，错误码优先使用 `AUTH_REQUIRED`、`AUTH_FORBIDDEN`、`AUDIT_LOG_QUERY_FORBIDDEN`、`RBAC_ROLE_REQUIRED` 或 `RBAC_SCOPE_DENIED`。
 
+签名身份上下文格式：
+
+- `X-Zhifutong-Identity`：base64url 编码 JSON，包含 `role`、`exp`，可选 `sub`、`college_scope` 和 `resource_scope`。
+- `X-Zhifutong-Identity-Signature`：对上一个 header 原文使用 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 做 HMAC-SHA256，格式为 `sha256=<hex>`。
+- `exp` 必须在未来，最长不超过 24 小时；签名错误、过期、角色非法或缺少服务端密钥都会返回 401 并写入 `auth.failed`，审计日志只记录原因枚举。
+
 ## 5. 验收清单
 
 - [x] 配置 `ZHIFUTONG_API_TOKEN` 后，无 token 访问受保护接口会产生 `auth.failed` 审计事件。
+- [x] `X-Zhifutong-Identity` 可在未开启 `ZHIFUTONG_TRUST_PROXY_HEADERS` 的情况下提供已签名角色、学院范围和资源范围；篡改或过期会产生 `auth.failed`，不会回退为默认角色。
 - [x] 上传成功产生 `excel.analyze.success`，上传失败产生 `excel.analyze.error`。
 - [x] 下载成功产生 `download.success`，下载拒绝产生 `download.denied`，文件缺失产生 `download.not_found`。
 - [x] 访问文件列表产生 `files.list`，只记录返回数量和请求状态。
@@ -109,7 +116,7 @@
 - [x] 审计查询响应会再次脱敏，不返回 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 默认留存，启动时清理过期 JSONL 行。
 - [x] 输出文件资源范围登记已持久化到本地 registry，服务重启后仍可按 `X-Zhifutong-Resource-Scope` 恢复文件级授权，并会自动裁剪已不存在输出文件的授权记录。
-- [ ] 生产级身份系统、角色签发和批次/审计范围等更完整的持久化资源授权策略仍待实现。
+- [ ] 学校统一身份源、正式角色生命周期、批次/审计范围等更完整的持久化资源授权策略仍待接入。
 
 ## 6. 手工验证建议
 
@@ -127,3 +134,4 @@
 10. 用 `auditor` 或 `admin` 访问 `/audit/summary?window_days=7`，确认只返回聚合计数并产生 `audit.summary.view`。
 11. 构造超过 `ZHIFUTONG_AUDIT_RETENTION_DAYS` 的旧审计行，确认启动清理后产生 `audit.cleanup`。
 12. 对审计日志执行敏感值扫描，确认没有原始 Excel 明细、咨询问题全文或个人标识。
+13. 使用 `scripts/sign_identity_context.py --role auditor --ttl-minutes 5` 生成签名 header，确认 `/audit/events` 可访问；篡改签名后应返回 401 并写入 `auth.failed`。

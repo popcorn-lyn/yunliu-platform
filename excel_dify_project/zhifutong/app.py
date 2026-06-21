@@ -121,6 +121,8 @@ app.add_middleware(
         "X-Zhifutong-Role",
         "X-Zhifutong-Resource-Scope",
         "X-Zhifutong-College-Scope",
+        "X-Zhifutong-Identity",
+        "X-Zhifutong-Identity-Signature",
     ],
 )
 
@@ -418,6 +420,7 @@ async def api_status():
         "files_api": "/files",
         "max_upload_size_mb": settings.max_upload_size_mb,
         "api_auth_enabled": settings.api_auth_enabled,
+        "signed_identity_context_enabled": bool(getattr(settings, "identity_context_secret", "")),
         "historical_outputs_exposed": settings.allow_historical_outputs,
         "output_ttl_hours": settings.output_ttl_hours,
         "audit_retention_days": getattr(settings, "audit_retention_days", 30),

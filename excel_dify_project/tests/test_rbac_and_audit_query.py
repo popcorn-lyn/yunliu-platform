@@ -1,6 +1,9 @@
 import json
+import os
+import subprocess
+import sys
 from io import BytesIO
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -11,6 +14,9 @@ from zhifutong import security
 from zhifutong.app import app
 from zhifutong.resource_registry import load_generated_file_registry, save_generated_file_registry
 from zhifutong.security import cleanup_expired_audit_events
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class RbacSettings:
@@ -24,6 +30,7 @@ class RbacSettings:
         self.api_token = "expected-token"
         self.default_role = "employment_admin"
         self.trust_proxy_headers = False
+        self.identity_context_secret = ""
         self.export_raw_detail = False
         self.max_upload_size_mb = 20
         self.debug_errors = False
@@ -246,6 +253,24 @@ def build_scope_test_workbook() -> bytes:
     return buffer.read()
 
 
+def signed_identity_headers(
+    settings: RbacSettings,
+    *,
+    role: str,
+    resource_scope: str = "",
+    college_scope=None,
+    exp=None,
+) -> dict[str, str]:
+    expires_at = exp or (datetime.now(timezone.utc) + timedelta(minutes=60))
+    payload = {
+        "role": role,
+        "resource_scope": resource_scope,
+        "college_scope": college_scope or [],
+        "exp": expires_at.isoformat(timespec="seconds").replace("+00:00", "Z"),
+    }
+    return security.build_signed_identity_headers(payload, settings.identity_context_secret)
+
+
 def test_auditor_can_query_audit_summary_without_sensitive_values(tmp_path, monkeypatch):
     settings = RbacSettings(tmp_path)
     settings.default_role = "auditor"
@@ -298,6 +323,158 @@ def test_auditor_can_query_audit_summary_without_sensitive_values(tmp_path, monk
     assert records[-1]["event"] == "audit.summary.view"
     assert records[-1]["metadata"]["window_days"] == 30
     assert records[-1]["metadata"]["total_events"] == 3
+
+
+def test_signed_identity_context_can_supply_auditor_role_without_trusted_proxy_headers(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.identity_context_secret = "signed-identity-secret-for-tests-123456"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events",
+        headers={
+            "Authorization": "Bearer expected-token",
+            **signed_identity_headers(settings, role="auditor"),
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+
+def test_signed_identity_context_supplies_college_and_resource_scope(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.identity_context_secret = "signed-identity-secret-for-tests-123456"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+
+    client = TestClient(app)
+    response = client.post(
+        "/excel/analyze",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Request-ID": "signed-context-analyze-001",
+            **signed_identity_headers(
+                settings,
+                role="college_operator",
+                resource_scope="college:computer:2026",
+                college_scope=["计算机学院"],
+            ),
+        },
+        files={
+            "excel_file": (
+                "signed-context.xlsx",
+                BytesIO(build_scope_test_workbook()),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    output_path = settings.output_dir / payload["output_filename"]
+    brief_path = settings.output_dir / payload["brief_filename"]
+    try:
+        assert payload["data_scope"] == "college_scope"
+        assert payload["authorized_colleges"] == ["计算机学院"]
+        assert payload["original_rows"] == 2
+        assert payload["included_rows"] == 2
+        assert app_module.GENERATED_FILES[payload["output_filename"]]["resource_scope"] == "college:computer:2026"
+    finally:
+        if output_path.exists():
+            output_path.unlink()
+        if brief_path.exists():
+            brief_path.unlink()
+        app_module.GENERATED_FILES.clear()
+
+
+def test_tampered_signed_identity_context_is_rejected(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.identity_context_secret = "signed-identity-secret-for-tests-123456"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    headers = signed_identity_headers(settings, role="auditor")
+    headers["X-Zhifutong-Identity-Signature"] = headers["X-Zhifutong-Identity-Signature"].replace("a", "b", 1)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Request-ID": "signed-context-tampered-001",
+            **headers,
+        },
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "身份上下文签名无效或已过期。"
+    records = read_jsonl(settings.audit_log_file)
+    record = records[-1]
+    assert record["event"] == "auth.failed"
+    assert record["metadata"]["reason"] == "signed_identity_context_invalid"
+    assert record["metadata"]["identity_context_error"] == "signature_mismatch"
+
+
+def test_expired_signed_identity_context_is_rejected(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.identity_context_secret = "signed-identity-secret-for-tests-123456"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+
+    client = TestClient(app)
+    response = client.get(
+        "/audit/events",
+        headers={
+            "Authorization": "Bearer expected-token",
+            "X-Request-ID": "signed-context-expired-001",
+            **signed_identity_headers(
+                settings,
+                role="auditor",
+                exp=datetime.now(timezone.utc) - timedelta(minutes=1),
+            ),
+        },
+    )
+
+    assert response.status_code == 401
+    records = read_jsonl(settings.audit_log_file)
+    assert records[-1]["metadata"]["identity_context_error"] == "expired"
+
+
+def test_identity_context_signing_cli_generates_verifiable_headers():
+    secret = "signed-identity-secret-for-cli-tests-123456"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/sign_identity_context.py",
+            "--role",
+            "auditor",
+            "--subject",
+            "staff-001",
+            "--ttl-minutes",
+            "5",
+        ],
+        cwd=PROJECT_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env={**os.environ, "ZHIFUTONG_IDENTITY_CONTEXT_SECRET": secret},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert secret not in result.stdout
+    output = json.loads(result.stdout)
+    headers = output["headers"]
+    context = security.verify_identity_context(
+        headers["X-Zhifutong-Identity"],
+        headers["X-Zhifutong-Identity-Signature"],
+        secret,
+    )
+    assert context["role"] == "auditor"
+    assert context["subject"] == "staff-001"
 
 
 def test_employment_admin_cannot_query_audit_summary(tmp_path, monkeypatch):

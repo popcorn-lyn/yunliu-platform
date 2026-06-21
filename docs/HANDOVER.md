@@ -31,6 +31,7 @@
 - 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md` 和 `scripts/final_product_gate.py` 会在质量门禁、最终自检、token/secret 泄露扫描和证据包打包全部通过后才生成 release 包，并把证据包内的 `reports/remote_smoke.json` 一并归档；闸门报告写入命令输出尾部前会先做 token/API key 脱敏。
 - 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256，阻断缺失、篡改或未声明文件。
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
+- 签名身份上下文：`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 可启用 `X-Zhifutong-Identity` + `X-Zhifutong-Identity-Signature` 验签，平台或可信网关可短期签发角色、学院范围和资源范围；`scripts/sign_identity_context.py` 可生成可验证 header，公开/平台部署审计会阻断缺少该密钥。
 - 审计报表导出：`scripts/export_audit_report.py` 可从 JSONL 审计日志导出脱敏 Markdown/JSON 聚合报表，并标记拒绝类事件、5xx 和异常日志行；已纳入 `scripts/check.sh`。
 - 官网政策来源治理：`scripts/validate_policy_sources.py` 会校验 `docs/policy_sources.template.json` 和可选的 `docs/policy_sources.json`，阻断 HTTP、占位域名、未授权来源、不受支持文件类型或缺少个人信息规则的来源；已纳入 `scripts/check.sh`。
 - 环境模板校验：`scripts/validate_env_template.py` 可检查 `.env.example` 是否覆盖关键变量、安全默认值和空 secret 占位；已纳入 `scripts/check.sh`。
@@ -59,6 +60,7 @@
 ./scripts/validate_env_template.py
 ./scripts/validate_frontend_dist.py
 ./scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json
+./scripts/sign_identity_context.py --role auditor --ttl-minutes 5
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 ./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack
@@ -83,6 +85,7 @@
 - `./scripts/validate_env_template.py` 通过。
 - `./scripts/validate_frontend_dist.py` 通过。
 - `./scripts/audit_deployment_config.py --profile local --output /tmp/zhifutong_deployment_config_audit.json` 可生成本地部署配置审计报告；公开部署前需改用 `--profile public --env-file .env`。
+- `./scripts/sign_identity_context.py --role auditor --ttl-minutes 5` 可在设置 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 后生成短期签名身份 header。
 - `./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md` 可生成平台端单页复制包。
 - `./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force` 可生成平台配置操作包，默认不含真实截图和真实 token。
 - `./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack` 通过。
@@ -95,14 +98,16 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `312 passed`。
+- `pytest` 当前为 `317 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
 
 ```bash
 ./scripts/preflight_release.py --require-clean
-ZHIFUTONG_API_TOKEN=replace-with-a-real-secret docker compose config
+ZHIFUTONG_API_TOKEN=replace-with-a-real-secret \
+ZHIFUTONG_IDENTITY_CONTEXT_SECRET=replace-with-a-real-32-char-plus-secret \
+docker compose config
 ```
 
 ## 4. 演示入口
@@ -137,7 +142,7 @@ http://127.0.0.1:8010
 - 只使用 `excel_dify_project/sample_data/` 下的脱敏样例做演示。
 - 真实 token 只放在本地 `.env`、平台 Secret 或部署密钥管理中，不写入文档、截图、Prompt、日志或 Git。
 - `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
-- `ZHIFUTONG_TRUST_PROXY_HEADERS=0`，除非前面有可信身份代理剥离并重新注入授权上下文。
+- `ZHIFUTONG_TRUST_PROXY_HEADERS=0`，除非前面有可信身份代理剥离并重新注入授权上下文；平台/公开部署优先使用签名身份上下文。
 
 ## 6. 仍需人工完成
 
@@ -147,4 +152,4 @@ http://127.0.0.1:8010
 - 将截图和用例结果填入 `platform_evidence/evidence.json`，运行 `scripts/validate_platform_evidence.py` 通过后再归档。
 - 核对平台实际字段与 `docs/PLATFORM_PLUGIN_SPEC.md` 一致。
 - 准备正式知识库资料，确认资料来源、版本和脱敏状态。
-- 如需接入真实生产环境，继续接学校统一身份、正式角色签发、资源级授权和审计告警。
+- 如需接入真实生产环境，继续接学校统一身份、正式角色生命周期、更细粒度资源授权和审计告警。

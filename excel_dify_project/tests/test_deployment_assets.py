@@ -35,6 +35,7 @@ def test_compose_requires_token_and_keeps_runtime_data_in_named_volumes():
     compose = read_project_file("docker-compose.yml")
 
     assert "ZHIFUTONG_API_TOKEN: \"${ZHIFUTONG_API_TOKEN:?" in compose
+    assert "ZHIFUTONG_IDENTITY_CONTEXT_SECRET: \"${ZHIFUTONG_IDENTITY_CONTEXT_SECRET:?" in compose
     assert "ZHIFUTONG_TRUST_PROXY_HEADERS: \"${ZHIFUTONG_TRUST_PROXY_HEADERS:-0}\"" in compose
     assert "ZHIFUTONG_EXPORT_RAW_DETAIL: \"${ZHIFUTONG_EXPORT_RAW_DETAIL:-0}\"" in compose
     assert "ZHIFUTONG_AUDIT_RETENTION_DAYS: \"${ZHIFUTONG_AUDIT_RETENTION_DAYS:-30}\"" in compose
@@ -57,6 +58,7 @@ def test_deployment_doc_records_public_safety_checks():
 
     assert "公开部署都必须" in deployment_doc
     assert "ZHIFUTONG_API_TOKEN" in deployment_doc
+    assert "ZHIFUTONG_IDENTITY_CONTEXT_SECRET" in deployment_doc
     assert "CORS 不使用 `*`" in deployment_doc
     assert "Compose healthcheck 使用 `/readyz`" in deployment_doc
     assert "/healthz" in deployment_doc

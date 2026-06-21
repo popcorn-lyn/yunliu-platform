@@ -1,6 +1,6 @@
 # 智服通部署说明
 
-本文档记录本地演示、Docker Compose 和公开部署前检查。所有公开部署都必须使用脱敏样例或经过授权的数据，并配置 `ZHIFUTONG_API_TOKEN`。
+本文档记录本地演示、Docker Compose 和公开部署前检查。所有公开部署都必须使用脱敏样例或经过授权的数据，并配置 `ZHIFUTONG_API_TOKEN` 和 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET`。
 
 ## 1. 本地演示启动
 
@@ -38,6 +38,7 @@ cd excel_dify_project
 
 ```bash
 export ZHIFUTONG_API_TOKEN="replace-with-a-real-secret"
+export ZHIFUTONG_IDENTITY_CONTEXT_SECRET="replace-with-a-real-32-char-plus-secret"
 export ZHIFUTONG_ALLOWED_ORIGINS="https://your-demo-domain.example"
 ```
 
@@ -60,6 +61,7 @@ Compose 默认行为：
 | 变量 | 默认值 | 公开部署建议 |
 | --- | --- | --- |
 | `ZHIFUTONG_API_TOKEN` | 空 | 必须设置真实随机密钥 |
+| `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` | 空 | 平台/公开部署必须设置 32 字符以上随机密钥，用于验签平台或网关注入的角色、学院和资源范围 |
 | `ZHIFUTONG_ALLOWED_ORIGINS` | 本地地址 | 改为明确 HTTPS 域名 |
 | `ZHIFUTONG_DEFAULT_ROLE` | `employment_admin` | 默认服务端角色；不要依赖公网请求自传角色 |
 | `ZHIFUTONG_TRUST_PROXY_HEADERS` | `0` | 仅在可信代理剥离外部同名 header 并重新注入角色/范围时设为 `1` |
@@ -76,6 +78,7 @@ Compose 默认行为：
 - 公开发布前运行 `scripts/validate_env_template.py`，确认 `.env.example` 覆盖关键变量、安全默认值和空 secret 占位。
 - 公开发布前运行 `scripts/audit_deployment_config.py --profile public --env-file <env-file>`，确认 token、CORS、debug、原始明细导出、历史输出、审计和代理 header 配置安全。
 - 公开环境必须设置 `ZHIFUTONG_API_TOKEN`。
+- 公开或平台环境必须设置 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET`；需要角色/范围切换时优先使用签名身份上下文，不让公网客户端直接自传角色。
 - CORS 不使用 `*`，只允许演示域名或内网域名。
 - `ZHIFUTONG_EXPORT_RAW_DETAIL=0`，默认不导出原始学生明细。
 - `ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0`，默认不展示历史输出。
@@ -104,6 +107,21 @@ cd excel_dify_project
 ./scripts/check.sh
 ```
 
+如需生成平台或可信网关注入的签名身份 header，可先在安全环境中设置身份上下文密钥，再生成短期 header：
+
+```bash
+cd excel_dify_project
+export ZHIFUTONG_IDENTITY_CONTEXT_SECRET="replace-with-a-real-32-char-plus-secret"
+./scripts/sign_identity_context.py \
+  --role college_operator \
+  --college-scope 计算机学院 \
+  --resource-scope college:computer:2026 \
+  --subject staff-001 \
+  --ttl-minutes 60
+```
+
+输出中的 `X-Zhifutong-Identity` 和 `X-Zhifutong-Identity-Signature` 可由平台网关注入到后端请求；脚本不会打印签名密钥。
+
 GitHub Actions 的 `Zhifutong CI` 会调用同一脚本，避免本地和 CI 检查口径不一致。
 
 后端已部署到平台可访问地址后，再额外运行：
@@ -122,5 +140,7 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
-ZHIFUTONG_API_TOKEN=replace-with-a-real-secret docker compose config
+ZHIFUTONG_API_TOKEN=replace-with-a-real-secret \
+ZHIFUTONG_IDENTITY_CONTEXT_SECRET=replace-with-a-real-32-char-plus-secret \
+docker compose config
 ```

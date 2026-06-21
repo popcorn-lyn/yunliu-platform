@@ -9,6 +9,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "audit_deployment_config.py"
 TOKEN_ENV_KEY = "ZHIFUTONG_API_" + "TOKEN"
 TOKEN_VALUE = "public-demo-secret-token-" + "123456"
+IDENTITY_SECRET_ENV_KEY = "ZHIFUTONG_IDENTITY_CONTEXT_SECRET"
+IDENTITY_SECRET_VALUE = "identity-context-secret-for-public-demo-123456"
 
 
 def load_audit_module():
@@ -28,6 +30,10 @@ def write_env(tmp_path: Path, content: str) -> Path:
 
 def token_env_line() -> str:
     return TOKEN_ENV_KEY + "=" + TOKEN_VALUE
+
+
+def identity_secret_env_line() -> str:
+    return IDENTITY_SECRET_ENV_KEY + "=" + IDENTITY_SECRET_VALUE
 
 
 def check_by_id(report: dict, check_id: str) -> dict:
@@ -63,6 +69,7 @@ def test_deployment_config_audit_accepts_safe_public_profile(tmp_path):
         "\n".join(
             [
                 token_env_line(),
+                identity_secret_env_line(),
                 "ZHIFUTONG_ALLOWED_ORIGINS=https://demo.example.edu",
                 "ZHIFUTONG_DEBUG_ERRORS=0",
                 "ZHIFUTONG_EXPORT_RAW_DETAIL=0",
@@ -81,7 +88,9 @@ def test_deployment_config_audit_accepts_safe_public_profile(tmp_path):
 
     assert report["overall_status"] == "ready"
     assert check_by_id(report, "api_token")["details"]["configured"] is True
+    assert check_by_id(report, "identity_context_secret")["details"]["configured"] is True
     assert TOKEN_VALUE not in json.dumps(report, ensure_ascii=False)
+    assert IDENTITY_SECRET_VALUE not in json.dumps(report, ensure_ascii=False)
 
 
 def test_deployment_config_audit_rejects_public_profile_without_token(tmp_path):
@@ -92,6 +101,7 @@ def test_deployment_config_audit_rejects_public_profile_without_token(tmp_path):
 
     assert report["overall_status"] == "failed"
     assert check_by_id(report, "api_token")["status"] == "fail"
+    assert check_by_id(report, "identity_context_secret")["status"] == "fail"
 
 
 def test_deployment_config_audit_rejects_public_wildcard_and_debug(tmp_path):
@@ -101,6 +111,7 @@ def test_deployment_config_audit_rejects_public_wildcard_and_debug(tmp_path):
         "\n".join(
             [
                 token_env_line(),
+                identity_secret_env_line(),
                 "ZHIFUTONG_ALLOWED_ORIGINS=*",
                 "ZHIFUTONG_DEBUG_ERRORS=1",
                 "ZHIFUTONG_EXPORT_RAW_DETAIL=1",
@@ -125,6 +136,7 @@ def test_deployment_config_audit_rejects_public_localhost_origins(tmp_path):
         "\n".join(
             [
                 token_env_line(),
+                identity_secret_env_line(),
                 "ZHIFUTONG_ALLOWED_ORIGINS=http://127.0.0.1:8010,http://localhost:8010",
                 "ZHIFUTONG_DEBUG_ERRORS=0",
                 "ZHIFUTONG_EXPORT_RAW_DETAIL=0",
@@ -147,6 +159,7 @@ def test_deployment_config_audit_cli_writes_json_report(tmp_path):
         "\n".join(
             [
                 token_env_line(),
+                identity_secret_env_line(),
                 "ZHIFUTONG_ALLOWED_ORIGINS=https://demo.example.edu",
                 "ZHIFUTONG_DEBUG_ERRORS=0",
                 "ZHIFUTONG_EXPORT_RAW_DETAIL=0",

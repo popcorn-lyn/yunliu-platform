@@ -1,12 +1,15 @@
 """Small security helpers for upload and output-file handling."""
 
+import base64
+import binascii
+import hmac
 import json
 import re
 import secrets
 import mimetypes
 from collections import Counter
 from hashlib import sha256
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -71,6 +74,9 @@ VALID_ROLES = {
     "consult_admin",
     "auditor",
 }
+IDENTITY_CONTEXT_HEADER = "x-zhifutong-identity"
+IDENTITY_CONTEXT_SIGNATURE_HEADER = "x-zhifutong-identity-signature"
+IDENTITY_CONTEXT_MAX_TTL_SECONDS = 24 * 60 * 60
 AUDIT_READER_ROLES = {"admin", "auditor"}
 EMPLOYMENT_MANAGER_ROLES = {"admin", "employment_admin"}
 CONSULT_MANAGER_ROLES = {"admin", "consult_admin"}
@@ -104,6 +110,14 @@ AUDIT_MAX_LIMIT = 200
 
 class PublicError(Exception):
     """Error whose message is safe to return to API clients."""
+
+
+class IdentityContextError(Exception):
+    """Signed identity context was supplied but cannot be trusted."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
 
 
 def audit_event(
@@ -190,6 +204,141 @@ def normalize_role(role: Any) -> str:
     return "employment_admin"
 
 
+def normalize_signed_role(role: Any) -> str:
+    normalized = str(role or "").strip().lower().replace("-", "_")
+    if normalized not in VALID_ROLES:
+        raise IdentityContextError("invalid_role")
+    return normalized
+
+
+def normalize_college_scope(value: Any) -> tuple[str, ...]:
+    if isinstance(value, str):
+        candidates = value.split(",")
+    elif isinstance(value, (list, tuple, set)):
+        candidates = value
+    else:
+        candidates = []
+
+    colleges = []
+    for item in candidates:
+        college = str(item or "").strip()
+        if college and college not in colleges:
+            colleges.append(college[:80])
+    return tuple(colleges[:20])
+
+
+def encode_identity_payload(payload: dict[str, Any]) -> str:
+    raw_payload = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw_payload).decode("ascii").rstrip("=")
+
+
+def sign_identity_payload(encoded_payload: str, secret: str) -> str:
+    try:
+        payload_bytes = encoded_payload.encode("ascii")
+    except UnicodeEncodeError:
+        raise IdentityContextError("malformed_payload")
+    digest = hmac.new(secret.encode("utf-8"), payload_bytes, sha256).hexdigest()
+    return f"sha256={digest}"
+
+
+def _decode_identity_payload(encoded_payload: str) -> dict[str, Any]:
+    padding = "=" * (-len(encoded_payload) % 4)
+    try:
+        raw_payload = base64.urlsafe_b64decode((encoded_payload + padding).encode("ascii"))
+        payload = json.loads(raw_payload.decode("utf-8"))
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError):
+        raise IdentityContextError("malformed_payload")
+    if not isinstance(payload, dict):
+        raise IdentityContextError("payload_not_object")
+    return payload
+
+
+def _parse_identity_expiration(value: Any, now: datetime) -> datetime:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        expires_at = datetime.fromtimestamp(value, tz=timezone.utc)
+    elif isinstance(value, str) and value.strip():
+        text = value.strip()
+        if text.isdigit():
+            expires_at = datetime.fromtimestamp(int(text), tz=timezone.utc)
+        else:
+            try:
+                expires_at = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            except ValueError:
+                raise IdentityContextError("invalid_expiration")
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            else:
+                expires_at = expires_at.astimezone(timezone.utc)
+    else:
+        raise IdentityContextError("missing_expiration")
+
+    if expires_at <= now:
+        raise IdentityContextError("expired")
+    if (expires_at - now).total_seconds() > IDENTITY_CONTEXT_MAX_TTL_SECONDS:
+        raise IdentityContextError("expiration_too_far")
+    return expires_at
+
+
+def verify_identity_context(
+    encoded_payload: str,
+    signature: str,
+    secret: str,
+    *,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    if not secret:
+        raise IdentityContextError("secret_not_configured")
+    if not encoded_payload or not signature:
+        raise IdentityContextError("missing_signed_identity_header")
+
+    expected = sign_identity_payload(encoded_payload, secret)
+    normalized_signature = signature.strip().lower()
+    if not normalized_signature.startswith("sha256="):
+        normalized_signature = f"sha256={normalized_signature}"
+    if not secrets.compare_digest(normalized_signature, expected):
+        raise IdentityContextError("signature_mismatch")
+
+    current_time = now or datetime.now(timezone.utc)
+    payload = _decode_identity_payload(encoded_payload)
+    expires_at = _parse_identity_expiration(payload.get("exp"), current_time)
+    context = {
+        "role": normalize_signed_role(payload.get("role")),
+        "resource_scope": normalize_resource_scope(payload.get("resource_scope")),
+        "college_scope": normalize_college_scope(payload.get("college_scope")),
+        "subject": str(payload.get("sub") or "").strip()[:120],
+        "expires_at": expires_at.isoformat(timespec="seconds"),
+    }
+    return context
+
+
+def build_signed_identity_headers(payload: dict[str, Any], secret: str) -> dict[str, str]:
+    encoded_payload = encode_identity_payload(payload)
+    return {
+        "X-Zhifutong-Identity": encoded_payload,
+        "X-Zhifutong-Identity-Signature": sign_identity_payload(encoded_payload, secret),
+    }
+
+
+def resolve_signed_identity_context(request: Request) -> Optional[dict[str, Any]]:
+    if getattr(request.state, "_identity_context_checked", False):
+        return getattr(request.state, "identity_context", None)
+
+    request.state._identity_context_checked = True
+    encoded_payload = request.headers.get(IDENTITY_CONTEXT_HEADER, "").strip()
+    signature = request.headers.get(IDENTITY_CONTEXT_SIGNATURE_HEADER, "").strip()
+    if not encoded_payload and not signature:
+        request.state.identity_context = None
+        return None
+
+    context = verify_identity_context(
+        encoded_payload,
+        signature,
+        getattr(settings, "identity_context_secret", ""),
+    )
+    request.state.identity_context = context
+    return context
+
+
 def trust_request_authorization_context() -> bool:
     """Whether role/scope headers or query params may affect authorization."""
 
@@ -200,6 +349,10 @@ def trust_request_authorization_context() -> bool:
 
 
 def resolve_request_role(request: Request) -> str:
+    identity_context = getattr(request.state, "identity_context", None)
+    if isinstance(identity_context, dict) and identity_context.get("role"):
+        return normalize_role(identity_context["role"])
+
     role = getattr(
         settings,
         "default_role",
@@ -327,6 +480,10 @@ def normalize_resource_scope(value: Any) -> str:
 
 
 def resolve_request_resource_scope(request: Request) -> str:
+    identity_context = getattr(request.state, "identity_context", None)
+    if isinstance(identity_context, dict):
+        return normalize_resource_scope(identity_context.get("resource_scope"))
+
     if not trust_request_authorization_context():
         return ""
     return normalize_resource_scope(
@@ -337,6 +494,10 @@ def resolve_request_resource_scope(request: Request) -> str:
 
 
 def resolve_request_college_scope(request: Request) -> tuple[str, ...]:
+    identity_context = getattr(request.state, "identity_context", None)
+    if isinstance(identity_context, dict):
+        return normalize_college_scope(identity_context.get("college_scope"))
+
     if not trust_request_authorization_context():
         return ()
     value = (
@@ -410,6 +571,22 @@ async def require_api_token(request: Request) -> None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="未授权访问，请提供有效 API token。",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    try:
+        resolve_signed_identity_context(request)
+    except IdentityContextError as exc:
+        audit_event(
+            "auth.failed",
+            request=request,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            reason="signed_identity_context_invalid",
+            identity_context_error=exc.reason,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="身份上下文签名无效或已过期。",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
