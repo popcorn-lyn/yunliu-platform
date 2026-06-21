@@ -30,6 +30,7 @@ PACKAGE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z._-]{0,63}$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
+ZIP_ENCRYPTED_FLAG = 0x1
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,19 @@ def release_entry_type_error(info: zipfile.ZipInfo) -> str:
     if stat.S_ISLNK(unix_mode):
         return "release entry must be a regular file, not a symlink"
     return "release entry must be a regular file"
+
+
+def release_entry_metadata_errors(info: zipfile.ZipInfo) -> list[str]:
+    errors: list[str] = []
+    if info.is_dir() or info.filename.endswith("/"):
+        errors.append("release zip must not contain directory entries")
+        return errors
+    if info.flag_bits & ZIP_ENCRYPTED_FLAG:
+        errors.append("release entry must not be encrypted")
+    entry_type_error = release_entry_type_error(info)
+    if entry_type_error:
+        errors.append(entry_type_error)
+    return errors
 
 
 def release_metadata_entries(names: list[str]) -> list[str]:
@@ -473,7 +487,12 @@ def verify_release_package(path: Path, manifest_path: Path | None = None) -> lis
                 Finding(metadata_name, f"metadata path must be {expected_metadata_name}")
             )
 
-        archive_entries = [info for info in archive.infolist() if not info.filename.endswith("/")]
+        archive_infos = archive.infolist()
+        for info in archive_infos:
+            for entry_error in release_entry_metadata_errors(info):
+                findings.append(Finding(info.filename, entry_error))
+
+        archive_entries = [info for info in archive_infos if not info.is_dir() and not info.filename.endswith("/")]
         archive_entry_names = [info.filename for info in archive_entries]
         duplicate_archive_names = duplicate_values(archive_entry_names)
         for name in duplicate_archive_names:
@@ -483,10 +502,6 @@ def verify_release_package(path: Path, manifest_path: Path | None = None) -> lis
         for name in sorted(archive_names):
             if not is_safe_relative_zip_path(name):
                 findings.append(Finding(name, "release entry path must be safe and relative"))
-        for info in archive_entries:
-            entry_type_error = release_entry_type_error(info)
-            if entry_type_error:
-                findings.append(Finding(info.filename, entry_type_error))
         expected_names = set(expected) | {metadata_name}
         missing = sorted(expected_names - archive_names)
         extra = sorted(archive_names - expected_names)

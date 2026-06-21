@@ -166,6 +166,30 @@ def test_release_package_verification_rejects_extra_zip_entries(tmp_path):
     assert any(finding.source.endswith("extra.txt") and "not declared" in finding.message for finding in findings)
 
 
+def test_release_package_verification_rejects_directory_zip_entries(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(tmp_path, minimal_metadata())
+    with zipfile.ZipFile(release_zip, "a") as archive:
+        archive.writestr("zhifutong-platform-agent/empty/", "")
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        finding.source.endswith("empty/") and "directory entries" in finding.message
+        for finding in findings
+    )
+
+
+def test_release_package_verification_rejects_encrypted_zip_entries():
+    verifier = load_verify_module()
+    info = zipfile.ZipInfo("zhifutong-platform-agent/README.md")
+    info.flag_bits = verifier.ZIP_ENCRYPTED_FLAG
+
+    errors = verifier.release_entry_metadata_errors(info)
+
+    assert "release entry must not be encrypted" in errors
+
+
 def test_release_package_verification_rejects_duplicate_zip_entries(tmp_path):
     verifier = load_verify_module()
     release_zip = write_minimal_release_zip(tmp_path, minimal_metadata())
