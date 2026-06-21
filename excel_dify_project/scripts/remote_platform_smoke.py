@@ -7,6 +7,7 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import secrets
 import sys
 from datetime import datetime, timedelta, timezone
@@ -21,7 +22,11 @@ from urllib.request import Request, urlopen
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from zhifutong.security import build_signed_identity_headers, detect_sensitive_text  # noqa: E402
+from zhifutong.security import (  # noqa: E402
+    build_signed_identity_headers,
+    detect_sensitive_text,
+    redact_sensitive_text,
+)
 
 DEFAULT_SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
 IGNORED_FRONTEND_REFS = ("data:", "mailto:", "tel:", "#")
@@ -29,6 +34,48 @@ SENSITIVE_FRONTEND_MARKERS = ("api_token=", "Authorization: Bearer", "Bearer ")
 PLACEHOLDER_BASE_URL_MARKERS = ("example", "placeholder", "replace")
 DEFAULT_TOKEN_ENV = "ZHIFUTONG_API_TOKEN"
 DEFAULT_IDENTITY_SECRET_ENV = "ZHIFUTONG_IDENTITY_CONTEXT_SECRET"
+API_TOKEN_QUERY_NAME = "api_" + "token"
+TOKEN_ENV_NAMES = (
+    "ZHIFUTONG_" + "API_TOKEN",
+    "ZHIFUTONG_" + "IDENTITY_CONTEXT_SECRET",
+    "ZHIFUTONG_" + "LLM_API_KEY",
+    "ZHIFUTONG_" + "EMBED_API_KEY",
+    "DIFY_" + "API_KEY",
+)
+TOKEN_ENV_PATTERN = "|".join(re.escape(name) for name in TOKEN_ENV_NAMES)
+REPORT_REDACTION_PATTERNS = (
+    (
+        re.compile(r"(Authorization\s*:\s*Bearer\s+)[A-Za-z0-9._~+/=$-]{8,}", re.IGNORECASE),
+        r"\1<token>",
+    ),
+    (
+        re.compile(r"(?<![A-Za-z0-9_])(Bearer\s+)[A-Za-z0-9._~+/=$-]{12,}", re.IGNORECASE),
+        r"\1<token>",
+    ),
+    (
+        re.compile(rf"(?<![A-Za-z0-9_])({API_TOKEN_QUERY_NAME}=)[^\s\"'<>`&]+", re.IGNORECASE),
+        r"\1<token>",
+    ),
+    (
+        re.compile(r"(X-Zhifutong-Identity-Signature\s*:\s*)sha256=[a-f0-9]{32,}", re.IGNORECASE),
+        r"\1<signature>",
+    ),
+    (
+        re.compile(rf"\b(?P<key>{TOKEN_ENV_PATTERN})\s*=\s*[^\s\"'`]+"),
+        r"\g<key>=<token>",
+    ),
+    (
+        re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"),
+        "[REDACTED_PRIVATE_KEY]",
+    ),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_ACCESS_KEY]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\bsk-[A-Za-z0-9]{32,}\b"), "[REDACTED_API_KEY]"),
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
+        "[REDACTED_JWT]",
+    ),
+)
 AUDIT_SUMMARY_COUNTER_FIELDS = (
     "by_event",
     "by_status_code",
@@ -138,6 +185,13 @@ def resolve_identity_context_secret(secret_env: str) -> str:
     return os.environ.get(env_name, "").strip()
 
 
+def redact_report_text(value: object) -> str:
+    text = redact_sensitive_text(str(value or ""))
+    for pattern, replacement in REPORT_REDACTION_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def build_remote_smoke_auditor_headers(identity_context_secret: str) -> dict[str, str]:
     secret = identity_context_secret.strip()
     if not secret:
@@ -205,7 +259,7 @@ def send_request(
             "content_type": "",
             "body": b"",
             "json": {},
-            "transport_error": str(exc.reason),
+            "transport_error": redact_report_text(exc.reason),
         }
     except OSError as exc:
         return {
@@ -213,7 +267,7 @@ def send_request(
             "content_type": "",
             "body": b"",
             "json": {},
-            "transport_error": str(exc),
+            "transport_error": redact_report_text(exc),
         }
 
 
@@ -244,7 +298,7 @@ def check_result(
         **(details or {}),
     }
     if response.get("transport_error"):
-        safe_details["transport_error"] = response["transport_error"]
+        safe_details["transport_error"] = redact_report_text(response["transport_error"])
     return {
         "id": check_id,
         "label": label,
@@ -267,7 +321,7 @@ def check_http_result(
         **(details or {}),
     }
     if response.get("transport_error"):
-        safe_details["transport_error"] = response["transport_error"]
+        safe_details["transport_error"] = redact_report_text(response["transport_error"])
     return {
         "id": check_id,
         "label": label,

@@ -322,6 +322,42 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     assert consult_sensitive["details"]["sensitive_finding_count"] == 0
 
 
+def test_remote_platform_smoke_redacts_sensitive_transport_errors():
+    smoke = load_smoke_module()
+    signature = "sha256=" + "a" * 64
+
+    def leaking_transport_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/healthz":
+            raise OSError(
+                "proxy echoed Authorization: Bearer expected-token, "
+                "api_token=expected-token, "
+                f"X-Zhifutong-Identity-Signature: {signature}, "
+                "student phone 13800138000"
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://zhifutong-demo.dlut.edu.cn",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=leaking_transport_opener,
+    )
+
+    serialized = json.dumps(report, ensure_ascii=False)
+    healthz = next(check for check in report["checks"] if check["id"] == "healthz")
+    assert report["overall_status"] == "failed"
+    assert healthz["status"] == "fail"
+    assert "transport_error" in healthz["details"]
+    assert "expected-token" not in serialized
+    assert signature not in serialized
+    assert "13800138000" not in serialized
+    assert "Bearer <token>" in serialized
+    assert "api_token=<token>" in serialized
+    assert "X-Zhifutong-Identity-Signature: <signature>" in serialized
+    assert "138****8000" in serialized
+
+
 def test_remote_platform_smoke_uses_token_from_environment(monkeypatch):
     smoke = load_smoke_module()
     monkeypatch.setenv("ZHIFUTONG_API_TOKEN", "expected-token")
