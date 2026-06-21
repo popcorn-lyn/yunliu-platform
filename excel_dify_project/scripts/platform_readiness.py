@@ -11,7 +11,6 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -668,7 +667,7 @@ def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> di
 
 
 def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) -> dict[str, Any]:
-    from scripts.build_release_package import REQUIRED_REMOTE_SMOKE_CHECK_IDS
+    from scripts.build_release_package import REQUIRED_REMOTE_SMOKE_CHECK_IDS, validate_remote_smoke_base_url
     from scripts.verify_final_artifacts import scan_text
 
     if remote_smoke is None:
@@ -708,12 +707,13 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         if check_id in check_by_id and check_by_id[check_id].get("status") != "pass"
     )
     base_url = str(report.get("base_url", ""))
-    parsed_url = urlparse(base_url)
 
     if report and report.get("schema_version") != "zhifutong.remote_platform_smoke.v1":
         errors.append("schema_version must be zhifutong.remote_platform_smoke.v1")
     if report and report.get("overall_status") not in {"ready", "ready_with_warnings"}:
         errors.append(f"overall_status must be ready or ready_with_warnings, got {report.get('overall_status')}")
+    if report and report.get("overall_status") == "ready_with_warnings":
+        warnings.append("overall_status=ready_with_warnings")
     if report and not checks:
         errors.append("remote smoke report must contain checks")
     if missing_required_ids:
@@ -724,8 +724,14 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.append("required checks must pass: " + ", ".join(non_pass_required_ids))
     if warning_ids:
         warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
-    if report and (parsed_url.query or parsed_url.fragment):
-        errors.append("base_url must not contain query strings, fragments, or tokens")
+    if report:
+        try:
+            validate_remote_smoke_base_url(
+                base_url,
+                require_https=report.get("overall_status") == "ready",
+            )
+        except RuntimeError as exc:
+            errors.append(str(exc))
     if report:
         sensitive_findings = scan_text(str(remote_smoke), json.dumps(report, ensure_ascii=False))
         if sensitive_findings:

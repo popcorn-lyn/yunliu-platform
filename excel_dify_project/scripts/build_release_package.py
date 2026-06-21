@@ -36,6 +36,18 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
 }
 
 
+def validate_remote_smoke_base_url(base_url: str, *, require_https: bool) -> None:
+    parsed_url = urlparse(base_url)
+    if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+        raise RuntimeError("remote smoke report base_url must be an absolute http(s) URL")
+    if parsed_url.username or parsed_url.password or parsed_url.query or parsed_url.fragment:
+        raise RuntimeError(
+            "remote smoke report base_url must not contain credentials, query strings, fragments, or tokens"
+        )
+    if require_https and parsed_url.scheme != "https":
+        raise RuntimeError("remote smoke report base_url must use HTTPS before final packaging")
+
+
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
@@ -193,9 +205,7 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
         raise RuntimeError("remote smoke report must be ready before packaging")
 
     base_url = str(data.get("base_url", ""))
-    parsed_url = urlparse(base_url)
-    if parsed_url.query or parsed_url.fragment:
-        raise RuntimeError("remote smoke report base_url must not contain query strings, fragments, or tokens")
+    validate_remote_smoke_base_url(base_url, require_https=True)
 
     checks = data.get("checks")
     if not isinstance(checks, list) or not checks:
@@ -207,6 +217,9 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     failed = [str(item.get("id")) for item in checks if isinstance(item, dict) and item.get("status") == "fail"]
     if failed:
         raise RuntimeError("remote smoke report contains failed checks: " + ", ".join(failed))
+    warning = [str(item.get("id")) for item in checks if isinstance(item, dict) and item.get("status") == "warn"]
+    if warning:
+        raise RuntimeError("remote smoke report contains warning checks: " + ", ".join(warning))
     non_pass_required = sorted(
         check_id
         for check_id in REQUIRED_REMOTE_SMOKE_CHECK_IDS

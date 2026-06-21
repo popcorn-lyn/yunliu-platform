@@ -349,6 +349,36 @@ def test_release_package_rejects_remote_smoke_warnings(tmp_path):
         raise AssertionError("warning remote smoke reports must not be packaged")
 
 
+def test_release_package_rejects_ready_remote_smoke_with_http_base_url(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["base_url"] = "http://demo.example.edu"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "base_url must use HTTPS" in str(exc)
+    else:
+        raise AssertionError("ready remote smoke reports must use HTTPS before packaging")
+
+
+def test_release_package_rejects_remote_smoke_base_url_credentials(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://user:secret@demo.example.edu"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "must not contain credentials" in str(exc)
+    else:
+        raise AssertionError("remote smoke reports must not embed credentials in base_url")
+
+
 def test_release_package_rejects_remote_smoke_missing_frontend_checks(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path)

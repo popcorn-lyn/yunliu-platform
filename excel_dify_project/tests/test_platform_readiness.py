@@ -222,6 +222,22 @@ def test_platform_readiness_rejects_failed_remote_smoke(tmp_path):
     assert "employment_analyze" in remote_section["checks"][0]["details"]["failed_ids"]
 
 
+def test_platform_readiness_rejects_ready_remote_smoke_http_base_url(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["base_url"] = "http://demo.example.edu"
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke report base_url must use HTTPS before final packaging" in details["errors"]
+
+
 def test_platform_readiness_rejects_remote_smoke_missing_required_checks(tmp_path):
     readiness = load_readiness_module()
     evidence = complete_evidence(tmp_path)

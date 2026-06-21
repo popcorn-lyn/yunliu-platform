@@ -45,6 +45,7 @@ cd excel_dify_project
 - 闸门报告落盘前会再用最终产物扫描规则做一次内存自检，自检不过不会返回 `overall_status=ready`。
 - 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
 - 如果远程冒烟报告缺失、失败、只有非最终状态或 `overall_status=ready_with_warnings`，闸门不会生成 release 包。
+- 如果远程冒烟报告的 `base_url` 不是绝对 HTTPS 地址，或包含用户名、密码、查询参数、fragment、token，闸门不会生成 release 包。
 - 如果远程冒烟报告缺少 `frontend_app`、`frontend_assets`、三个插件或任一其他必需检查项，闸门不会生成 release 包。
 - 如果证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入的报告不一致，闸门不会生成 release 包。
 - 如果最终 zip 缺失清单内文件、包含未声明文件或包内文件 sha256 与 `RELEASE_CONTENTS.json` 不一致，闸门会失败。
