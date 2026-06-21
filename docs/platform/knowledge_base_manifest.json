@@ -52,12 +52,12 @@
   "source_governance": {
     "setup_doc": "docs/KNOWLEDGE_BASE_SETUP.md",
     "policy_sources_template": "docs/policy_sources.template.json",
-    "optional_policy_sources": "docs/policy_sources.json",
+    "policy_sources": "docs/policy_sources.json",
     "validator": "excel_dify_project/scripts/validate_policy_sources.py",
     "sync_helper": "excel_dify_project/scripts/sync_policies.py",
     "rules": [
       "新增官网来源前必须明确授权状态、文件类型和个人信息规则。",
-      "启用真实来源前必须通过 validate_policy_sources.py。",
+      "真实来源必须通过 validate_policy_sources.py。",
       "正式抓取前先运行 sync_policies.py dry-run 并复核同步计划。",
       "抓取或整理失败不得覆盖既有可用知识库。"
     ]

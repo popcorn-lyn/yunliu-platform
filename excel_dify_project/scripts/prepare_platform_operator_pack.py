@@ -52,6 +52,7 @@ CORE_DOCS = [
     "docs/ERROR_CODES.md",
     "docs/release_manifest.json",
     "docs/policy_sources.template.json",
+    "docs/policy_sources.json",
     "docs/MATERIALS_REQUEST.md",
     "docs/PITCH_DECK_OUTLINE.md",
     "docs/DEMO_SCRIPT.md",

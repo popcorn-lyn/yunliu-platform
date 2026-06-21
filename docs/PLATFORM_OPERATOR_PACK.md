@@ -39,7 +39,7 @@ cd excel_dify_project
 - `generated/deployment_profile_matrix.md`：给平台配置人员阅读的 `local`、`public`、`platform` 三种部署 profile 准入矩阵。
 - `generated/deployment_profile_matrix.json`：机器可读 profile 矩阵，记录审计命令、通过条件、上线前必须修复项和重点审计项。
 - `docs/PLATFORM_IDENTITY_GATEWAY.md`：平台或可信网关注入角色、学院范围和资源范围的接入说明。
-- `docs/`：项目说明、架构、安全审计、平台配置清单、验收证据说明、远程冒烟说明、身份网关接入、培训要求对齐、插件规格、完整 API 契约、错误码总表、知识库说明、政策来源模板、Dify 工作流蓝图、答辩材料、release manifest、部署说明和安全基线。
+- `docs/`：项目说明、架构、安全审计、平台配置清单、验收证据说明、远程冒烟说明、身份网关接入、培训要求对齐、插件规格、完整 API 契约、错误码总表、知识库说明、政策来源模板与真实来源清单、Dify 工作流蓝图、答辩材料、release manifest、部署说明和安全基线。
 - `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`identity_gateway_contract.json`、`knowledge_base_manifest.json`、`evidence_template.json`、`training_alignment.json`、`product_acceptance_matrix.json` 和 PHP 代码块。
 - `OPERATOR_PACK_MANIFEST.json` 会记录生成文件、复制文件和 sha256；`validate_platform_operator_pack.py` 可复核缺失、篡改、未声明文件，以及随包文本中 `docs/...` 引用是否闭环。
 

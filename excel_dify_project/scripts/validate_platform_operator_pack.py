@@ -48,6 +48,7 @@ REQUIRED_COPIED_FILES = {
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/SECURITY_AUDIT.md",
     "docs/policy_sources.template.json",
+    "docs/policy_sources.json",
     "docs/release_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/plugin_manifest.json",

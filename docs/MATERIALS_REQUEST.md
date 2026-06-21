@@ -19,8 +19,9 @@
 ## 【P0】2. 官网政策来源清单（用于"定期自动抓取 → 本地向量化"）
 
 - **用途**：让知识库能自动从官网拉取最新政策文件，保持最新。
-- **需要填写**：每个来源的 名称 / 列表页URL / 该栏目主要文件类型 / 备注。
-- **放置路径**：复制 `docs/policy_sources.template.json` 为 `docs/policy_sources.json` 后填写真实 HTTPS 来源。
+- **当前状态**：`docs/policy_sources.json` 已提供大连理工大学就业信息网初始真实来源。
+- **需要补充**：如需覆盖更多栏目，继续填写每个来源的 名称 / 列表页URL / 该栏目主要文件类型 / 备注。
+- **放置路径**：在 `docs/policy_sources.json` 中追加真实 HTTPS 来源；新条目可从 `docs/policy_sources.template.json` 复制。
 - **提交前校验**：运行 `python scripts/validate_policy_sources.py --sources ../docs/policy_sources.json` 和 `python scripts/sync_policies.py --sources ../docs/policy_sources.json --output /tmp/zhifutong_policy_sync_plan.json`；实际下载前需人工确认同步计划。
 
 ## 【P1】3. 真实就业数据"列名"样例（脱敏）

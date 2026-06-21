@@ -60,8 +60,8 @@
 
 1. 先查看机器可读知识库配置：`docs/platform/knowledge_base_manifest.json`。
 2. 运行 `python scripts/validate_knowledge_base_manifest.py`，确认知识库目录、检索参数、证据映射和隐私要求与平台配置一致。
-3. 复制 `docs/policy_sources.template.json` 为 `docs/policy_sources.json`。
-4. 将示例来源替换为真实官网栏目，必须使用 HTTPS 列表页 URL。
+3. 查看已提供的 `docs/policy_sources.json` 初始来源；如需新增来源，可从 `docs/policy_sources.template.json` 复制条目。
+4. 确认来源为真实官网栏目，必须使用 HTTPS 列表页 URL。
 5. 只启用公开来源或已经授权的受控来源；不要抓需要个人账号登录、含真实学生个人信息或来源不明的页面。
 6. 填写 `文件类型`、`更新频率`、`访问要求` 和 `个人信息规则`。
 7. 提交前运行：

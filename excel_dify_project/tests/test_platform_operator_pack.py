@@ -59,6 +59,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "docs" / "ERROR_CODES.md").is_file()
     assert (output_dir / "docs" / "release_manifest.json").is_file()
     assert (output_dir / "docs" / "policy_sources.template.json").is_file()
+    assert (output_dir / "docs" / "policy_sources.json").is_file()
     assert (output_dir / "excel_dify_project" / "scripts" / "sync_policies.py").is_file()
     assert (output_dir / "docs" / "PRODUCT_ACCEPTANCE_MATRIX.md").is_file()
     assert (output_dir / "docs" / "platform" / "code_blocks" / "extract_employment_summary.php").is_file()
@@ -74,6 +75,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "docs/COMPETITION_PACKAGE.md" in manifest["copied_files"]
     assert "docs/ERROR_CODES.md" in manifest["copied_files"]
     assert "docs/release_manifest.json" in manifest["copied_files"]
+    assert "docs/policy_sources.json" in manifest["copied_files"]
     assert "excel_dify_project/scripts/sync_policies.py" in manifest["copied_files"]
     assert manifest["generated_files"]["deployment_profile_matrix"] == "generated/deployment_profile_matrix.json"
     assert manifest["generated_files"]["deployment_profile_matrix_markdown"] == "generated/deployment_profile_matrix.md"
