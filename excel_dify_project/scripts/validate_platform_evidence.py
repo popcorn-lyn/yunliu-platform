@@ -26,6 +26,7 @@ REQUIRED_CONFIGURATION_IDS = {
     "consult_plugin",
     "workflow_overview",
     "team_permissions",
+    "question_logs_statistics",
 }
 
 REQUIRED_ACCEPTANCE_CASE_IDS = {
@@ -38,6 +39,7 @@ REQUIRED_ACCEPTANCE_CASE_IDS = {
     "consult_miss_handoff",
     "sensitive_input_redaction",
     "team_permission_boundary",
+    "question_logs_statistics_review",
     "remote_plugin_chain_and_final_gate",
 }
 

@@ -19,6 +19,7 @@ REQUIRED_CONFIGURATION_IDS = [
     "employment_plugin",
     "knowledge_base",
     "notice_plugin",
+    "question_logs_statistics",
     "recommended_questions",
     "team_permissions",
     "workflow_overview",
@@ -33,6 +34,7 @@ REQUIRED_ACCEPTANCE_CASE_IDS = [
     "consult_miss_handoff",
     "sensitive_input_redaction",
     "team_permission_boundary",
+    "question_logs_statistics_review",
     "remote_plugin_chain_and_final_gate",
 ]
 FAKE_SCREENSHOT = png_screenshot()

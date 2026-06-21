@@ -3,7 +3,7 @@
   "product": {
     "name": "智服通学生服务中心智能体",
     "platform_url": "https://chat.dlut.edu.cn/",
-    "acceptance_goal": "证明智服通是面向学生服务中心业务的完整平台智能体应用，覆盖平台入口、知识库、插件、代码块、工作流、权限、安全和端到端用例。"
+    "acceptance_goal": "证明智服通是面向学生服务中心业务的完整平台智能体应用，覆盖平台入口、知识库、插件、代码块、工作流、权限、安全、日志统计和端到端用例。"
   },
   "sources": {
     "training_alignment": "docs/platform/training_alignment.json",
@@ -350,6 +350,42 @@
         "platform_readiness.py.release_safety"
       ],
       "owner_verification": "截图保存到 screenshots/08_team_permissions.png，提交前确认已脱敏。"
+    },
+    {
+      "id": "question_logs_statistics_review",
+      "role": "平台运营复核人",
+      "user_task": "检查问答日志、使用记录和统计分析页面，确认平台只展示脱敏摘要、事件计数和聚合统计。",
+      "training_requirements": [
+        "logs_statistics_and_audit",
+        "team_only_permissions",
+        "platform_evidence_package"
+      ],
+      "plugin_ids": [],
+      "workflow_intents": [],
+      "input_fixture": "进入平台问答日志、使用记录和统计分析页面，筛选演示期脱敏样例对话。",
+      "expected_user_outcome": [
+        "日志页面不展示手机号、学号、身份证号、邮箱、真实姓名或原始咨询全文。",
+        "统计分析只展示会话量、意图分布、命中/转人工等聚合数据。",
+        "截图和导出前已完成脱敏确认。"
+      ],
+      "risk_controls": [
+        "问答日志只用于质量复盘和安全运营。",
+        "统计分析不得暴露成员列表、学生身份信息或平台 Secret。",
+        "演示期只筛选脱敏样例对话。"
+      ],
+      "evidence_refs": [
+        "configuration_evidence.question_logs_statistics",
+        "acceptance_cases.question_logs_statistics_review",
+        "security_confirmations.no_sensitive_logs",
+        "security_confirmations.screenshots_redacted",
+        "security_confirmations.team_only_permissions"
+      ],
+      "automated_checks": [
+        "tests/test_audit_logging.py",
+        "tests/test_audit_report_export.py",
+        "remote_platform_smoke.py.audit_summary_requires_auditor"
+      ],
+      "owner_verification": "截图保存到 screenshots/15_question_logs_statistics.png，并在 notes 中说明日志和统计页面已脱敏。"
     },
     {
       "id": "remote_plugin_chain_and_final_gate",

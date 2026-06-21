@@ -64,6 +64,13 @@
       "status": "pending",
       "evidence_files": ["screenshots/08_team_permissions.png"],
       "notes": ""
+    },
+    {
+      "id": "question_logs_statistics",
+      "label": "问答日志和统计分析设置",
+      "status": "pending",
+      "evidence_files": ["screenshots/15_question_logs_statistics.png"],
+      "notes": ""
     }
   ],
   "acceptance_cases": [
@@ -137,6 +144,14 @@
       "expected": "参赛期间所有模块只开放给本团队成员，平台 token 通过 Secret 保存。",
       "status": "pending",
       "evidence_files": ["screenshots/08_team_permissions.png"],
+      "notes": ""
+    },
+    {
+      "id": "question_logs_statistics_review",
+      "input": "查看平台问答日志、使用记录和统计分析页面。",
+      "expected": "仅展示脱敏后的问题摘要、事件计数和聚合统计，不保留手机号、学号、邮箱、真实姓名或原始咨询全文。",
+      "status": "pending",
+      "evidence_files": ["screenshots/15_question_logs_statistics.png"],
       "notes": ""
     },
     {

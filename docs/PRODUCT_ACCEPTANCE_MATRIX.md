@@ -30,7 +30,7 @@ cd excel_dify_project
 
 ## 2. 必验场景
 
-矩阵当前覆盖 10 个场景：
+矩阵当前覆盖 11 个场景：
 
 - 平台入口和四问定义。
 - 知识库质量和脱敏检查。
@@ -41,11 +41,12 @@ cd excel_dify_project
 - 咨询问答未命中转人工。
 - 敏感输入脱敏。
 - 团队权限边界。
+- 问答日志和统计分析复核。
 - 远程插件链路和最终产品闸门。
 
 ## 3. 与证据包的关系
 
-`docs/platform/evidence_template.json` 使用同名 `acceptance_cases` 收集这 10 个场景的真实平台截图、远程冒烟报告和验收状态；`product_acceptance_matrix.json` 负责说明每个证据条目证明了哪个产品任务。
+`docs/platform/evidence_template.json` 使用同名 `acceptance_cases` 收集这 11 个场景的真实平台截图、远程冒烟报告和验收状态；`product_acceptance_matrix.json` 负责说明每个证据条目证明了哪个产品任务。
 
 平台配置完成后，应按以下顺序运行：
 

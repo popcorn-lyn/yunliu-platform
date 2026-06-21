@@ -302,7 +302,7 @@ def test_platform_readiness_accepts_complete_evidence(tmp_path):
 
     evidence_section = section_by_id(report, "platform_evidence")
     assert evidence_section["status"] == "pass"
-    assert evidence_section["checks"][0]["details"]["evidence_file_count"] == 15
+    assert evidence_section["checks"][0]["details"]["evidence_file_count"] == 16
     assert section_by_id(report, "remote_platform_smoke")["status"] == "pass"
     consistency_section = section_by_id(report, "remote_smoke_consistency")
     assert consistency_section["status"] == "pass"

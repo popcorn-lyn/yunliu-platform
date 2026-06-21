@@ -181,6 +181,10 @@
         {
           "path": "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
           "keywords": ["问答日志和统计分析", "安全边界"]
+        },
+        {
+          "path": "docs/platform/evidence_template.json",
+          "keywords": ["question_logs_statistics", "question_logs_statistics_review"]
         }
       ]
     },

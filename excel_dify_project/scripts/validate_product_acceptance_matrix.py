@@ -27,6 +27,7 @@ REQUIRED_CASE_IDS = {
     "consult_miss_handoff",
     "sensitive_input_redaction",
     "team_permission_boundary",
+    "question_logs_statistics_review",
     "remote_plugin_chain_and_final_gate",
 }
 
@@ -55,6 +56,7 @@ REQUIRED_EVIDENCE_REFS = {
     "configuration_evidence.consult_plugin",
     "configuration_evidence.workflow_overview",
     "configuration_evidence.team_permissions",
+    "configuration_evidence.question_logs_statistics",
     "acceptance_cases.product_scope_and_platform_entry",
     "acceptance_cases.knowledge_base_quality_review",
     "acceptance_cases.employment_analysis_happy_path",
@@ -64,6 +66,7 @@ REQUIRED_EVIDENCE_REFS = {
     "acceptance_cases.consult_miss_handoff",
     "acceptance_cases.sensitive_input_redaction",
     "acceptance_cases.team_permission_boundary",
+    "acceptance_cases.question_logs_statistics_review",
     "acceptance_cases.remote_plugin_chain_and_final_gate",
     "security_confirmations.team_only_permissions",
     "security_confirmations.api_token_stored_as_secret",

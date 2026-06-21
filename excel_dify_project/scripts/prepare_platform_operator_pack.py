@@ -351,13 +351,17 @@ def render_operator_task_checklist(
         {
             "id": "lock_permissions_and_secrets",
             "phase": "security_review",
-            "title": "确认团队权限、平台 Secret 和演示数据边界",
+            "title": "确认团队权限、平台 Secret、日志统计和演示数据边界",
             "owner": "security_reviewer",
             "required": True,
             "status": task_status(
                 evidence_report,
-                configuration_ids=["team_permissions"],
-                acceptance_case_ids=["team_permission_boundary", "sensitive_input_redaction"],
+                configuration_ids=["team_permissions", "question_logs_statistics"],
+                acceptance_case_ids=[
+                    "team_permission_boundary",
+                    "sensitive_input_redaction",
+                    "question_logs_statistics_review",
+                ],
                 security_confirmation_ids=[
                     "team_only_permissions",
                     "api_token_stored_as_secret",
@@ -371,8 +375,12 @@ def render_operator_task_checklist(
                 "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
             ],
             "evidence": {
-                "configuration_ids": ["team_permissions"],
-                "acceptance_case_ids": ["team_permission_boundary", "sensitive_input_redaction"],
+                "configuration_ids": ["team_permissions", "question_logs_statistics"],
+                "acceptance_case_ids": [
+                    "team_permission_boundary",
+                    "sensitive_input_redaction",
+                    "question_logs_statistics_review",
+                ],
                 "security_confirmation_ids": [
                     "team_only_permissions",
                     "api_token_stored_as_secret",
@@ -382,14 +390,18 @@ def render_operator_task_checklist(
                 ],
                 "evidence_files": evidence_files_for(
                     evidence_report,
-                    configuration_ids=["team_permissions"],
-                    acceptance_case_ids=["team_permission_boundary", "sensitive_input_redaction"],
+                    configuration_ids=["team_permissions", "question_logs_statistics"],
+                    acceptance_case_ids=[
+                        "team_permission_boundary",
+                        "sensitive_input_redaction",
+                        "question_logs_statistics_review",
+                    ],
                 ),
             },
             "commands": [
                 "./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json",
             ],
-            "next_action": "确认发布范围仅团队成员、截图已脱敏、演示只使用 sample_data。",
+            "next_action": "确认发布范围仅团队成员、问答日志和统计分析只展示脱敏摘要与聚合数据、截图已脱敏、演示只使用 sample_data。",
         },
         {
             "id": "run_remote_smoke",

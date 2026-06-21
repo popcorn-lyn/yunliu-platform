@@ -112,6 +112,10 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     workflow_task = next(task for task in checklist["tasks"] if task["id"] == "configure_workflow_and_code_blocks")
     assert "docs/dify/workflow_blueprint.json" in workflow_task["source_docs"]
     assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
+    security_task = next(task for task in checklist["tasks"] if task["id"] == "lock_permissions_and_secrets")
+    assert "question_logs_statistics" in security_task["evidence"]["configuration_ids"]
+    assert "question_logs_statistics_review" in security_task["evidence"]["acceptance_case_ids"]
+    assert "统计分析" in security_task["next_action"]
     remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
     assert "operational_surfaces_require_token" in remote_task["next_action"]
     assert "download_endpoint_requires_token" in remote_task["next_action"]
