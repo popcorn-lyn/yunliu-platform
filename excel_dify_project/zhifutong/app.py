@@ -44,6 +44,7 @@ from .employment import (
 )
 from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
+from .publication import build_brief_publication_approval, build_notice_publication_approval
 from .resource_registry import (
     load_generated_file_registry,
     prune_missing_generated_files,
@@ -407,6 +408,59 @@ def chart_data_for_api(chart_data: pd.DataFrame) -> dict:
     return result
 
 
+def redact_notice_package(notice_package: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Redact user-supplied notice text and metadata before returning them."""
+
+    result = dict(notice_package)
+    text_redaction = guard_llm_prompt(str(result.get("text", "")))
+    result["text"] = text_redaction["text"]
+
+    metadata = dict(result.get("metadata") or {})
+    metadata_redaction_fields: dict[str, dict[str, Any]] = {}
+    for field in ("topic", "audience", "deadline"):
+        guarded_value = guard_llm_prompt(str(metadata.get(field, "")))
+        metadata[field] = guarded_value["text"]
+        metadata_redaction_fields[field] = guarded_value["redaction"]
+    result["metadata"] = metadata
+
+    contains_sensitive_data = bool(
+        text_redaction["redaction"].get("contains_sensitive_data")
+        or any(item.get("contains_sensitive_data") for item in metadata_redaction_fields.values())
+    )
+    redacted_fields = sorted(
+        {
+            field
+            for item in [text_redaction["redaction"], *metadata_redaction_fields.values()]
+            for field in item.get("redacted_fields", [])
+        }
+    )
+    redaction_summary = {
+        "contains_sensitive_data": contains_sensitive_data,
+        "action": "redacted" if contains_sensitive_data else "none",
+        "redacted_fields": redacted_fields,
+        "text": text_redaction["redaction"],
+        "metadata": metadata_redaction_fields,
+    }
+    return result, redaction_summary
+
+
+def combine_notice_prompt_redaction(prompt_redaction: dict[str, Any], notice_redaction: dict[str, Any]) -> dict[str, Any]:
+    if not notice_redaction.get("contains_sensitive_data"):
+        return prompt_redaction
+    redacted_fields = sorted(
+        set(prompt_redaction.get("redacted_fields", []))
+        | set(notice_redaction.get("redacted_fields", []))
+    )
+    return {
+        **prompt_redaction,
+        "contains_sensitive_data": True,
+        "action": "redacted",
+        "redacted_fields": redacted_fields,
+        "types": redacted_fields,
+        "source_notice_redaction": notice_redaction,
+    }
+
+
 @app.get("/api/status")
 async def api_status():
     return {
@@ -728,6 +782,10 @@ async def review_brief(request: Request, _: None = Depends(require_api_token)):
 
     quality_checks = check_brief_quality_against_fragments(brief_text, normalized_fragments)
     review_summary = build_brief_review_summary(quality_checks)
+    publication_approval = build_brief_publication_approval(
+        brief_review_summary=review_summary,
+        reviewer_confirmed=bool(data.get("reviewer_confirmed")),
+    )
     audit_event(
         "brief.review",
         request=request,
@@ -736,6 +794,8 @@ async def review_brief(request: Request, _: None = Depends(require_api_token)):
         checked=review_summary["checked"],
         failed=review_summary["failed"],
         needs_revision=review_summary["needs_revision"],
+        publish_allowed=publication_approval["publish_allowed"],
+        publication_status=publication_approval["status"],
     )
 
     return {
@@ -743,6 +803,7 @@ async def review_brief(request: Request, _: None = Depends(require_api_token)):
         "review_agent": BRIEF_REVIEW_AGENT_NAME,
         "brief_quality_checks": quality_checks,
         "brief_review_summary": review_summary,
+        "publication_approval": publication_approval,
     }
 
 
@@ -795,6 +856,10 @@ async def polish_brief(request: Request, _: None = Depends(require_api_token)):
             **build_brief_review_summary(quality_checks),
             "quality_checks": quality_checks,
         }
+        publication_approval = build_brief_publication_approval(
+            brief_review_summary=review,
+            reviewer_confirmed=False,
+        )
         audit_event(
             "brief.polish.success",
             request=request,
@@ -803,9 +868,11 @@ async def polish_brief(request: Request, _: None = Depends(require_api_token)):
             checked=review["checked"],
             failed=review["failed"],
             needs_revision=review["needs_revision"],
+            publish_allowed=publication_approval["publish_allowed"],
+            publication_status=publication_approval["status"],
             llm_prompt_redaction=guarded_prompt["redaction"],
         )
-        return {"status": "success", "polished": polished, "review": review}
+        return {"status": "success", "polished": polished, "review": review, "publication_approval": publication_approval}
     except Exception as exc:
         audit_event(
             "brief.polish.error",
@@ -830,8 +897,18 @@ async def generate_notice(request: Request, _: None = Depends(require_api_token)
         deadline=data.get("deadline", ""),
         notice_type=data.get("notice_type", ""),
     )
+    notice_package, notice_redaction = redact_notice_package(notice_package)
     notice_text = notice_package["text"]
     guarded_notice_prompt = guard_llm_prompt(build_notice_polish_prompt(notice_text, notice_package))
+    llm_prompt_redaction = combine_notice_prompt_redaction(guarded_notice_prompt["redaction"], notice_redaction)
+    publication_approval = build_notice_publication_approval(
+        notice_text=notice_text,
+        notice_metadata=notice_package["metadata"],
+        notice_template=notice_package["template"],
+        text_redaction=notice_redaction["text"],
+        metadata_redaction=notice_redaction,
+        reviewer_confirmed=False,
+    )
     # 通知润色已迁移到按需端点 POST /notice/polish（前端透传 llm_prompt）。
     # notice/generate 不再同步调 DeepSeek，恢复秒级响应。
     audit_event(
@@ -841,7 +918,10 @@ async def generate_notice(request: Request, _: None = Depends(require_api_token)
         notice_type=notice_package["notice_type"],
         template_id=notice_package["template"].get("id"),
         template_fallback=notice_package["template"].get("fallback"),
-        llm_prompt_redaction=guarded_notice_prompt["redaction"],
+        publish_allowed=publication_approval["publish_allowed"],
+        publication_status=publication_approval["status"],
+        notice_redaction=notice_redaction,
+        llm_prompt_redaction=llm_prompt_redaction,
     )
 
     return {
@@ -850,8 +930,52 @@ async def generate_notice(request: Request, _: None = Depends(require_api_token)
         "notice_template": notice_package["template"],
         "notice_metadata": notice_package["metadata"],
         "notice_text": notice_text,
+        "notice_redaction": notice_redaction,
+        "publication_approval": publication_approval,
         "llm_prompt": guarded_notice_prompt["text"],
-        "llm_prompt_redaction": guarded_notice_prompt["redaction"],
+        "llm_prompt_redaction": llm_prompt_redaction,
+    }
+
+
+@app.post("/notice/review")
+async def review_notice(request: Request, _: None = Depends(require_api_token)):
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+
+    notice_text = data.get("notice_text")
+    if not isinstance(notice_text, str) or not notice_text.strip():
+        audit_event("notice.review.invalid", request=request, status_code=400)
+        return public_error("请提供需要审核的通知正文 notice_text。", status_code=400)
+
+    notice_metadata = data.get("notice_metadata") if isinstance(data.get("notice_metadata"), dict) else {}
+    notice_template = data.get("notice_template") if isinstance(data.get("notice_template"), dict) else {}
+    text_redaction = guard_llm_prompt(notice_text)["redaction"]
+    metadata_redaction = {
+        key: guard_llm_prompt(str(value))["redaction"]
+        for key, value in notice_metadata.items()
+        if key in {"topic", "audience", "deadline"}
+    }
+    publication_approval = build_notice_publication_approval(
+        notice_text=notice_text,
+        notice_metadata=notice_metadata,
+        notice_template=notice_template,
+        text_redaction=text_redaction,
+        metadata_redaction={"metadata": metadata_redaction},
+        reviewer_confirmed=bool(data.get("reviewer_confirmed")),
+    )
+    audit_event(
+        "notice.review",
+        request=request,
+        status_code=200,
+        publish_allowed=publication_approval["publish_allowed"],
+        publication_status=publication_approval["status"],
+        check_count=len(publication_approval["checks"]),
+    )
+    return {
+        "status": "success",
+        "publication_approval": publication_approval,
     }
 
 

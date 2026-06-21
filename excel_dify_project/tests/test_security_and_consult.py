@@ -365,6 +365,7 @@ def test_platform_plugin_and_prompt_endpoints_require_token_when_configured(tmp_
 
     requests = [
         ("post", "/notice/generate", {"json": {"topic": "就业数据核查"}}),
+        ("post", "/notice/review", {"json": {"notice_text": "关于就业数据核查的通知。"}}),
         ("post", "/consult/ask", {"json": {"question": "推荐表怎么补办？"}}),
         ("post", "/brief/review", {"json": {"brief_text": "本次统计共 1 人。", "expected_fragments": []}}),
         ("post", "/brief/polish", {"json": {"prompt": "请润色这份简报。", "expected_fragments": []}}),

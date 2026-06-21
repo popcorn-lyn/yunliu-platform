@@ -189,6 +189,8 @@
 | `notice_metadata.deadline` | `notice_deadline_resolved` |
 | `notice_metadata.generated_at` | `notice_generated_at` |
 | `notice_text` | `notice_text` |
+| `notice_redaction` | `notice_redaction` |
+| `publication_approval` | `notice_publication_approval` |
 | `llm_prompt` | `notice_llm_prompt` |
 
 失败分支：
@@ -200,6 +202,7 @@
 | `notice_template_fallback == true` | `human_material_publish_review` |
 | `notice_deadline_resolved` 为空或为默认兜底值 | `human_material_publish_review` |
 | `notice_topic_resolved`、`notice_audience_resolved` 任一为空 | `human_material_publish_review` |
+| `publication_approval.publish_allowed == false` | `human_material_publish_review` |
 
 ## 5. LLM 节点输入输出
 
@@ -426,6 +429,7 @@
 | `notice_status == "success"` 且元数据完整 | `llm_notice_polisher` |
 | `notice_template_fallback == true` | `human_material_publish_review` |
 | 截止时间、对象、事项为空或为默认兜底值 | `human_material_publish_review` |
+| `publication_approval.publish_allowed == false` | `human_material_publish_review` |
 | `llm_material_review_agent.review_status != "pass"` | `human_material_publish_review` |
 
 ## 7. 失败分支

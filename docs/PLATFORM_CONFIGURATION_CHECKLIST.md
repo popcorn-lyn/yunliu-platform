@@ -136,6 +136,8 @@
 | `notice_type` | `notice_type_resolved` |
 | `notice_template` | `notice_template` |
 | `notice_metadata` | `notice_metadata` |
+| `notice_redaction` | `notice_redaction` |
+| `publication_approval` | `notice_publication_approval` |
 | `llm_prompt` | `notice_llm_prompt` |
 | `llm_prompt_redaction` | `notice_prompt_redaction` |
 

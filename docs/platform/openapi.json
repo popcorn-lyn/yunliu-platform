@@ -272,7 +272,9 @@
           "notice_text",
           "notice_type",
           "notice_template",
-          "notice_metadata"
+          "notice_metadata",
+          "notice_redaction",
+          "publication_approval"
         ],
         "properties": {
           "status": {"type": "string"},
@@ -280,6 +282,8 @@
           "notice_type": {"type": "string"},
           "notice_template": {"type": "object"},
           "notice_metadata": {"type": "object"},
+          "notice_redaction": {"type": "object"},
+          "publication_approval": {"type": "object"},
           "llm_prompt": {"type": "string"},
           "llm_prompt_redaction": {"type": "object"}
         }

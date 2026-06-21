@@ -91,6 +91,7 @@
         "human_review_conditions": [
           "notice_template_fallback == true",
           "deadline_confirmed == false",
+          "publish_allowed == false",
           "notice_prompt_redaction.contains_sensitive_data == true"
         ]
       },
@@ -122,7 +123,7 @@
       "id": "normalize_notice_metadata",
       "language": "php",
       "path": "docs/platform/code_blocks/normalize_notice_metadata.php",
-      "purpose": "整理通知生成插件返回的元数据，判断截止时间和模板是否需要人工确认。"
+      "purpose": "整理通知生成插件返回的元数据和发布审批状态，判断截止时间、模板、脱敏或发布闸门是否需要人工确认。"
     },
     {
       "id": "decide_consult_handoff",

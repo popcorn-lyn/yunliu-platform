@@ -30,6 +30,7 @@ def test_defense_script_contains_timed_sections_and_security_answers():
     assert "7:30-8:00" in content
     assert "现场追问速答" in content
     assert "API token" in content
+    assert "publication_approval.publish_allowed" in content
     assert "审计" in content
     assert "不会。核心数字来自后端确定性统计" in content
 

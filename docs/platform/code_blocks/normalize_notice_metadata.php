@@ -7,6 +7,8 @@ function nested_value($payload, $key, $default = null) {
 
 $metadata = nested_value($payload, 'notice_metadata', []);
 $template = nested_value($payload, 'notice_template', []);
+$approval = nested_value($payload, 'publication_approval', []);
+$noticeRedaction = nested_value($payload, 'notice_redaction', []);
 $redaction = nested_value($payload, 'notice_prompt_redaction', nested_value($payload, 'llm_prompt_redaction', []));
 
 $topic = trim((string) ($metadata['topic'] ?? nested_value($payload, 'topic', '')));
@@ -16,8 +18,13 @@ $noticeType = trim((string) nested_value($payload, 'notice_type_resolved', neste
 
 $deadlineConfirmed = $deadline !== '';
 $templateFallback = (bool) ($template['fallback'] ?? false);
-$containsSensitive = (bool) ($redaction['contains_sensitive_data'] ?? false);
-$humanReviewRequired = !$deadlineConfirmed || $templateFallback || $containsSensitive;
+$containsSensitive = (bool) (
+    ($noticeRedaction['contains_sensitive_data'] ?? false)
+    || ($redaction['contains_sensitive_data'] ?? false)
+);
+$publishAllowed = (bool) ($approval['publish_allowed'] ?? false);
+$publicationStatus = trim((string) ($approval['status'] ?? 'review_required'));
+$humanReviewRequired = !$deadlineConfirmed || $templateFallback || $containsSensitive || !$publishAllowed;
 
 $result = [
     'notice_status' => nested_value($payload, 'notice_status', nested_value($payload, 'status', 'unknown')),
@@ -28,10 +35,12 @@ $result = [
     'deadline_confirmed' => $deadlineConfirmed,
     'notice_template_fallback' => $templateFallback,
     'contains_sensitive_data' => $containsSensitive,
+    'publication_status' => $publicationStatus,
+    'publish_allowed' => $publishAllowed,
     'human_review_required' => $humanReviewRequired,
     'review_reason' => $humanReviewRequired
-        ? '通知元数据、模板或脱敏状态需要人工确认。'
-        : '通知元数据完整，可进入润色和发布前复核。'
+        ? '通知元数据、模板、脱敏状态或发布审批需要人工确认。'
+        : '通知元数据完整且发布审批通过。'
 ];
 
 echo json_encode($result, JSON_UNESCAPED_UNICODE);

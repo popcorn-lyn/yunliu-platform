@@ -142,6 +142,9 @@ Dify 节点必须遵守以下规则：
 | `notice_metadata.deadline` | `notice_deadline_resolved` | string | 实际截止时间 |
 | `notice_metadata.generated_at` | `notice_generated_at` | string | 生成时间 |
 | `notice_text` | `notice_text` | string | 通知确定性初稿 |
+| `notice_redaction.contains_sensitive_data` | `notice_contains_sensitive_data` | boolean | 通知正文或元数据是否发生脱敏 |
+| `publication_approval.status` | `notice_publication_status` | string | `review_required`、`approved` 或 `blocked` |
+| `publication_approval.publish_allowed` | `notice_publish_allowed` | boolean | 是否允许进入正式发布 |
 | `llm_prompt` | `notice_llm_prompt` | string | 已脱敏扫描的通知润色 LLM 输入 |
 | `llm_prompt_redaction` | `notice_prompt_redaction` | object | 通知 Prompt 脱敏结果 |
 
@@ -151,6 +154,7 @@ Dify 节点必须遵守以下规则：
 | --- | --- |
 | `notice_template_fallback == true` | 提示用户确认通知类型是否正确 |
 | `notice_deadline_resolved` 为空或为默认值 | 要求人工确认截止时间 |
+| `notice_publish_allowed == false` | 停止正式发布，展示 `publication_approval.next_action` |
 | `notice_status == "success"` | 展示通知初稿，可进入 LLM 润色 |
 
 ### 5. 通知 LLM 节点约束
@@ -247,9 +251,10 @@ Dify 通常不需要直接解析 `/download/{filename}` 的二进制响应，只
 4. LLM 节点：仅润色 `brief_text`，并执行数字一致性约束。
 5. HTTP 节点：调用 `/notice/generate`，生成学院核查或催报通知。
 6. LLM 节点：仅润色 `notice_text`，保留事项、对象和截止时间。
-7. HTTP 节点：调用 `/consult/ask`，回答学生咨询。
-8. 条件节点：根据 `retrieval_status`、`handoff_required` 和 `redaction_action` 判断直接答复或转人工。
-9. 结束节点：返回简报摘要、质量提醒、通知初稿、咨询答复、统计表下载链接和简报下载链接。
+7. HTTP 节点：调用 `/notice/review`，只有 `publication_approval.publish_allowed=true` 才允许进入正式发布。
+8. HTTP 节点：调用 `/consult/ask`，回答学生咨询。
+9. 条件节点：根据 `retrieval_status`、`handoff_required` 和 `redaction_action` 判断直接答复或转人工。
+10. 结束节点：返回简报摘要、质量提醒、通知初稿、发布审批状态、咨询答复、统计表下载链接和简报下载链接。
 
 ## 七、审核节点检查项
 
@@ -265,6 +270,7 @@ Dify 通常不需要直接解析 `/download/{filename}` 的二进制响应，只
 - 通知对象、事项、截止时间是否与 `notice_metadata` 一致。
 - 是否新增未提供的电话、地点、联系人或附件名。
 - 是否符合通知类型的基本文风。
+- `publication_approval.publish_allowed` 是否为 `true`；为 `false` 时不得正式发布。
 
 咨询审核：
 

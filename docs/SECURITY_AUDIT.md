@@ -65,6 +65,9 @@
 | `auth.failed` | token 缺失、无效或签名身份上下文校验失败 | `status_code`、安全原因枚举 | 不记录 token、Cookie、Authorization 头或签名密钥 |
 | `consult.ask` | 咨询知识库命中、未命中或脱敏 | `status`、`retrieval_status`、`handoff_required`、`redaction`、`source_count` | 不记录咨询问题全文，只记录命中状态和敏感类型 |
 | `consult.empty_question` | 咨询问题为空 | `status_code` | 不记录请求正文 |
+| `notice.generate` | 生成通知初稿和发布审批状态 | `notice_type`、`template_id`、`publication_status`、`publish_allowed`、`notice_redaction` | 不记录未脱敏的通知事项、对象、截止时间或正文 |
+| `notice.review` | 通知正式发布前复核 | `publication_status`、`publish_allowed`、`check_count` | 不记录通知正文原文 |
+| `brief.review` | 简报数字、附件和发布审批复核 | `checked`、`failed`、`needs_revision`、`publication_status`、`publish_allowed` | 不记录简报全文 |
 | `sample_data.download` | 样例数据下载 | `metadata.file` | 样例也按下载事件留痕 |
 | `sample_data.download_missing` | 样例数据缺失 | `status_code` | 不记录本地绝对路径 |
 | `outputs.cleanup` | 启动或定时清理过期输出 | `removed_count` | 不记录被清理文件的完整路径或原始敏感文件名 |

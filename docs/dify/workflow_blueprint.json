@@ -664,6 +664,8 @@
         "notice_metadata.deadline": "notice_deadline_resolved",
         "notice_metadata.generated_at": "notice_generated_at",
         "notice_text": "notice_text",
+        "notice_redaction": "notice_redaction",
+        "publication_approval": "notice_publication_approval",
         "llm_prompt": "notice_llm_prompt",
         "llm_prompt_redaction": "notice_prompt_redaction"
       },
@@ -690,7 +692,7 @@
       "app": "material_generation_assistant",
       "branches": [
         {
-          "when": "notice_template_fallback == true || notice_topic_resolved is empty || notice_audience_resolved is empty || notice_deadline_resolved is empty",
+          "when": "notice_template_fallback == true || notice_topic_resolved is empty || notice_audience_resolved is empty || notice_deadline_resolved is empty || notice_publication_approval.publish_allowed == false",
           "to": "human_material_publish_review"
         },
         {
@@ -777,11 +779,12 @@
       "id": "human_material_publish_review",
       "type": "human_review",
       "app": "material_generation_assistant",
-      "description": "通知材料发布前人工确认；模板兜底、元数据缺失或审核失败时必须复核。",
+      "description": "通知材料发布前人工确认；模板兜底、元数据缺失、发布审批未通过或审核失败时必须复核。",
       "review_payload": [
         "notice_text",
         "llm_notice_polisher.notice_body",
         "llm_material_review_agent",
+        "notice_publication_approval",
         "notice_topic_resolved",
         "notice_audience_resolved",
         "notice_deadline_resolved",
@@ -796,6 +799,7 @@
         "llm_notice_polisher.notice_title",
         "llm_notice_polisher.notice_body",
         "llm_material_review_agent.review_status",
+        "notice_publication_approval.status",
         "notice_template_name"
       ]
     },
@@ -970,7 +974,7 @@
     {
       "from": "cond_notice_metadata_gate",
       "to": "human_material_publish_review",
-      "condition": "notice_template_fallback == true || metadata_missing"
+      "condition": "notice_template_fallback == true || metadata_missing || notice_publication_approval.publish_allowed == false"
     },
     {
       "from": "cond_notice_metadata_gate",

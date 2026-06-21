@@ -826,6 +826,27 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
     "generated_at": "2026-06-15T10:30:00"
   },
   "notice_text": "关于开展报送2026届毕业生就业进展数据核查工作的通知...",
+  "notice_redaction": {
+    "contains_sensitive_data": false,
+    "action": "none",
+    "redacted_fields": []
+  },
+  "publication_approval": {
+    "schema_version": "zhifutong.publication_approval.v1",
+    "status": "review_required",
+    "publish_allowed": false,
+    "reviewer_confirmed": false,
+    "checks": [
+      {
+        "id": "human_review",
+        "label": "人工复核",
+        "status": "pending",
+        "severity": "high",
+        "message": "正式发布前必须由负责老师确认。"
+      }
+    ],
+    "next_action": "由负责老师人工复核后再确认发布。"
+  },
   "llm_prompt": "请将以下通知初稿润色为高校行政通知文风...",
   "llm_prompt_redaction": {
     "contains_sensitive_data": false,
@@ -840,8 +861,54 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 - `notice_text`：确定性通知初稿。
 - `notice_type`、`notice_template`：模板类型和元信息，用于 Dify 分支和前端展示。
 - `notice_metadata`：事项、对象、截止时间和生成时间，便于审核节点校验。
+- `notice_redaction`：通知正文和元数据的脱敏摘要；如果发生脱敏，发布前必须人工确认。
+- `publication_approval`：发布审批闸门，`publish_allowed=false` 时不得直接发布或作为正式口径回复。
 - `llm_prompt`：已做敏感信息扫描和脱敏的通知润色 LLM 节点输入。
 - `llm_prompt_redaction`：通知 Prompt 脱敏结果，只返回是否命中、处理动作和敏感类型，不返回原始敏感值。
+
+## 10.1 POST /notice/review
+
+用于对通知正文做正式发布前复核。该接口不重新生成通知，只校验正文是否保留事项、对象和截止时间，是否存在模板回退或敏感信息脱敏，以及是否已经由负责老师确认。
+
+### 请求
+
+```json
+{
+  "notice_text": "关于开展就业数据核查工作的通知...",
+  "notice_metadata": {
+    "topic": "就业数据核查",
+    "audience": "各学院",
+    "deadline": "6月20日"
+  },
+  "notice_template": {
+    "id": "notice.check.v1",
+    "fallback": false
+  },
+  "reviewer_confirmed": true
+}
+```
+
+### 成功响应
+
+```json
+{
+  "status": "success",
+  "publication_approval": {
+    "schema_version": "zhifutong.publication_approval.v1",
+    "status": "approved",
+    "publish_allowed": true,
+    "reviewer_confirmed": true,
+    "checks": [],
+    "next_action": "可进入正式发布或平台回复环节。"
+  }
+}
+```
+
+审批状态：
+
+- `approved`：全部校验通过且 `reviewer_confirmed=true`，可进入正式发布。
+- `review_required`：没有阻断项，但仍缺人工确认或存在模板回退、敏感信息脱敏等需复核项。
+- `blocked`：事项、对象、截止时间缺失或正文不一致，或简报审核失败；不得发布。
 
 ### 失败响应
 

@@ -90,16 +90,20 @@
         {"field": "notice_type", "variable": "notice_type_resolved", "type": "string", "required": true},
         {"field": "notice_template", "variable": "notice_template", "type": "object", "required": true},
         {"field": "notice_metadata", "variable": "notice_metadata", "type": "object", "required": true},
+        {"field": "notice_redaction", "variable": "notice_redaction", "type": "object", "required": true},
+        {"field": "publication_approval", "variable": "notice_publication_approval", "type": "object", "required": true},
         {"field": "llm_prompt", "variable": "notice_llm_prompt", "type": "string", "required": false},
         {"field": "llm_prompt_redaction", "variable": "notice_prompt_redaction", "type": "object", "required": false}
       ],
       "success_condition": "notice_status == 'success'",
       "branch_hints": [
         {"condition": "notice_template.fallback == true", "target": "human_material_review"},
-        {"condition": "notice_metadata.deadline is empty", "target": "human_material_review"}
+        {"condition": "notice_metadata.deadline is empty", "target": "human_material_review"},
+        {"condition": "publication_approval.publish_allowed == false", "target": "human_material_review"}
       ],
       "privacy": [
         "Do not let LLM nodes add contacts, phone numbers, locations, attachments, or policy basis not present in inputs.",
+        "Do not publish notices unless publication_approval.publish_allowed is true.",
         "Use llm_prompt_redaction to decide whether to show a redaction notice."
       ]
     },

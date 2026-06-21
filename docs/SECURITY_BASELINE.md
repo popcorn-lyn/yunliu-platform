@@ -56,7 +56,7 @@
 | `ZHIFUTONG_AUDIT_LOG_PATH` | `logs/audit.log` | JSONL 审计日志路径，默认位于 Git 忽略目录 |
 | `ZHIFUTONG_AUDIT_RETENTION_DAYS` | `30` | 审计 JSONL 行默认保留 30 天，服务启动时清理过期行 |
 
-阶段 0/1 当前代码已经消费上传限制、调试错误、CORS、历史输出、API token、原始明细导出、输出 TTL、质量报告和公式注入转义等能力；阶段 3 已覆盖咨询问答进入外部 LLM 前的脱敏扫描；阶段 6 已接入简报/通知 LLM Prompt 出口脱敏、基础 JSONL 审计日志、审计查询、审计摘要报表、审计留存清理、演示级 RBAC、签名身份上下文、学院行级分析授权和文件级资源范围授权雏形；学校统一身份源、正式角色生命周期、持久化资源授权策略和通知/简报发布审批仍是后续阶段工作。
+阶段 0/1 当前代码已经消费上传限制、调试错误、CORS、历史输出、API token、原始明细导出、输出 TTL、质量报告和公式注入转义等能力；阶段 3 已覆盖咨询问答进入外部 LLM 前的脱敏扫描；阶段 6 已接入简报/通知 LLM Prompt 出口脱敏、发布审批闸门、基础 JSONL 审计日志、审计查询、审计摘要报表、审计留存清理、演示级 RBAC、签名身份上下文、学院行级分析授权和文件级资源范围授权雏形；学校统一身份源、正式角色生命周期和持久化资源授权策略仍是后续阶段工作。
 
 ## 4. P0 风险
 
@@ -172,6 +172,8 @@ Dify/LLM 节点必须遵守：
 - [x] 当前简报、通知和咨询 Prompt 进入外部 LLM 前经过脱敏扫描。
 - [x] 咨询问答进入外部 LLM 前经过脱敏扫描，命中手机号、学号、身份证号或邮箱时只输出脱敏文本。
 - [x] 简报审核节点校验数字与 `/excel/analyze` 返回字段一致，`/brief/review` 和 `/brief/polish` 均有篡改数字回归测试。
+- [x] `/brief/review`、`/brief/polish`、`/notice/generate` 和 `/notice/review` 返回 `publication_approval`，正式发布必须满足 `publish_allowed=true`。
+- [x] 通知正文、元数据和通知 LLM Prompt 返回前都会脱敏；如发生脱敏或模板回退，发布审批闸门会要求人工复核。
 - [x] 咨询回答必须带来源文件、章节标题和引用片段。
 - [x] 咨询未命中必须返回 `retrieval_status=not_found`、空引用和 `handoff_required=true`。
 - [x] 咨询引用片段经过敏感信息扫描，不向前端或 Dify 暴露原始学生个人信息。

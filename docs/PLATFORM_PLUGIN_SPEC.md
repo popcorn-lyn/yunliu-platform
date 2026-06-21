@@ -118,6 +118,8 @@ Content-Type: application/json
 | `notice_type` | `notice_type_resolved` | 实际通知类型 |
 | `notice_template` | `notice_template` | 模板信息 |
 | `notice_metadata` | `notice_metadata` | 事项、对象、截止时间 |
+| `notice_redaction` | `notice_redaction` | 通知正文和元数据脱敏摘要 |
+| `publication_approval` | `notice_publication_approval` | 发布审批状态和阻断/复核原因 |
 | `llm_prompt` | `notice_llm_prompt` | 已脱敏扫描的润色 Prompt |
 | `llm_prompt_redaction` | `notice_prompt_redaction` | Prompt 脱敏结果 |
 
@@ -127,6 +129,7 @@ Content-Type: application/json
 | --- | --- |
 | `notice_template.fallback == true` | 人工材料审核 |
 | `notice_metadata.deadline` 为空 | 人工材料审核 |
+| `publication_approval.publish_allowed == false` | 人工材料审核，不得正式发布 |
 | `notice_prompt_redaction.contains_sensitive_data == true` | 展示已脱敏提示 |
 
 ### 4.4 LLM 边界
