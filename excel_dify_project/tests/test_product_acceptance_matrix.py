@@ -103,6 +103,7 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
             "remote_platform_smoke.py.operational_surfaces_require_token",
             "remote_platform_smoke.py.download_endpoint_requires_token",
             "remote_platform_smoke.py.audit_events_requires_auditor",
+            "remote_platform_smoke.py.notice_sensitive_redaction",
             "remote_platform_smoke.py.consult_sensitive_redaction",
         }
     ]
@@ -116,4 +117,5 @@ def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_pat
     assert any("operational_surfaces_require_token" in error for error in errors)
     assert any("download_endpoint_requires_token" in error for error in errors)
     assert any("audit_events_requires_auditor" in error for error in errors)
+    assert any("notice_sensitive_redaction" in error for error in errors)
     assert any("consult_sensitive_redaction" in error for error in errors)

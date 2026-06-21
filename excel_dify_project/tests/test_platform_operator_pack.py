@@ -100,9 +100,11 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "operational_surfaces_require_token" in remote_task["next_action"]
     assert "download_endpoint_requires_token" in remote_task["next_action"]
     assert "audit_events_requires_auditor" in remote_task["next_action"]
+    assert "notice_sensitive_redaction" in remote_task["next_action"]
     assert "consult_sensitive_redaction" in remote_task["next_action"]
     assert "/download/{filename}" in remote_task["next_action"]
     assert "/audit/events" in remote_task["next_action"]
+    assert "通知" in remote_task["next_action"]
     assert "敏感" in remote_task["next_action"]
     for protected_path in ("/files", "/docs", "/redoc", "/openapi.json"):
         assert protected_path in remote_task["next_action"]
@@ -141,10 +143,12 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "operational_surfaces_require_token" in checklist_md
     assert "download_endpoint_requires_token" in checklist_md
     assert "audit_events_requires_auditor" in checklist_md
+    assert "notice_sensitive_redaction" in checklist_md
     assert "consult_sensitive_redaction" in checklist_md
     assert "/openapi.json" in checklist_md
     assert "/download/{filename}" in checklist_md
     assert "/audit/events" in checklist_md
+    assert "通知" in checklist_md
     assert "敏感" in checklist_md
 
     readme = (output_dir / "README.md").read_text(encoding="utf-8")

@@ -61,7 +61,7 @@ OPERATIONAL_SURFACE_PATHS = {
     "redoc": "/redoc",
     "openapi_json": "/openapi.json",
 }
-CONSULT_SENSITIVE_EXPECTED_TYPES = {"phone", "student_id"}
+SENSITIVE_INPUT_EXPECTED_TYPES = {"phone", "student_id"}
 
 
 class FrontendReferenceParser(HTMLParser):
@@ -353,15 +353,29 @@ def payload_sensitive_finding_types(payload: dict[str, Any]) -> list[str]:
     return detect_sensitive_text(serialized)
 
 
-def consult_sensitive_redaction_ok(payload: dict[str, Any], sensitive_types: list[str]) -> bool:
-    redaction = payload.get("redaction")
+def redaction_contains_expected_types(redaction: Any) -> bool:
     redacted_fields = redaction.get("redacted_fields") if isinstance(redaction, dict) else []
+    return (
+        isinstance(redaction, dict)
+        and redaction.get("contains_sensitive_data") is True
+        and SENSITIVE_INPUT_EXPECTED_TYPES <= set(redacted_fields if isinstance(redacted_fields, list) else [])
+    )
+
+
+def notice_sensitive_redaction_ok(payload: dict[str, Any], sensitive_types: list[str]) -> bool:
+    return (
+        payload.get("status") == "success"
+        and bool(payload.get("notice_text"))
+        and redaction_contains_expected_types(payload.get("notice_redaction"))
+        and not sensitive_types
+    )
+
+
+def consult_sensitive_redaction_ok(payload: dict[str, Any], sensitive_types: list[str]) -> bool:
     return (
         payload.get("status") in {"success", "not_found"}
         and payload.get("retrieval_status") in {"hit", "partial", "not_found", "blocked"}
-        and isinstance(redaction, dict)
-        and redaction.get("contains_sensitive_data") is True
-        and CONSULT_SENSITIVE_EXPECTED_TYPES <= set(redacted_fields if isinstance(redacted_fields, list) else [])
+        and redaction_contains_expected_types(payload.get("redaction"))
         and not sensitive_types
     )
 
@@ -596,6 +610,51 @@ def run_remote_smoke(
             {
                 "notice_type": notice_payload.get("notice_type"),
                 "has_llm_prompt": bool(notice_payload.get("llm_prompt")),
+            },
+        )
+    )
+
+    notice_sensitive_body = json.dumps(
+        {
+            "topic": "学生手机号13800138000、学号202612345678推荐表补办提醒",
+            "audience": "各学部、学院",
+            "deadline": "2026年6月20日17:00前",
+            "notice_type": "核查通知",
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    notice_sensitive = send_request(
+        f"{normalized_base}/notice/generate",
+        method="POST",
+        token=token,
+        headers={"Content-Type": "application/json"},
+        body=notice_sensitive_body,
+        timeout=timeout,
+        opener=opener,
+    )
+    notice_sensitive_payload = notice_sensitive.get("json", {})
+    notice_sensitive_types = payload_sensitive_finding_types(notice_sensitive_payload)
+    notice_sensitive_redaction = notice_sensitive_payload.get("notice_redaction", {})
+    checks.append(
+        check_result(
+            "notice_sensitive_redaction",
+            "/notice/generate 通知敏感输入脱敏",
+            notice_sensitive,
+            lambda payload: notice_sensitive_redaction_ok(payload, notice_sensitive_types),
+            {
+                "notice_type": notice_sensitive_payload.get("notice_type"),
+                "contains_sensitive_data": (
+                    notice_sensitive_redaction.get("contains_sensitive_data")
+                    if isinstance(notice_sensitive_redaction, dict)
+                    else None
+                ),
+                "redacted_fields": (
+                    notice_sensitive_redaction.get("redacted_fields")
+                    if isinstance(notice_sensitive_redaction, dict)
+                    else []
+                ),
+                "sensitive_finding_count": len(notice_sensitive_types),
+                "sensitive_finding_types": notice_sensitive_types,
             },
         )
     )

@@ -35,6 +35,7 @@ REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
     "audit_events_requires_auditor",
+    "notice_sensitive_redaction",
     "consult_sensitive_redaction",
     "/files",
     "/docs",
@@ -42,6 +43,7 @@ REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "/openapi.json",
     "/download/",
     "/audit/events",
+    "通知",
     "敏感",
     "401/403",
 )

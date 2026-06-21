@@ -99,6 +99,18 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
         },
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
+        {
+            "id": "notice_sensitive_redaction",
+            "label": "/notice/generate 通知敏感输入脱敏",
+            "status": "pass",
+            "details": {
+                "status_code": 200,
+                "contains_sensitive_data": True,
+                "redacted_fields": ["phone", "student_id"],
+                "sensitive_finding_count": 0,
+                "sensitive_finding_types": [],
+            },
+        },
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
         {
             "id": "consult_sensitive_redaction",
@@ -529,6 +541,24 @@ def test_platform_readiness_rejects_remote_smoke_with_unredacted_sensitive_consu
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "remote smoke consult sensitive redaction must not return sensitive values" in details["errors"]
+
+
+def test_platform_readiness_rejects_remote_smoke_with_unredacted_sensitive_notice(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    notice = next(item for item in data["checks"] if item["id"] == "notice_sensitive_redaction")
+    notice["details"]["sensitive_finding_count"] = 1
+    notice["details"]["sensitive_finding_types"] = ["phone"]
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke notice sensitive redaction must not return sensitive values" in details["errors"]
 
 
 def test_platform_readiness_rejects_remote_smoke_missing_required_checks(tmp_path):

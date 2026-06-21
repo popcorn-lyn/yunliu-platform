@@ -179,6 +179,21 @@ def fake_opener(request, timeout=20):
             }
         )
     if path == "/notice/generate":
+        body_text = request.data.decode("utf-8") if isinstance(request.data, bytes) else ""
+        if "13800138000" in body_text or "202612345678" in body_text:
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "notice_type": "核查通知",
+                    "notice_text": "请各学院核查手机号 138****8000、学号 2026********78 对应事项。",
+                    "notice_redaction": {
+                        "contains_sensitive_data": True,
+                        "action": "redacted",
+                        "redacted_fields": ["phone", "student_id"],
+                    },
+                    "llm_prompt": "手机号 138****8000，学号 2026********78",
+                }
+            )
         return FakeResponse({"status": "success", "notice_type": "核查通知", "notice_text": "请各学院核查。", "llm_prompt": "prompt"})
     if path == "/consult/ask":
         body_text = request.data.decode("utf-8") if isinstance(request.data, bytes) else ""
@@ -225,6 +240,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "audit_summary_requires_auditor",
         "employment_analyze",
         "notice_generate",
+        "notice_sensitive_redaction",
         "consult_ask",
         "consult_sensitive_redaction",
         "protected_endpoints_require_token",
@@ -276,6 +292,12 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     assert audit["details"]["identity_secret_configured"] is True
     assert audit["details"]["non_auditor_status_code"] == 403
     assert audit["details"]["auditor_status_code"] == 200
+
+    notice_sensitive = next(check for check in report["checks"] if check["id"] == "notice_sensitive_redaction")
+    assert notice_sensitive["status"] == "pass"
+    assert notice_sensitive["details"]["contains_sensitive_data"] is True
+    assert {"phone", "student_id"} <= set(notice_sensitive["details"]["redacted_fields"])
+    assert notice_sensitive["details"]["sensitive_finding_count"] == 0
 
     consult_sensitive = next(check for check in report["checks"] if check["id"] == "consult_sensitive_redaction")
     assert consult_sensitive["status"] == "pass"
@@ -526,6 +548,46 @@ def test_remote_platform_smoke_fails_when_sensitive_consult_response_leaks_value
     assert consult_sensitive["status"] == "fail"
     assert consult_sensitive["details"]["sensitive_finding_count"] == 1
     assert consult_sensitive["details"]["sensitive_finding_types"] == ["phone"]
+    assert "13800138000" not in serialized
+
+
+def test_remote_platform_smoke_fails_when_sensitive_notice_response_leaks_value():
+    smoke = load_smoke_module()
+
+    def leaking_notice_opener(request, timeout=20):
+        if (
+            urlparse(request.full_url).path == "/notice/generate"
+            and request.headers.get("Authorization") == "Bearer expected-token"
+            and isinstance(request.data, bytes)
+            and b"13800138000" in request.data
+        ):
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "notice_type": "核查通知",
+                    "notice_text": "请核查手机号 13800138000",
+                    "notice_redaction": {
+                        "contains_sensitive_data": True,
+                        "redacted_fields": ["phone", "student_id"],
+                    },
+                }
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=leaking_notice_opener,
+    )
+
+    serialized = json.dumps(report, ensure_ascii=False)
+    notice_sensitive = next(check for check in report["checks"] if check["id"] == "notice_sensitive_redaction")
+    assert report["overall_status"] == "failed"
+    assert notice_sensitive["status"] == "fail"
+    assert notice_sensitive["details"]["sensitive_finding_count"] == 1
+    assert notice_sensitive["details"]["sensitive_finding_types"] == ["phone"]
     assert "13800138000" not in serialized
 
 
