@@ -26,7 +26,7 @@
 - 证据包初始化：`scripts/init_platform_evidence.py` 可生成被忽略的 `platform_evidence/evidence.json`、`screenshots/` 和截图清单，避免手工漏项。
 - 平台产品自检：`docs/PLATFORM_READINESS.md` 和 `scripts/platform_readiness.py` 可生成材料、插件、工作流、API 冒烟、发布安全和平台证据状态报告。
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md` 和 `scripts/remote_platform_smoke.py` 可用真实部署 `base_url` 验证远程 Vue 工作台、引用资源和平台将调用的后端链路，报告不输出 token。
-- 远程冒烟契约：`build_release_package.py` 和 `platform_readiness.py` 会拒绝缺少 `frontend_app`、`frontend_assets`、三个插件或其他必需检查项的旧版远程冒烟报告。
+- 远程冒烟契约：`build_release_package.py` 和 `record_remote_smoke_evidence.py` 只接受 `overall_status=ready`，并会拒绝缺少 `frontend_app`、`frontend_assets`、三个插件或其他必需检查项的旧版远程冒烟报告；`ready_with_warnings` 只能用于排查。
 - 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md` 和 `scripts/final_product_gate.py` 会在质量门禁、最终自检、token/secret 泄露扫描和证据包打包全部通过后才生成 release 包，并把证据包内的 `reports/remote_smoke.json` 一并归档。
 - 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256，阻断缺失、篡改或未声明文件。
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
@@ -89,7 +89,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `255 passed`。
+- `pytest` 当前为 `257 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

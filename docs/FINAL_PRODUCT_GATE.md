@@ -40,7 +40,7 @@ cd excel_dify_project
 
 - 真实 token 只通过环境变量或平台 Secret 使用，不写入闸门报告。
 - 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
-- 如果远程冒烟报告缺失、失败或只有非最终状态，闸门不会生成 release 包。
+- 如果远程冒烟报告缺失、失败、只有非最终状态或 `overall_status=ready_with_warnings`，闸门不会生成 release 包。
 - 如果远程冒烟报告缺少 `frontend_app`、`frontend_assets`、三个插件或任一其他必需检查项，闸门不会生成 release 包。
 - 如果最终 zip 缺失清单内文件、包含未声明文件或包内文件 sha256 与 `RELEASE_CONTENTS.json` 不一致，闸门会失败。
 - 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=<real-value>`、`ZHIFUTONG_API_TOKEN=<real-value>`、LLM/Dify/Embedding API key、私钥或常见云/代码平台 key，闸门会失败。

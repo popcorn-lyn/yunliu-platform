@@ -174,6 +174,8 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
     ]
+    if overall_status == "ready_with_warnings":
+        checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
     if overall_status == "failed":
         checks[6]["status"] = "fail"
     report = {
@@ -277,9 +279,21 @@ def test_release_package_rejects_failed_remote_smoke(tmp_path):
     try:
         release.validate_remote_smoke_report(report)
     except RuntimeError as exc:
-        assert "ready or ready_with_warnings" in str(exc)
+        assert "must be ready" in str(exc)
     else:
         raise AssertionError("failed remote smoke reports must not be packaged")
+
+
+def test_release_package_rejects_remote_smoke_warnings(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path, overall_status="ready_with_warnings")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "must be ready" in str(exc)
+    else:
+        raise AssertionError("warning remote smoke reports must not be packaged")
 
 
 def test_release_package_rejects_remote_smoke_missing_frontend_checks(tmp_path):

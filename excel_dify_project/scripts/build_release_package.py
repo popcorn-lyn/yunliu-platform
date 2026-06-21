@@ -188,8 +188,8 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
         raise RuntimeError("remote smoke report root must be an object")
     if data.get("schema_version") != REMOTE_SMOKE_SCHEMA:
         raise RuntimeError(f"remote smoke report schema_version must be {REMOTE_SMOKE_SCHEMA}")
-    if data.get("overall_status") not in {"ready", "ready_with_warnings"}:
-        raise RuntimeError("remote smoke report must be ready or ready_with_warnings")
+    if data.get("overall_status") != "ready":
+        raise RuntimeError("remote smoke report must be ready before packaging")
 
     base_url = str(data.get("base_url", ""))
     parsed_url = urlparse(base_url)
