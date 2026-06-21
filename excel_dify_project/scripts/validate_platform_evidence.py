@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -73,6 +74,8 @@ TEXT_EVIDENCE_SUFFIXES = {
 }
 SCREENSHOT_EVIDENCE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
 MIN_SCREENSHOT_BYTES = 1024
+MIN_SCREENSHOT_WIDTH = 640
+MIN_SCREENSHOT_HEIGHT = 360
 SCREENSHOT_PLACEHOLDER_MARKERS = (
     b"placeholder",
     b"redacted screenshot",
@@ -144,6 +147,85 @@ def has_supported_image_header(content: bytes) -> bool:
     )
 
 
+def parse_png_dimensions(content: bytes) -> tuple[int, int] | None:
+    if len(content) < 33 or not content.startswith(b"\x89PNG\r\n\x1a\n") or content[12:16] != b"IHDR":
+        return None
+    width, height = struct.unpack(">II", content[16:24])
+    return width, height
+
+
+def parse_jpeg_dimensions(content: bytes) -> tuple[int, int] | None:
+    if len(content) < 4 or not content.startswith(b"\xff\xd8"):
+        return None
+    offset = 2
+    sof_markers = {
+        0xC0,
+        0xC1,
+        0xC2,
+        0xC3,
+        0xC5,
+        0xC6,
+        0xC7,
+        0xC9,
+        0xCA,
+        0xCB,
+        0xCD,
+        0xCE,
+        0xCF,
+    }
+    while offset + 4 <= len(content):
+        if content[offset] != 0xFF:
+            offset += 1
+            continue
+        while offset < len(content) and content[offset] == 0xFF:
+            offset += 1
+        if offset >= len(content):
+            return None
+        marker = content[offset]
+        offset += 1
+        if marker in {0xD8, 0xD9}:
+            continue
+        if offset + 2 > len(content):
+            return None
+        segment_length = struct.unpack(">H", content[offset : offset + 2])[0]
+        if segment_length < 2 or offset + segment_length > len(content):
+            return None
+        if marker in sof_markers and segment_length >= 7:
+            height, width = struct.unpack(">HH", content[offset + 3 : offset + 7])
+            return width, height
+        offset += segment_length
+    return None
+
+
+def parse_webp_dimensions(content: bytes) -> tuple[int, int] | None:
+    if len(content) < 30 or content[:4] != b"RIFF" or content[8:12] != b"WEBP":
+        return None
+    chunk = content[12:16]
+    data = content[20:]
+    if chunk == b"VP8X" and len(data) >= 10:
+        width = 1 + int.from_bytes(data[4:7], "little")
+        height = 1 + int.from_bytes(data[7:10], "little")
+        return width, height
+    if chunk == b"VP8 " and len(data) >= 10 and data[3:6] == b"\x9d\x01\x2a":
+        width = struct.unpack("<H", data[6:8])[0] & 0x3FFF
+        height = struct.unpack("<H", data[8:10])[0] & 0x3FFF
+        return width, height
+    if chunk == b"VP8L" and len(data) >= 5 and data[0] == 0x2F:
+        b1, b2, b3, b4 = data[1:5]
+        width = 1 + (((b2 & 0x3F) << 8) | b1)
+        height = 1 + (((b4 & 0x0F) << 10) | (b3 << 2) | ((b2 & 0xC0) >> 6))
+        return width, height
+    return None
+
+
+def parse_image_dimensions(content: bytes) -> tuple[int, int] | None:
+    return (
+        parse_png_dimensions(content)
+        or parse_jpeg_dimensions(content)
+        or parse_webp_dimensions(content)
+    )
+
+
 def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors: list[str]) -> None:
     if resolved.suffix.lower() not in SCREENSHOT_EVIDENCE_SUFFIXES:
         errors.append(f"screenshot evidence file {relative_path} must use PNG, JPEG, or WebP format")
@@ -151,7 +233,7 @@ def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors
 
     try:
         size = resolved.stat().st_size
-        head = resolved.read_bytes()[:2048]
+        head = resolved.read_bytes()[:4096]
     except OSError as exc:
         errors.append(f"screenshot evidence file {relative_path} cannot be read: {exc}")
         return
@@ -160,6 +242,16 @@ def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors
         errors.append(f"screenshot evidence file {relative_path} is too small to prove a real platform screenshot")
     if not has_supported_image_header(head):
         errors.append(f"screenshot evidence file {relative_path} does not look like a PNG, JPEG, or WebP image")
+    dimensions = parse_image_dimensions(head)
+    if not dimensions:
+        errors.append(f"screenshot evidence file {relative_path} has unreadable image dimensions")
+    else:
+        width, height = dimensions
+        if width < MIN_SCREENSHOT_WIDTH or height < MIN_SCREENSHOT_HEIGHT:
+            errors.append(
+                f"screenshot evidence file {relative_path} resolution is too small: "
+                f"{width}x{height}, expected at least {MIN_SCREENSHOT_WIDTH}x{MIN_SCREENSHOT_HEIGHT}"
+            )
     lowered_head = head.lower()
     if any(marker in lowered_head for marker in SCREENSHOT_PLACEHOLDER_MARKERS):
         errors.append(f"screenshot evidence file {relative_path} still looks like a placeholder")

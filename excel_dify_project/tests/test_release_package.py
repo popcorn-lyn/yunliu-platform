@@ -32,7 +32,15 @@ REQUIRED_ACCEPTANCE_CASE_IDS = [
     "team_permission_boundary",
     "remote_plugin_chain_and_final_gate",
 ]
-FAKE_SCREENSHOT = b"\x89PNG\r\n\x1a\n" + b"\x00" * 2048
+FAKE_SCREENSHOT = (
+    b"\x89PNG\r\n\x1a\n"
+    b"\x00\x00\x00\rIHDR"
+    b"\x00\x00\x05\x00"
+    b"\x00\x00\x02\xd0"
+    b"\x08\x02\x00\x00\x00"
+    b"\x00\x00\x00\x00"
+    + b"\x00" * 2048
+)
 
 
 def load_release_module():
