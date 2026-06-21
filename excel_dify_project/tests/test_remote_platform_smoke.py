@@ -366,6 +366,53 @@ def test_remote_platform_smoke_fails_when_audit_events_allow_business_role():
     assert audit_events["details"]["non_auditor_status_code"] == 200
 
 
+def test_remote_platform_smoke_fails_when_audit_events_count_exceeds_limit():
+    smoke = load_smoke_module()
+
+    def unbounded_audit_events_opener(request, timeout=20):
+        if (
+            urlparse(request.full_url).path == "/audit/events"
+            and request.headers.get("X-zhifutong-identity")
+            and request.headers.get("X-zhifutong-identity-signature")
+        ):
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "count": 2,
+                    "event_filter": "",
+                    "limit": 1,
+                    "events": [
+                        {
+                            "timestamp": "2026-06-20T12:00:00",
+                            "event": "consult.ask",
+                            "request_id": "audit-query-001",
+                            "status_code": 200,
+                            "actor": "authenticated",
+                            "role": "auditor",
+                            "method": "POST",
+                            "path": "/consult/ask",
+                            "metadata": {},
+                        }
+                    ],
+                }
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=unbounded_audit_events_opener,
+    )
+
+    audit_events = next(check for check in report["checks"] if check["id"] == "audit_events_requires_auditor")
+    assert report["overall_status"] == "failed"
+    assert audit_events["status"] == "fail"
+    assert audit_events["details"]["limit"] == 1
+    assert audit_events["details"]["returned_count"] == 2
+
+
 def test_remote_platform_smoke_warns_for_public_http():
     smoke = load_smoke_module()
 

@@ -327,10 +327,12 @@ def audit_events_payload_is_sanitized(payload: dict[str, Any]) -> bool:
         return False
     events = payload.get("events")
     limit = payload.get("limit")
+    count = payload.get("count")
     return (
         payload.get("status") == "success"
-        and int_in_range(payload.get("count"), 0, 1000)
+        and int_in_range(count, 0, 1000)
         and int_in_range(limit, 1, 100)
+        and count <= limit
         and isinstance(events, list)
         and len(events) <= limit
         and all(isinstance(event, dict) and not (set(event) - AUDIT_EVENT_ALLOWED_FIELDS) for event in events)
