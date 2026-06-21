@@ -1225,6 +1225,48 @@ def build_readiness_report(
     }
 
 
+def markdown_list(items: list[str], *, empty_text: str = "无") -> str:
+    if not items:
+        return f"- {empty_text}"
+    return "\n".join(f"- `{item}`" for item in items)
+
+
+def render_action_plan_markdown(report: dict[str, Any]) -> str:
+    sections = [
+        "# 智服通平台上线行动清单",
+        "",
+        f"- 生成时间：`{report.get('generated_at', '')}`",
+        f"- readiness 状态：`{report.get('overall_status', '')}`",
+        f"- Git 分支：`{report.get('git', {}).get('branch', '')}`",
+        f"- Git 提交：`{report.get('git', {}).get('commit', '')}`",
+        "",
+        "本清单由 `platform_readiness.py` 根据当前检查结果生成。命令只引用环境变量名，不写入真实 token、身份密钥或平台截图。",
+        "",
+    ]
+    for index, action in enumerate(report.get("next_actions", []), start=1):
+        sections.extend(
+            [
+                f"## {index}. {action.get('title', '')}",
+                "",
+                f"- 动作 ID：`{action.get('id', '')}`",
+                f"- 状态：`{action.get('status', '')}`",
+                f"- 负责人：`{action.get('owner', '')}`",
+                f"- 摘要：{action.get('summary', '')}",
+                "",
+                "阻塞依赖：",
+                markdown_list([str(item) for item in action.get("blocked_by", [])], empty_text="无"),
+                "",
+                "建议命令：",
+                markdown_list([str(item) for item in action.get("commands", [])], empty_text="无命令"),
+                "",
+                "完成后应留下：",
+                markdown_list([str(item) for item in action.get("evidence_outputs", [])], empty_text="无新增文件"),
+                "",
+            ]
+        )
+    return "\n".join(sections).rstrip() + "\n"
+
+
 def print_summary(report: dict[str, Any]) -> None:
     print(f"Platform readiness: {report['overall_status']}")
     for item in report["sections"]:
@@ -1245,6 +1287,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="Generate Zhifutong platform product readiness report.")
     parser.add_argument("--output", type=Path, default=None, help="Optional JSON report output path.")
+    parser.add_argument("--action-plan-output", type=Path, default=None, help="Optional Markdown action plan output path.")
     parser.add_argument("--evidence", type=Path, default=None, help="Optional final platform evidence.json path.")
     parser.add_argument("--remote-smoke", type=Path, default=None, help="Optional remote platform smoke JSON report.")
     parser.add_argument(
@@ -1275,6 +1318,10 @@ def main() -> int:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Platform readiness report written: {args.output}")
+    if args.action_plan_output:
+        args.action_plan_output.parent.mkdir(parents=True, exist_ok=True)
+        args.action_plan_output.write_text(render_action_plan_markdown(report), encoding="utf-8")
+        print(f"Platform readiness action plan written: {args.action_plan_output}")
 
     print_summary(report)
     return 1 if report["overall_status"] == "failed" else 0

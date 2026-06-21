@@ -801,9 +801,17 @@ def test_platform_readiness_rejects_remote_smoke_future_generated_at(tmp_path):
 
 def test_platform_readiness_cli_writes_json_report(tmp_path):
     report_path = tmp_path / "readiness.json"
+    action_plan_path = tmp_path / "readiness_action_plan.md"
 
     result = subprocess.run(
-        [sys.executable, str(SCRIPT_PATH), "--output", str(report_path)],
+        [
+            sys.executable,
+            str(SCRIPT_PATH),
+            "--output",
+            str(report_path),
+            "--action-plan-output",
+            str(action_plan_path),
+        ],
         cwd=PROJECT_ROOT,
         check=False,
         text=True,
@@ -813,8 +821,15 @@ def test_platform_readiness_cli_writes_json_report(tmp_path):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Platform readiness" in result.stdout
+    assert "Platform readiness action plan written" in result.stdout
     assert "Action plan:" in result.stdout
     report = json.loads(report_path.read_text(encoding="utf-8"))
+    action_plan = action_plan_path.read_text(encoding="utf-8")
     assert report["schema_version"] == "zhifutong.platform_readiness.v1"
     assert report["overall_status"] == "repo_ready_platform_pending"
     assert report["next_actions"][0]["id"] == "deploy_backend_https"
+    assert "# 智服通平台上线行动清单" in action_plan
+    assert "deploy_backend_https" in action_plan
+    assert "run_remote_smoke" in action_plan
+    assert "final_product_gate.py" in action_plan
+    assert "api_token=" not in action_plan.lower()

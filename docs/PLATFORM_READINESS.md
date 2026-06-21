@@ -10,6 +10,14 @@
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ```
 
+如果需要把下一步操作单独发给平台配置人员，可同时导出 Markdown 行动清单：
+
+```bash
+./scripts/platform_readiness.py \
+  --output /tmp/zhifutong_platform_readiness.json \
+  --action-plan-output /tmp/zhifutong_platform_readiness_actions.md
+```
+
 若仓库侧材料、API 插件和发布预检均通过，但尚未提供真实平台截图证据，报告的 `overall_status` 会是：
 
 ```text

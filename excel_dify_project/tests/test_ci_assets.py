@@ -149,11 +149,15 @@ def test_platform_readiness_script_and_doc_are_available():
     script = PROJECT_ROOT / "scripts" / "platform_readiness.py"
     doc = REPO_ROOT / "docs" / "PLATFORM_READINESS.md"
     content = script.read_text(encoding="utf-8")
+    doc_content = doc.read_text(encoding="utf-8")
 
     assert script.exists()
     assert doc.exists()
     assert "Generate a platform product readiness report" in content
     assert "build_readiness_report" in content
+    assert "render_action_plan_markdown" in content
+    assert "--action-plan-output" in content
+    assert "--action-plan-output" in doc_content
     assert "repo_ready_platform_pending" in content
     assert "--require-remote-smoke" in content
 
@@ -283,6 +287,14 @@ def test_delivery_docs_include_operator_readiness_action_plan():
     assert "readiness 上线行动清单" in handover
     assert "平台操作包校验" in final_checklist
     assert "当前上线阻塞点" in operator_pack
+
+
+def test_handover_does_not_hardcode_pytest_pass_count():
+    handover = (REPO_ROOT / "docs" / "HANDOVER.md").read_text(encoding="utf-8")
+
+    assert not re.search(r"pytest`? 当前为 `?\d+ passed", handover)
+    assert "./scripts/check.sh" in handover
+    assert "实时命令输出为准" in handover
 
 
 def test_github_actions_uses_shared_check_script_and_dependency_cache():

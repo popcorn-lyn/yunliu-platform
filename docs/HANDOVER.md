@@ -80,7 +80,7 @@ export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 ./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ./scripts/validate_platform_evidence.py ../docs/platform/evidence_template.json --allow-pending
 ./scripts/record_remote_smoke_evidence.py --help
-./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json --action-plan-output /tmp/zhifutong_platform_readiness_actions.md
 ./scripts/remote_platform_smoke.py --base-url "$ZHIFUTONG_BACKEND_BASE_URL" --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json
 ./scripts/final_product_gate.py --help
 ./scripts/build_release_package.py --allow-dirty --dry-run
@@ -110,10 +110,10 @@ export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 - `ZHIFUTONG_BACKEND_BASE_URL` 必须设置为平台可访问的真实 HTTPS 后端地址；证据初始化、真实运行、证据归档和最终打包前都会拒绝占位后端地址。
 - `./scripts/record_remote_smoke_evidence.py --help` 可显示远程冒烟报告归档命令；真实远程冒烟完成后用它把报告写入证据包。
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
-- `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
+- `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json --action-plan-output /tmp/zhifutong_platform_readiness_actions.md` 可生成平台产品自检报告和 Markdown 上线行动清单；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据、真实政策来源和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `490 passed`。
+- `pytest` 由 `./scripts/check.sh` 统一执行；提交前以实时命令输出为准，避免交接说明里的固定数字过期。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
