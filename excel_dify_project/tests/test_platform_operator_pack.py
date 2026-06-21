@@ -223,6 +223,7 @@ def test_platform_operator_pack_validator_rejects_invalid_deployment_profile_mat
     matrix["profiles"] = [profile for profile in matrix["profiles"] if profile["id"] != "platform"]
     matrix["profiles"][0]["recommended_command"] = "./scripts/audit_deployment_config.py --profile public"
     matrix["profiles"][0]["must_fix_before_use"].append("ZHIFUTONG_API_TOKEN=leaked-secret-value-123456")
+    matrix["profiles"][0]["must_fix_before_use"].append("X-Zhifutong-Identity-Signature: sha256=" + "a" * 64)
     matrix_path.write_text(json.dumps(matrix, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     findings = validator.validate_operator_pack(output_dir)

@@ -34,6 +34,7 @@ SENSITIVE_VALUE_PATTERNS = [
     re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
     re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*\S+", re.IGNORECASE),
     re.compile(r"ZHIFUTONG_IDENTITY_CONTEXT_SECRET\s*=\s*\S+", re.IGNORECASE),
+    re.compile(r"X-Zhifutong-Identity-Signature\s*:\s*sha256=[a-f0-9]{32,}", re.IGNORECASE),
 ]
 
 

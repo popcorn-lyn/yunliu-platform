@@ -28,6 +28,7 @@ def test_final_artifact_scan_allows_placeholders(tmp_path):
                 "Authorization: Bearer ${ZHIFUTONG_API_TOKEN}",
                 "GET /download?api_token=<token>",
                 "ZHIFUTONG_API_TOKEN=replace-with-a-real-secret",
+                "ZHIFUTONG_IDENTITY_CONTEXT_SECRET=${ZHIFUTONG_IDENTITY_CONTEXT_SECRET}",
                 "ZHIFUTONG_LLM_API_KEY=${ZHIFUTONG_LLM_API_KEY}",
                 "ZHIFUTONG_EMBED_API_KEY=<api-key>",
                 "DIFY_API_KEY={{DIFY_API_KEY}}",
@@ -88,6 +89,30 @@ def test_final_artifact_scan_rejects_llm_and_dify_key_assignments_without_leakin
     assert "possible openai-style api key leak" in rendered
     assert llm_key not in rendered
     assert dify_key not in rendered
+
+
+def test_final_artifact_scan_rejects_identity_secret_and_signature_without_leaking_values(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "leaky_identity.md"
+    identity_secret = "real-identity-context-secret-1234567890"
+    signature = "sha256=" + "a" * 64
+    artifact.write_text(
+        "\n".join(
+            [
+                f"ZHIFUTONG_IDENTITY_CONTEXT_SECRET={identity_secret}",
+                "X-Zhifutong-Identity-Signature: " + signature,
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert "possible ZHIFUTONG_IDENTITY_CONTEXT_SECRET assignment leak" in rendered
+    assert "possible identity signature header leak" in rendered
+    assert identity_secret not in rendered
+    assert signature not in rendered
 
 
 def test_final_artifact_scan_rejects_high_confidence_secret_in_zip(tmp_path):

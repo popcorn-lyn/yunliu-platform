@@ -53,6 +53,11 @@ REMOTE_SMOKE_ACCEPTANCE_CASE_ID = "remote_plugin_chain_and_final_gate"
 SENSITIVE_PATTERNS = {
     "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
     "api_token_assignment": re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*[^\s{}$]+"),
+    "identity_context_secret_assignment": re.compile(r"ZHIFUTONG_IDENTITY_CONTEXT_SECRET\s*=\s*[^\s{}$]+"),
+    "identity_signature_header": re.compile(
+        r"X-Zhifutong-Identity-Signature\s*:\s*sha256=[a-f0-9]{32,}",
+        re.IGNORECASE,
+    ),
     "api_key_assignment": re.compile(
         r"(?:ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)\s*=\s*[^\s{}$]+"
     ),

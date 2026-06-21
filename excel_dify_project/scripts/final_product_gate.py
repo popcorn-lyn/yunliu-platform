@@ -25,6 +25,7 @@ Runner = Callable[..., subprocess.CompletedProcess[str]]
 API_TOKEN_QUERY_NAME = "api_" + "token"
 TOKEN_ENV_NAMES = (
     "ZHIFUTONG_" + "API_TOKEN",
+    "ZHIFUTONG_" + "IDENTITY_CONTEXT_SECRET",
     "ZHIFUTONG_" + "LLM_API_KEY",
     "ZHIFUTONG_" + "EMBED_API_KEY",
     "DIFY_" + "API_KEY",
@@ -50,6 +51,10 @@ REDACTION_PATTERNS = (
     (
         re.compile(r"(--token\s+)[^\s\"'`]+", re.IGNORECASE),
         r"\1<token>",
+    ),
+    (
+        re.compile(r"(X-Zhifutong-Identity-Signature\s*:\s*)sha256=[a-f0-9]{32,}", re.IGNORECASE),
+        r"\1<signature>",
     ),
     (
         re.compile(rf"\b(?P<key>{TOKEN_ENV_PATTERN})\s*=\s*[^\s\"'`]+"),

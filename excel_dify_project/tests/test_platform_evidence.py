@@ -234,6 +234,27 @@ def test_platform_evidence_rejects_sensitive_notes(tmp_path):
     assert any("bearer_token" in error for error in errors)
 
 
+def test_platform_evidence_rejects_identity_secret_and_signature_notes(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    identity_secret = "real-identity-context-secret-1234567890"
+    signature = "sha256=" + "a" * 64
+    data["acceptance_cases"][0]["notes"] = (
+        f"ZHIFUTONG_IDENTITY_CONTEXT_SECRET={identity_secret}; "
+        f"X-Zhifutong-Identity-Signature: {signature}"
+    )
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "identity_context_secret_assignment" in rendered
+    assert "identity_signature_header" in rendered
+    assert identity_secret not in rendered
+    assert signature not in rendered
+
+
 def test_platform_evidence_rejects_stale_repo_commit(tmp_path):
     evidence = complete_evidence(tmp_path)
     data = json.loads(evidence.read_text(encoding="utf-8"))

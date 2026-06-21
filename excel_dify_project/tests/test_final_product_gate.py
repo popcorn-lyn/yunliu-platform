@@ -36,7 +36,9 @@ class FakeRunner:
         if self.leak_outputs:
             stdout += "\nAuthorization: " + "Bearer " + "abcdefghijklmnopqrstuvwxyz123456"
             stdout += "\ncallback?" + "api_" + "tok" + "en=" + "realprodtoken123"
+            stdout += "\nX-Zhifutong-Identity-Signature: sha256=" + "a" * 64
             stderr += "\nZHIFUTONG_" + "API_" + "TOKEN=" + "real-prod-token-1234567890"
+            stderr += "\nZHIFUTONG_" + "IDENTITY_CONTEXT_" + "SECRET=real-identity-secret-1234567890"
             stderr += "\nsk-" + "A" * 40
         return subprocess.CompletedProcess(command, returncode, stdout, stderr)
 
@@ -165,8 +167,11 @@ def test_final_product_gate_redacts_step_output_before_writing_report(tmp_path):
         assert "abcdefghijklmnopqrstuvwxyz123456" not in rendered
         assert "realprodtoken123" not in rendered
         assert "real-prod-token-1234567890" not in rendered
+        assert "real-identity-secret-1234567890" not in rendered
+        assert "sha256=" + "a" * 64 not in rendered
         assert "sk-" + "A" * 40 not in rendered
         assert "<token>" in rendered
+        assert "<signature>" in rendered
 
 
 def test_final_product_gate_self_scan_scrubs_unredacted_report_fields():

@@ -24,7 +24,7 @@ cd excel_dify_project
 - `platform_evidence/reports/` 可用于保存脱敏后的远程冒烟报告等机器证据。
 - `platform_evidence/screenshot_manifest.md`
 
-`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图或报告，必须先确认无 token、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。`validate_platform_evidence.py` 会扫描证据 JSON、证据文件路径、`.json/.md/.txt/.csv/.yaml/.log` 文本证据内容和 PNG/JPEG/WebP 图片元数据，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready`、`base_url` 为绝对 HTTPS 且不含凭证或 token、`api_status` 证明 API token 和签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，并证明三个插件无 token 访问返回 401/403、审计汇总拒绝非审计身份且签名审计员只能读取聚合统计的远程冒烟报告；同时拒绝过小、占位文本、缺少 PNG/JPEG/WebP 文件头、分辨率低于 640x360 或元数据含敏感字符串的截图；截图画面是否完全脱敏仍需人工确认。
+`platform_evidence/` 已加入 `.gitignore`，避免把平台截图、成员列表或临时记录误提交。初始化脚本不会生成假的 PNG 截图；所有截图都必须来自真实平台页面。若确需提交截图或报告，必须先确认无 token、身份密钥、签名 header、手机号、学号、身份证号、邮箱、真实学生姓名和非公开材料。`validate_platform_evidence.py` 会扫描证据 JSON、证据文件路径、`.json/.md/.txt/.csv/.yaml/.log` 文本证据内容和 PNG/JPEG/WebP 图片元数据，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready`、`base_url` 为绝对 HTTPS 且不含凭证或 token、`api_status` 证明 API token 和签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，并证明三个插件无 token 访问返回 401/403、审计汇总拒绝非审计身份且签名审计员只能读取聚合统计的远程冒烟报告；同时拒绝过小、占位文本、缺少 PNG/JPEG/WebP 文件头、分辨率低于 640x360 或元数据含敏感字符串的截图；截图画面是否完全脱敏仍需人工确认。
 
 截图和用例填写过程中，可以随时生成缺口报告：
 

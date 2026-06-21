@@ -39,11 +39,14 @@ ALLOWED_TOKEN_VALUES = {
     "<api-key>",
     "<secret>",
     "${ZHIFUTONG_API_TOKEN}",
+    "${ZHIFUTONG_IDENTITY_CONTEXT_SECRET}",
     "${ZHIFUTONG_LLM_API_KEY}",
     "${ZHIFUTONG_EMBED_API_KEY}",
     "${DIFY_API_KEY}",
     "$ZHIFUTONG_API_TOKEN",
+    "$ZHIFUTONG_IDENTITY_CONTEXT_SECRET",
     "{{ZHIFUTONG_API_TOKEN}}",
+    "{{ZHIFUTONG_IDENTITY_CONTEXT_SECRET}}",
     "{{ZHIFUTONG_LLM_API_KEY}}",
     "{{ZHIFUTONG_EMBED_API_KEY}}",
     "{{DIFY_API_KEY}}",
@@ -58,8 +61,12 @@ ALLOWED_TOKEN_VALUES = {
 
 BEARER_PATTERN = re.compile(r"Authorization\s*:\s*Bearer\s+(?P<value>[A-Za-z0-9._~+/=$\-\{\}<>]+)", re.IGNORECASE)
 API_TOKEN_QUERY_PATTERN = re.compile(r"(?<![A-Za-z0-9_])api_token=(?P<value>[^\s\"'<>`&]+)", re.IGNORECASE)
+IDENTITY_SIGNATURE_PATTERN = re.compile(
+    r"X-Zhifutong-Identity-Signature\s*:\s*sha256=(?P<value>[a-f0-9]{32,})",
+    re.IGNORECASE,
+)
 SECRET_ASSIGNMENT_PATTERN = re.compile(
-    r"(?P<key>ZHIFUTONG_API_TOKEN|ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)"
+    r"(?P<key>ZHIFUTONG_API_TOKEN|ZHIFUTONG_IDENTITY_CONTEXT_SECRET|ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)"
     r"\s*=\s*(?P<value>[^\s\"'`]+)"
 )
 HIGH_CONFIDENCE_SECRET_PATTERNS = (
@@ -116,6 +123,8 @@ def scan_text(source: str, text: str) -> list[Finding]:
                 value = match.group("value")
                 if not token_value_allowed(value):
                     findings.append(Finding(f"{source}:{line_number}", f"possible {label} leak"))
+        if IDENTITY_SIGNATURE_PATTERN.search(line):
+            findings.append(Finding(f"{source}:{line_number}", "possible identity signature header leak"))
         for match in SECRET_ASSIGNMENT_PATTERN.finditer(line):
             key = match.group("key")
             value = match.group("value")
