@@ -84,6 +84,7 @@ def test_release_manifest_selects_safe_product_files_only():
     joined = "\n".join(files)
     assert "excel_dify_project/咨询/" not in joined
     assert "excel_dify_project/简报/" not in joined
+    assert "excel_dify_project/policies/" not in joined
     assert "excel_dify_project/0615.txt" not in files
     assert "excel_dify_project/.env" not in files
     assert "docs/OVERNIGHT_WORKLOG.md" not in files
@@ -98,6 +99,7 @@ def test_release_manifest_records_manual_review_materials():
 
     assert "excel_dify_project/咨询/" in manifest["manual_review_materials"]
     assert "excel_dify_project/简报/" in manifest["manual_review_materials"]
+    assert "excel_dify_project/policies/" in manifest["manual_review_materials"]
     assert "excel_dify_project/0615.txt" in manifest["manual_review_materials"]
 
 
@@ -157,7 +159,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + "excel_dify_project/scripts/validate_training_alignment.py" in names
         assert root + "excel_dify_project/zhifutong/app.py" in names
         assert metadata_name in names
-        assert not any("/咨询/" in name or "/简报/" in name for name in names)
+        assert not any("/咨询/" in name or "/简报/" in name or "/policies/" in name for name in names)
         assert root + "docs/OVERNIGHT_WORKLOG.md" not in names
         assert root + "docs/UPGRADE_PLAN.md" not in names
 

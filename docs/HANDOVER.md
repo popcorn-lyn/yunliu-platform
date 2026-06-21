@@ -47,7 +47,7 @@
 - 输出文件授权登记：后端会把安全的输出文件元数据写入 `outputs/.generated_files_registry.json`，用于服务重启后恢复文件级资源范围；该文件位于 gitignored 的 `outputs/` 下，不含原始上传名或学生明细，并会自动裁剪已清理输出文件的授权记录。
 - 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
 - CI 触发范围：GitHub Actions `Zhifutong CI` 已覆盖 `main`、`lianghao` 和当前交付分支 `platform-agent-alignment` 的 push，以及所有 PR。
-- 交付包生成：`docs/release_manifest.json` 与 `scripts/build_release_package.py` 可生成白名单 release 包，默认排除原始 `咨询/`、`简报/` 和本地运行产物。
+- 交付包生成：`docs/release_manifest.json` 与 `scripts/build_release_package.py` 可生成白名单 release 包，默认排除原始 `咨询/`、`简报/`、政策来源 staging 和本地运行产物。
 - 公开部署加固：启用 API token 后，默认不信任客户端自传角色、资源范围和学院范围；只有 `ZHIFUTONG_TRUST_PROXY_HEADERS=1` 时才接受可信代理注入。
 - 前端适配 token 部署：Vue 工作台可从 `api_token` 查询参数或浏览器存储读取 token，为 API 请求、接口文档和下载链接自动补鉴权。
 - 数据质量修正：重复记录只基于可靠身份字段判断；“无/空”只在精确匹配时归为未登记，避免误伤“无就业意愿”“无单位就业”等状态。
