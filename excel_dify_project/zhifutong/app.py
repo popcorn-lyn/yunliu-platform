@@ -44,6 +44,7 @@ from .employment import (
 )
 from .notice import build_notice_package
 from .prompt_templates import build_notice_polish_prompt
+from .resource_registry import load_generated_file_registry, save_generated_file_registry
 from .security import (
     PublicError,
     can_access_file_metadata,
@@ -294,9 +295,15 @@ def register_generated_file(request: Request, filename: str, file_kind: str) -> 
         "resource_scope": resource_scope,
         "college_scope": college_scope,
     }
+    save_generated_file_registry(settings.output_dir, GENERATED_FILES)
+
+
+def refresh_generated_file_registry() -> None:
+    GENERATED_FILES.update(load_generated_file_registry(settings.output_dir))
 
 
 def visible_generated_file_names(request: Request) -> set[str]:
+    refresh_generated_file_registry()
     role = current_request_role(request)
     request_scope = resolve_request_resource_scope(request)
     return {
@@ -979,6 +986,7 @@ async def download_file(
     role = current_request_role(request)
     request_scope = resolve_request_resource_scope(request)
     safe_filename = Path(filename).name
+    refresh_generated_file_registry()
     file_metadata = GENERATED_FILES.get(safe_filename)
     allowed_names = visible_generated_file_names(request)
     allow_historical = can_use_historical_outputs(request)

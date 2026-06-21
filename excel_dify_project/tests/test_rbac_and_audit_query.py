@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 import zhifutong.app as app_module
 from zhifutong import security
 from zhifutong.app import app
+from zhifutong.resource_registry import save_generated_file_registry
 from zhifutong.security import cleanup_expired_audit_events
 
 
@@ -407,6 +408,36 @@ def test_college_operator_file_access_requires_matching_resource_scope(tmp_path,
     assert denied_record["metadata"]["resource"] == "download.file"
     assert "college:law:2026" not in serialized
     assert denied_record["metadata"]["request_resource_scope"]["present"] is True
+
+
+def test_file_resource_scope_registry_restores_access_after_restart(tmp_path, monkeypatch):
+    settings = RbacSettings(tmp_path)
+    settings.default_role = "college_operator"
+    settings.trust_proxy_headers = True
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    filename = "毕业去向正式统计_20260615_121500_registry.xlsx"
+    register_demo_output(settings, filename, "college:computer:2026")
+    save_generated_file_registry(settings.output_dir, app_module.GENERATED_FILES)
+    app_module.GENERATED_FILES.clear()
+
+    client = TestClient(app)
+    headers = {
+        "Authorization": "Bearer expected-token",
+        "X-Zhifutong-Role": "college_operator",
+        "X-Zhifutong-Resource-Scope": "college:computer:2026",
+    }
+
+    visible_list = client.get("/files", headers=headers)
+    allowed = client.get(f"/download/{filename}", headers=headers)
+
+    assert visible_list.status_code == 200
+    assert visible_list.json()["count"] == 1
+    assert visible_list.json()["files"][0]["filename"] == filename
+    assert allowed.status_code == 200
+    assert app_module.GENERATED_FILES[filename]["resource_scope"] == "college:computer:2026"
+    assert app_module.GENERATED_FILES[filename]["college_scope"] == ("计算机学院",)
 
 
 def test_college_operator_analyze_filters_rows_to_authorized_college_scope(tmp_path, monkeypatch):

@@ -137,9 +137,10 @@ Dify/LLM 节点必须遵守：
 - [x] 支持 `admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor` 等基础角色枚举。
 - [x] `/excel/analyze` 配置 token 后允许 `admin` 和 `employment_admin` 全量分析，允许 `college_operator` 仅分析授权学院行。
 - [x] `/files` 和 `/download/{filename}` 对 `college_operator` 执行 `X-Zhifutong-Resource-Scope` 文件级范围匹配。
+- [x] 输出文件资源范围元数据持久化到本地 registry，服务重启后可恢复文件级授权且不记录原始上传名或学生明细。
 - [x] `/audit/events` 仅允许 `admin` 和 `auditor` 访问。
 - [x] `/audit/summary` 仅允许 `admin` 和 `auditor` 访问。
-- [ ] 生产级身份系统、角色签发和持久化资源授权策略仍待实现。
+- [ ] 生产级身份系统、角色签发和批次/审计范围等更完整的持久化资源授权策略仍待实现。
 
 ### 数据最小化
 
