@@ -8,6 +8,7 @@ import json
 import re
 import struct
 import sys
+import zlib
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -232,6 +233,104 @@ def parse_image_dimensions(content: bytes) -> tuple[int, int] | None:
     )
 
 
+def printable_ascii_strings(content: bytes, min_length: int = 8) -> list[str]:
+    matches = re.findall(rb"[\x20-\x7e]{%d,}" % min_length, content)
+    return [match.decode("ascii", errors="ignore") for match in matches]
+
+
+def png_metadata_texts(content: bytes) -> list[str]:
+    if not content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return []
+    texts: list[str] = []
+    offset = 8
+    while offset + 12 <= len(content):
+        chunk_length = struct.unpack(">I", content[offset : offset + 4])[0]
+        chunk_type = content[offset + 4 : offset + 8]
+        data_start = offset + 8
+        data_end = data_start + chunk_length
+        if data_end + 4 > len(content):
+            break
+        data = content[data_start:data_end]
+        if chunk_type == b"tEXt":
+            texts.extend(printable_ascii_strings(data))
+        elif chunk_type == b"iTXt":
+            texts.extend(printable_ascii_strings(data))
+            parts = data.split(b"\x00", 5)
+            if len(parts) == 6 and len(parts[1]) >= 2 and parts[1][0] == 1 and parts[1][1] == 0:
+                try:
+                    texts.extend(printable_ascii_strings(zlib.decompress(parts[5])))
+                except zlib.error:
+                    pass
+        elif chunk_type == b"zTXt":
+            parts = data.split(b"\x00", 1)
+            if len(parts) == 2 and parts[1][:1] == b"\x00":
+                try:
+                    texts.extend(printable_ascii_strings(zlib.decompress(parts[1][1:])))
+                except zlib.error:
+                    pass
+        elif chunk_type in {b"eXIf", b"iCCP"}:
+            texts.extend(printable_ascii_strings(data))
+        offset = data_end + 4
+    return texts
+
+
+def jpeg_metadata_texts(content: bytes) -> list[str]:
+    if len(content) < 4 or not content.startswith(b"\xff\xd8"):
+        return []
+    texts: list[str] = []
+    offset = 2
+    while offset + 4 <= len(content):
+        if content[offset] != 0xFF:
+            offset += 1
+            continue
+        while offset < len(content) and content[offset] == 0xFF:
+            offset += 1
+        if offset >= len(content):
+            break
+        marker = content[offset]
+        offset += 1
+        if marker in {0xD8, 0xD9}:
+            continue
+        if marker == 0xDA:
+            break
+        if offset + 2 > len(content):
+            break
+        segment_length = struct.unpack(">H", content[offset : offset + 2])[0]
+        if segment_length < 2 or offset + segment_length > len(content):
+            break
+        segment = content[offset + 2 : offset + segment_length]
+        if marker == 0xFE or 0xE0 <= marker <= 0xEF:
+            texts.extend(printable_ascii_strings(segment))
+        offset += segment_length
+    return texts
+
+
+def webp_metadata_texts(content: bytes) -> list[str]:
+    if len(content) < 12 or content[:4] != b"RIFF" or content[8:12] != b"WEBP":
+        return []
+    texts: list[str] = []
+    offset = 12
+    while offset + 8 <= len(content):
+        chunk_type = content[offset : offset + 4]
+        chunk_length = struct.unpack("<I", content[offset + 4 : offset + 8])[0]
+        data_start = offset + 8
+        data_end = data_start + chunk_length
+        if data_end > len(content):
+            break
+        if chunk_type in {b"EXIF", b"XMP ", b"ICCP"}:
+            texts.extend(printable_ascii_strings(content[data_start:data_end]))
+        offset = data_end + (chunk_length % 2)
+    return texts
+
+
+def image_metadata_texts(content: bytes) -> list[str]:
+    return (
+        png_metadata_texts(content)
+        or jpeg_metadata_texts(content)
+        or webp_metadata_texts(content)
+    )
+
+
 def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors: list[str]) -> None:
     if resolved.suffix.lower() not in SCREENSHOT_EVIDENCE_SUFFIXES:
         errors.append(f"screenshot evidence file {relative_path} must use PNG, JPEG, or WebP format")
@@ -239,7 +338,8 @@ def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors
 
     try:
         size = resolved.stat().st_size
-        head = resolved.read_bytes()[:4096]
+        content = resolved.read_bytes()
+        head = content[:4096]
     except OSError as exc:
         errors.append(f"screenshot evidence file {relative_path} cannot be read: {exc}")
         return
@@ -261,6 +361,18 @@ def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors
     lowered_head = head.lower()
     if any(marker in lowered_head for marker in SCREENSHOT_PLACEHOLDER_MARKERS):
         errors.append(f"screenshot evidence file {relative_path} still looks like a placeholder")
+    metadata_sensitive_names = sorted(
+        {
+            name
+            for text in image_metadata_texts(content)
+            for name in sensitive_pattern_names(text)
+        }
+    )
+    if metadata_sensitive_names:
+        errors.append(
+            f"screenshot evidence file {relative_path} metadata contains sensitive-looking value: "
+            + ", ".join(metadata_sensitive_names)
+        )
 
 
 def validate_archived_remote_smoke_report(

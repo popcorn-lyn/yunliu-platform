@@ -29,6 +29,26 @@ SMALL_SCREENSHOT = (
 )
 
 
+def png_chunk(chunk_type: bytes, data: bytes) -> bytes:
+    return len(data).to_bytes(4, "big") + chunk_type + data + b"\x00\x00\x00\x00"
+
+
+def screenshot_with_text_metadata(text: str) -> bytes:
+    ihdr = (
+        b"\x00\x00\x05\x00"
+        b"\x00\x00\x02\xd0"
+        b"\x08\x02\x00\x00\x00"
+    )
+    text_chunk = b"Comment\x00" + text.encode("ascii")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + png_chunk(b"IHDR", ihdr)
+        + png_chunk(b"tEXt", text_chunk)
+        + png_chunk(b"IEND", b"")
+        + b"\x00" * 2048
+    )
+
+
 def load_evidence_module():
     spec = importlib.util.spec_from_file_location("validate_platform_evidence", SCRIPT_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -185,6 +205,21 @@ def test_platform_evidence_rejects_low_resolution_screenshot(tmp_path):
     assert "screenshots/01_agent_home.png" in rendered
     assert "resolution is too small" in rendered
     assert "320x180" in rendered
+
+
+def test_platform_evidence_rejects_sensitive_screenshot_metadata(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
+    sensitive_phone = "13800138000"
+    screenshot.write_bytes(screenshot_with_text_metadata("review contact " + sensitive_phone))
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "screenshots/01_agent_home.png" in rendered
+    assert "metadata contains sensitive-looking value: phone_number" in rendered
+    assert sensitive_phone not in rendered
 
 
 def test_platform_evidence_rejects_sensitive_referenced_text_file(tmp_path):
