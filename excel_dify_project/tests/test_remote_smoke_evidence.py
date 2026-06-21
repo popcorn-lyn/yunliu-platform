@@ -275,6 +275,29 @@ def test_record_remote_smoke_evidence_requires_force_for_different_existing_repo
     assert result["remote_case_status"] == "passed"
 
 
+def test_record_remote_smoke_evidence_rejects_noncanonical_target_without_mutation(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+
+    try:
+        recorder.record_remote_smoke_evidence(
+            evidence_path=evidence,
+            remote_smoke=remote_report,
+            target_relative="reports/manual_remote_smoke.json",
+        )
+    except RuntimeError as exc:
+        assert "target must be reports/remote_smoke.json" in str(exc)
+    else:
+        raise AssertionError("remote smoke evidence must use the canonical archive path")
+
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    case = remote_case(data)
+    assert case["status"] == "pending"
+    assert "reports/manual_remote_smoke.json" not in case["evidence_files"]
+    assert not (evidence.parent / "reports" / "manual_remote_smoke.json").exists()
+
+
 def test_record_remote_smoke_evidence_cli(tmp_path):
     evidence = pending_evidence(tmp_path)
     remote_report = remote_smoke_report(tmp_path)

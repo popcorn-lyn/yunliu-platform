@@ -78,6 +78,14 @@ def copy_remote_report(source: Path, target: Path, *, force: bool) -> None:
     shutil.copy2(source, target)
 
 
+def validate_canonical_target(target_relative: str) -> None:
+    if target_relative != DEFAULT_TARGET:
+        raise RuntimeError(
+            f"remote smoke evidence target must be {DEFAULT_TARGET}; "
+            "final evidence validation requires this canonical path"
+        )
+
+
 def record_remote_smoke_evidence(
     *,
     evidence_path: Path = DEFAULT_EVIDENCE,
@@ -87,6 +95,7 @@ def record_remote_smoke_evidence(
 ) -> dict[str, Any]:
     evidence_path = evidence_path.expanduser()
     remote_smoke = remote_smoke.expanduser()
+    validate_canonical_target(target_relative)
     if not evidence_path.is_file():
         raise FileNotFoundError(f"evidence file not found: {evidence_path}")
     if not remote_smoke.is_file():
@@ -135,7 +144,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Record a validated remote smoke report in platform evidence.")
     parser.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE)
     parser.add_argument("--remote-smoke", type=Path, default=DEFAULT_REMOTE_SMOKE)
-    parser.add_argument("--target", default=DEFAULT_TARGET, help="Evidence-relative report path.")
+    parser.add_argument(
+        "--target",
+        default=DEFAULT_TARGET,
+        help=f"Evidence-relative report path. Final evidence requires {DEFAULT_TARGET}.",
+    )
     parser.add_argument("--force", action="store_true", help="Overwrite an existing archived report.")
     args = parser.parse_args()
 
