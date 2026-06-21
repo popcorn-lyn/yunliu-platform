@@ -18,9 +18,9 @@
 - 培训要求对齐：`docs/PLATFORM_TRAINING_ALIGNMENT.md` 和 `docs/platform/training_alignment.json` 将培训 PDF 中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限要求映射到仓库证据；`scripts/validate_training_alignment.py` 已纳入本地门禁。
 - 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md` 和 `docs/platform/product_acceptance_matrix.json` 将培训要求、平台截图证据、插件、工作流、远程冒烟和自动检查映射到 10 个端到端产品验收场景；`scripts/validate_product_acceptance_matrix.py` 已纳入本地门禁。
 - 平台配置包：`docs/platform/app_config.json` 和 `docs/platform/code_blocks/` 提供可复制的系统提示词、推荐问题、知识库参数、工作流路由和 PHP 代码块；`scripts/export_platform_setup_bundle.py` 可导出单页复制包，`scripts/validate_platform_setup.py` 可校验配置包一致性。
-- 平台操作包：`scripts/prepare_platform_operator_pack.py` 可生成 `/tmp/zhifutong_platform_operator_pack`，汇总单页复制包、可勾选 Markdown 任务清单、机器可读 JSON 任务清单、部署 profile 矩阵、身份网关契约、带当前提交号的证据包起始文件、证据缺口、部署审计、培训对齐、知识库说明、Dify 蓝图和核心配置文档，便于真实平台配置人员按包操作。
+- 平台操作包：`scripts/prepare_platform_operator_pack.py` 可生成 `/tmp/zhifutong_platform_operator_pack`，汇总单页复制包、可勾选 Markdown 任务清单、机器可读 JSON 任务清单、部署 profile 矩阵、身份网关契约、带当前提交号的证据包起始文件、证据缺口、部署审计、培训对齐、错误码总表、知识库说明、Dify 蓝图和核心配置文档，便于真实平台配置人员按包操作。
 - 平台知识库 manifest：`docs/platform/knowledge_base_manifest.json` 和 `scripts/validate_knowledge_base_manifest.py` 可校验知识库目录、检索参数、资料治理、证据映射和隐私要求与 `app_config.json`、证据模板一致；已纳入 `scripts/check.sh` 和 `platform_readiness.py`。
-- 操作包完整性校验：`scripts/validate_platform_operator_pack.py` 可读取 `OPERATOR_PACK_MANIFEST.json`，核验操作包文件清单、sha256、`generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json` 的任务 ID、profile 覆盖、证据引用、提交号及随包文档，阻断缺失、篡改、未声明文件、敏感值混入，且要求远程冒烟任务只接受 `overall_status=ready`、不得把 `ready_with_warnings` 作为最终归档状态；已纳入 `scripts/check.sh` 和 `platform_readiness.py`。
+- 操作包完整性校验：`scripts/validate_platform_operator_pack.py` 可读取 `OPERATOR_PACK_MANIFEST.json`，核验操作包文件清单、sha256、`docs/ERROR_CODES.md`、`generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json` 的任务 ID、profile 覆盖、证据引用、提交号及随包文档，阻断缺失、篡改、未声明文件、敏感值混入，且要求远程冒烟任务只接受 `overall_status=ready`、不得把 `ready_with_warnings` 作为最终归档状态；已纳入 `scripts/check.sh` 和 `platform_readiness.py`。
 - 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/platform_evidence_report.py` 可生成缺口报告，`scripts/validate_platform_evidence.py` 可在提交前校验。
 - 证据隐私和真实性校验：`scripts/validate_platform_evidence.py` 会检查 evidence JSON、证据文件路径、文本证据文件内容和 PNG/JPEG/WebP 图片元数据中的明显 token、API key、手机号、身份证号和邮箱，要求 `agent.repo_commit` 匹配当前 Git HEAD，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready` 的远程冒烟报告，并拒绝过小、低分辨率、占位文本、元数据含敏感字符串、缺少 PNG/JPEG/WebP 文件头或真实图像载荷的截图，以及 `.zip/.xlsx` 等不可直接扫描的证据附件；截图画面脱敏仍需人工确认。
 - 远程冒烟证据归档：`scripts/record_remote_smoke_evidence.py` 可校验 `/tmp/zhifutong_remote_smoke.json`，归档到 `platform_evidence/reports/remote_smoke.json`，并把 `remote_plugin_chain_and_final_gate` 用例标记为 `passed`。
@@ -107,7 +107,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `380 passed`。
+- `pytest` 当前为 `381 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

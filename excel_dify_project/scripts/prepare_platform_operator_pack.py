@@ -43,6 +43,7 @@ CORE_DOCS = [
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/FINAL_DELIVERY_CHECKLIST.md",
     "docs/FINAL_PRODUCT_GATE.md",
+    "docs/ERROR_CODES.md",
     "docs/DEMO_SCRIPT.md",
     "docs/DEFENSE_SCRIPT.md",
     "docs/DEPLOYMENT.md",

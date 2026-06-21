@@ -30,6 +30,12 @@ REQUIRED_TASK_IDS = {
 }
 TASK_STATUSES = {"pending", "passed", "blocked"}
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
+REQUIRED_COPIED_FILES = {
+    "docs/ERROR_CODES.md",
+    "docs/PLATFORM_PLUGIN_SPEC.md",
+    "docs/platform/openapi.json",
+    "docs/platform/plugin_manifest.json",
+}
 REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
 REMOTE_SMOKE_FINAL_STATUS_PATTERN = re.compile(r"overall_status=ready(?![A-Za-z0-9_])")
 REMOTE_SMOKE_FORBIDDEN_STATUS_MARKER = "ready_with_warnings"
@@ -468,6 +474,10 @@ def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[
         findings.append(Finding(MANIFEST_NAME, f"schema_version must be {SCHEMA_VERSION}"))
     if manifest.get("does_not_include_real_platform_screenshots") is not True:
         findings.append(Finding(MANIFEST_NAME, "does_not_include_real_platform_screenshots must be true"))
+    copied_files = {str(path) for path in manifest.get("copied_files", []) if str(path).strip()}
+    missing_copied_files = sorted(REQUIRED_COPIED_FILES - copied_files)
+    if missing_copied_files:
+        findings.append(Finding(MANIFEST_NAME, "copied_files missing required files: " + ", ".join(missing_copied_files)))
     validate_task_checklist(operator_pack, manifest, findings)
     validate_evidence_starter(operator_pack, manifest, findings)
     validate_deployment_profile_matrix(operator_pack, manifest, findings)
