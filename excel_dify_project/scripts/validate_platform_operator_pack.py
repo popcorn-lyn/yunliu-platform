@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,7 @@ DEFAULT_OPERATOR_PACK = Path("/tmp/zhifutong_platform_operator_pack")
 MANIFEST_NAME = "OPERATOR_PACK_MANIFEST.json"
 SCHEMA_VERSION = "zhifutong.platform_operator_pack.v1"
 TASK_CHECKLIST_SCHEMA_VERSION = "zhifutong.platform_operator_task_checklist.v1"
+DEPLOYMENT_PROFILE_MATRIX_SCHEMA_VERSION = "zhifutong.deployment_profile_matrix.v1"
 REQUIRED_TASK_IDS = {
     "copy_platform_app_profile",
     "configure_knowledge_base",
@@ -27,6 +29,12 @@ REQUIRED_TASK_IDS = {
     "run_final_product_gate",
 }
 TASK_STATUSES = {"pending", "passed", "blocked"}
+REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
+SENSITIVE_VALUE_PATTERNS = [
+    re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
+    re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*\S+", re.IGNORECASE),
+    re.compile(r"ZHIFUTONG_IDENTITY_CONTEXT_SECRET\s*=\s*\S+", re.IGNORECASE),
+]
 
 
 @dataclass(frozen=True)
@@ -287,6 +295,111 @@ def validate_evidence_starter(operator_pack: Path, manifest: dict[str, Any], fin
             findings.append(Finding(str(screenshot_manifest_relative), f"missing screenshot manifest marker: {marker}"))
 
 
+def contains_sensitive_value(text: str) -> bool:
+    return any(pattern.search(text) for pattern in SENSITIVE_VALUE_PATTERNS)
+
+
+def validate_deployment_profile_matrix(
+    operator_pack: Path,
+    manifest: dict[str, Any],
+    findings: list[Finding],
+) -> None:
+    generated = manifest.get("generated_files", {})
+    if not isinstance(generated, dict):
+        findings.append(Finding(MANIFEST_NAME, "generated_files must be an object"))
+        return
+    matrix_relative = generated.get("deployment_profile_matrix")
+    matrix_markdown_relative = generated.get("deployment_profile_matrix_markdown")
+    if not matrix_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.deployment_profile_matrix is required"))
+        return
+    if not matrix_markdown_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.deployment_profile_matrix_markdown is required"))
+        return
+
+    matrix_path = operator_pack / str(matrix_relative)
+    try:
+        matrix = load_json_file(matrix_path)
+    except RuntimeError as exc:
+        findings.append(Finding(str(matrix_relative), str(exc)))
+        return
+
+    serialized_matrix = json.dumps(matrix, ensure_ascii=False)
+    if contains_sensitive_value(serialized_matrix):
+        findings.append(Finding(str(matrix_relative), "deployment profile matrix contains a sensitive value pattern"))
+
+    if matrix.get("schema_version") != DEPLOYMENT_PROFILE_MATRIX_SCHEMA_VERSION:
+        findings.append(
+            Finding(str(matrix_relative), f"schema_version must be {DEPLOYMENT_PROFILE_MATRIX_SCHEMA_VERSION}")
+        )
+    if matrix.get("does_not_include_secret_values") is not True:
+        findings.append(Finding(str(matrix_relative), "does_not_include_secret_values must be true"))
+    if matrix.get("selected_profile") not in REQUIRED_DEPLOYMENT_PROFILE_IDS:
+        findings.append(Finding(str(matrix_relative), "selected_profile must be local, public, or platform"))
+    if not str(matrix.get("selected_profile_status", "")).strip():
+        findings.append(Finding(str(matrix_relative), "selected_profile_status is required"))
+    expected_audit_report = str(generated.get("deployment_config_audit", "")).strip()
+    selected_audit_report = str(matrix.get("selected_audit_report", "")).strip()
+    if not selected_audit_report:
+        findings.append(Finding(str(matrix_relative), "selected_audit_report is required"))
+    elif selected_audit_report != expected_audit_report:
+        findings.append(Finding(str(matrix_relative), "selected_audit_report must match generated deployment_config_audit"))
+
+    profiles = matrix.get("profiles", [])
+    if not isinstance(profiles, list):
+        findings.append(Finding(str(matrix_relative), "profiles must be a list"))
+        return
+
+    seen: set[str] = set()
+    for index, profile in enumerate(profiles):
+        source = f"{matrix_relative}:profiles[{index}]"
+        if not isinstance(profile, dict):
+            findings.append(Finding(source, "profile must be an object"))
+            continue
+        profile_id = str(profile.get("id", "")).strip()
+        if not profile_id:
+            findings.append(Finding(source, "id is required"))
+            continue
+        if profile_id in seen:
+            findings.append(Finding(source, f"duplicate profile id: {profile_id}"))
+        seen.add(profile_id)
+        if profile_id not in REQUIRED_DEPLOYMENT_PROFILE_IDS:
+            findings.append(Finding(source, f"unknown profile id: {profile_id}"))
+        command = str(profile.get("recommended_command", "")).strip()
+        if "audit_deployment_config.py" not in command or f"--profile {profile_id}" not in command:
+            findings.append(Finding(source, "recommended_command must run audit_deployment_config.py for this profile"))
+        for field in ("label", "purpose", "required_before", "pass_condition"):
+            if not str(profile.get(field, "")).strip():
+                findings.append(Finding(source, f"{field} is required"))
+        for field in ("must_fix_before_use", "audit_focus"):
+            values = profile.get(field, [])
+            if not isinstance(values, list) or not values:
+                findings.append(Finding(source, f"{field} must be a non-empty list"))
+
+    missing = sorted(REQUIRED_DEPLOYMENT_PROFILE_IDS - seen)
+    extra = sorted(seen - REQUIRED_DEPLOYMENT_PROFILE_IDS)
+    if missing:
+        findings.append(Finding(str(matrix_relative), "deployment profiles missing required ids: " + ", ".join(missing)))
+    if extra:
+        findings.append(Finding(str(matrix_relative), "deployment profiles contain unknown ids: " + ", ".join(extra)))
+
+    markdown_path = operator_pack / str(matrix_markdown_relative)
+    try:
+        markdown_text = markdown_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        findings.append(Finding(str(matrix_markdown_relative), "deployment profile matrix markdown is missing"))
+        return
+    if contains_sensitive_value(markdown_text):
+        findings.append(
+            Finding(str(matrix_markdown_relative), "deployment profile matrix markdown contains a sensitive value pattern")
+        )
+    if "# 部署配置 Profile 矩阵" not in markdown_text:
+        findings.append(Finding(str(matrix_markdown_relative), "deployment profile matrix markdown title is missing"))
+    for profile_id in sorted(REQUIRED_DEPLOYMENT_PROFILE_IDS):
+        if profile_id not in markdown_text:
+            findings.append(Finding(str(matrix_markdown_relative), f"profile id missing from markdown: {profile_id}"))
+
+
 def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[Finding]:
     findings: list[Finding] = []
     if not operator_pack.is_dir():
@@ -305,6 +418,7 @@ def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[
         findings.append(Finding(MANIFEST_NAME, "does_not_include_real_platform_screenshots must be true"))
     validate_task_checklist(operator_pack, manifest, findings)
     validate_evidence_starter(operator_pack, manifest, findings)
+    validate_deployment_profile_matrix(operator_pack, manifest, findings)
 
     actual_files = actual_pack_files(operator_pack)
     missing = sorted(expected_files - actual_files)

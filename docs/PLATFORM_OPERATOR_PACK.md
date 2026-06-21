@@ -1,6 +1,6 @@
 # 智服通平台配置操作包
 
-本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据包起始文件、证据缺口报告、部署配置审计、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
+本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据包起始文件、证据缺口报告、部署配置审计、部署 profile 矩阵、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
 
 生成命令：
 
@@ -36,13 +36,15 @@ cd excel_dify_project
 - `generated/platform_evidence_starter/screenshot_manifest.md`：真实截图和远程冒烟报告清单。
 - `generated/platform_evidence_gap_report.md`：真实平台截图、验收用例和安全确认缺口。
 - `generated/deployment_config_audit.json`：部署环境变量安全审计。
+- `generated/deployment_profile_matrix.md`：给平台配置人员阅读的 `local`、`public`、`platform` 三种部署 profile 准入矩阵。
+- `generated/deployment_profile_matrix.json`：机器可读 profile 矩阵，记录审计命令、通过条件、上线前必须修复项和重点审计项。
 - `docs/`：平台配置清单、验收证据说明、远程冒烟说明、培训要求对齐、插件规格、知识库说明、Dify 工作流蓝图、部署说明和安全基线。
 - `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`evidence_template.json`、`training_alignment.json`、`product_acceptance_matrix.json` 和 PHP 代码块。
 - `OPERATOR_PACK_MANIFEST.json` 会记录生成文件、复制文件和 sha256；`validate_platform_operator_pack.py` 可复核缺失、篡改或未声明文件。
 
 ## 2. 安全边界
 
-操作包不生成假截图，不包含真实平台证据，不保存真实 API token。`deployment_config_audit.json` 只记录 token 是否配置、是否疑似占位、长度等摘要信息，不写 token 原值。
+操作包不生成假截图，不包含真实平台证据，不保存真实 API token。`deployment_config_audit.json` 只记录 token 是否配置、是否疑似占位、长度等摘要信息，不写 token 原值；`deployment_profile_matrix.json` 和 Markdown 只列环境变量名称、审计命令和安全准入要求，不记录 secret 值。
 
 如果 `platform_evidence/evidence.json` 尚未填写，操作包会基于 `docs/platform/evidence_template.json` 生成缺口报告，状态会是 `operator_action_required`。这表示仓库材料已准备好，但仍需要平台配置人员完成真实截图、远程冒烟和最终闸门。
 
@@ -54,6 +56,6 @@ cd excel_dify_project
 4. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
 5. 把 `generated/platform_evidence_starter/evidence.json` 复制为 `platform_evidence/evidence.json`，再按 `generated/platform_evidence_starter/screenshot_manifest.md` 截图留证。
 6. 按 `generated/platform_evidence_gap_report.md` 检查真实平台截图、验收用例和安全确认缺口。
-7. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
+7. 若要公开演示或部署，先阅读 `generated/deployment_profile_matrix.md`，再使用 `--deployment-profile public --env-file .env` 或 `--deployment-profile platform --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
 8. 后端部署后运行 `remote_platform_smoke.py`，再用 `record_remote_smoke_evidence.py` 归档到证据包。
 9. 证据和远程冒烟都完成后运行 `final_product_gate.py`。

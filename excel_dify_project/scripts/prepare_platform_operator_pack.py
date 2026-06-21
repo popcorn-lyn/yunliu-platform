@@ -65,6 +65,7 @@ PLATFORM_FILES = [
 ]
 
 OPERATOR_TASK_CHECKLIST_SCHEMA = "zhifutong.platform_operator_task_checklist.v1"
+DEPLOYMENT_PROFILE_MATRIX_SCHEMA = "zhifutong.deployment_profile_matrix.v1"
 REQUIRED_OPERATOR_TASK_IDS = [
     "copy_platform_app_profile",
     "configure_knowledge_base",
@@ -75,6 +76,7 @@ REQUIRED_OPERATOR_TASK_IDS = [
     "fill_platform_evidence",
     "run_final_product_gate",
 ]
+DEPLOYMENT_PROFILE_IDS = ["local", "public", "platform"]
 
 
 def git_short_sha() -> str:
@@ -450,6 +452,12 @@ def markdown_list(items: list[str], *, empty_text: str = "无") -> str:
     return "\n".join(f"- `{item}`" for item in items)
 
 
+def markdown_plain_list(items: list[str], *, empty_text: str = "无") -> str:
+    if not items:
+        return f"- {empty_text}"
+    return "\n".join(f"- {item}" for item in items)
+
+
 def render_operator_task_checklist_markdown(checklist: dict[str, Any]) -> str:
     status_labels = {
         "passed": "已完成",
@@ -499,6 +507,134 @@ def render_operator_task_checklist_markdown(checklist: dict[str, Any]) -> str:
                 "",
                 "建议命令：",
                 markdown_list([str(item) for item in task.get("commands", [])], empty_text="无命令"),
+                "",
+            ]
+        )
+    return "\n".join(sections).rstrip() + "\n"
+
+
+def render_deployment_profile_matrix(
+    *,
+    generated_at: str,
+    commit: str,
+    selected_profile: str,
+    deployment_report: dict[str, Any],
+) -> dict[str, Any]:
+    profiles = [
+        {
+            "id": "local",
+            "label": "本地演示",
+            "purpose": "仅用于本机开发、课堂演示和离线材料检查。",
+            "required_before": "本地调试或不暴露公网的演示。",
+            "recommended_command": (
+                "./scripts/audit_deployment_config.py --profile local "
+                "--output /tmp/zhifutong_deployment_config_audit.local.json"
+            ),
+            "pass_condition": "overall_status 为 ready 或 ready_with_warnings，且 warnings 已由负责人确认。",
+            "must_fix_before_use": [
+                "禁止把真实学生数据或真实 API token 写入仓库、README 或操作包。",
+                "本地演示完成后清理 outputs 中的临时结果文件。",
+            ],
+            "audit_focus": [
+                "api_token",
+                "allowed_origins",
+                "zhifutong_debug_errors",
+                "zhifutong_export_raw_detail",
+                "output_ttl_hours",
+            ],
+        },
+        {
+            "id": "public",
+            "label": "公开演示",
+            "purpose": "用于公开 HTTPS 域名、评审演示或校外可访问环境。",
+            "required_before": "任何公开 URL、评审演示 URL 或非本机访问的后端。",
+            "recommended_command": (
+                "./scripts/audit_deployment_config.py --profile public --env-file .env "
+                "--output /tmp/zhifutong_deployment_config_audit.public.json"
+            ),
+            "pass_condition": "overall_status 必须为 ready。",
+            "must_fix_before_use": [
+                "配置强随机 ZHIFUTONG_API_TOKEN，并仅通过环境变量或平台 Secret 注入。",
+                "ZHIFUTONG_ALLOWED_ORIGINS 只能填写真实 HTTPS 来源，不能使用 *、localhost 或 127.0.0.1。",
+                "关闭 ZHIFUTONG_DEBUG_ERRORS、ZHIFUTONG_EXPORT_RAW_DETAIL 和 ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS。",
+                "开启审计日志并设置合理留存天数，限制上传大小和输出文件 TTL。",
+            ],
+            "audit_focus": [
+                "api_token",
+                "allowed_origins",
+                "zhifutong_debug_errors",
+                "zhifutong_export_raw_detail",
+                "zhifutong_allow_historical_outputs",
+                "audit_log_enabled",
+                "output_ttl_hours",
+            ],
+        },
+        {
+            "id": "platform",
+            "label": "大工平台上线",
+            "purpose": "用于接入 https://chat.dlut.edu.cn/ 的正式平台配置和团队验收。",
+            "required_before": "平台插件指向真实 HTTPS 后端、配置平台 Secret 和身份上下文时。",
+            "recommended_command": (
+                "./scripts/audit_deployment_config.py --profile platform --env-file .env "
+                "--output /tmp/zhifutong_deployment_config_audit.platform.json"
+            ),
+            "pass_condition": "overall_status 必须为 ready，且证据包记录远程冒烟和平台截图。",
+            "must_fix_before_use": [
+                "配置强随机 ZHIFUTONG_API_TOKEN 和 ZHIFUTONG_IDENTITY_CONTEXT_SECRET。",
+                "确认平台插件 token 仅保存在平台 Secret，不出现在截图、日志和文档中。",
+                "仅在可信反向代理已清洗用户可控 header 后启用 ZHIFUTONG_TRUST_PROXY_HEADERS。",
+                "完成 team_permissions、api_token_stored_as_secret、screenshots_redacted 等安全确认。",
+            ],
+            "audit_focus": [
+                "api_token",
+                "identity_context_secret",
+                "allowed_origins",
+                "trust_proxy_headers",
+                "audit_log_enabled",
+                "audit_retention_days",
+            ],
+        },
+    ]
+    return {
+        "schema_version": DEPLOYMENT_PROFILE_MATRIX_SCHEMA,
+        "generated_at": generated_at,
+        "git_commit": commit,
+        "selected_profile": selected_profile,
+        "selected_profile_status": deployment_report.get("overall_status", "unknown"),
+        "selected_audit_report": "generated/deployment_config_audit.json",
+        "does_not_include_secret_values": True,
+        "profiles": profiles,
+    }
+
+
+def render_deployment_profile_matrix_markdown(matrix: dict[str, Any]) -> str:
+    sections = [
+        "# 部署配置 Profile 矩阵",
+        "",
+        f"- 生成时间：`{matrix.get('generated_at', '')}`",
+        f"- 仓库提交：`{matrix.get('git_commit', '')}`",
+        f"- 当前审计 profile：`{matrix.get('selected_profile', '')}`",
+        f"- 当前审计状态：`{matrix.get('selected_profile_status', '')}`",
+        f"- 当前审计报告：`{matrix.get('selected_audit_report', '')}`",
+        "",
+        "公开演示或接入 `https://chat.dlut.edu.cn/` 前，必须使用对应 profile 重新运行部署配置审计。本文只列出环境变量名称和命令，不包含真实 token、身份密钥或平台截图。",
+        "",
+    ]
+    for profile in matrix.get("profiles", []):
+        sections.extend(
+            [
+                f"## {profile.get('id', '')} - {profile.get('label', '')}",
+                "",
+                f"- 用途：{profile.get('purpose', '')}",
+                f"- 使用前提：{profile.get('required_before', '')}",
+                f"- 通过条件：{profile.get('pass_condition', '')}",
+                f"- 建议命令：`{profile.get('recommended_command', '')}`",
+                "",
+                "必须确认：",
+                markdown_plain_list([str(item) for item in profile.get("must_fix_before_use", [])]),
+                "",
+                "重点审计项：",
+                markdown_list([str(item) for item in profile.get("audit_focus", [])]),
                 "",
             ]
         )
@@ -566,8 +702,10 @@ def render_readme(
             "## 3. 部署前检查环境变量",
             "",
             f"- 部署配置审计：`{generated_files['deployment_config_audit']}`",
+            f"- 部署 profile 矩阵：`{generated_files['deployment_profile_matrix_markdown']}`",
+            f"- 机器可读 profile 矩阵：`{generated_files['deployment_profile_matrix']}`",
             f"- 当前部署配置状态：`{deployment_report['overall_status']}`",
-            "- 公开演示或部署前请使用 `--profile public --env-file .env` 重新生成审计报告。",
+            "- 公开演示或平台上线前请按矩阵使用 `public` 或 `platform` profile 重新生成审计报告，且状态必须为 `ready`。",
             "",
             "## 4. 培训要求对齐",
             "",
@@ -666,6 +804,27 @@ def prepare_operator_pack(
         "evidence_gap_report": relative_to_output(evidence_report_path, output_dir),
         "deployment_config_audit": relative_to_output(deployment_report_path, output_dir),
     }
+    deployment_matrix = render_deployment_profile_matrix(
+        generated_at=generated_at,
+        commit=commit,
+        selected_profile=deployment_profile,
+        deployment_report=deployment_report,
+    )
+    deployment_matrix_path = output_dir / "generated" / "deployment_profile_matrix.json"
+    deployment_matrix_path.write_text(
+        json.dumps(deployment_matrix, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    generated_files["deployment_profile_matrix"] = relative_to_output(deployment_matrix_path, output_dir)
+    deployment_matrix_md_path = output_dir / "generated" / "deployment_profile_matrix.md"
+    deployment_matrix_md_path.write_text(
+        render_deployment_profile_matrix_markdown(deployment_matrix),
+        encoding="utf-8",
+    )
+    generated_files["deployment_profile_matrix_markdown"] = relative_to_output(
+        deployment_matrix_md_path,
+        output_dir,
+    )
     task_checklist = render_operator_task_checklist(
         generated_at=generated_at,
         commit=commit,
@@ -726,7 +885,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Prepare a Zhifutong platform operator pack.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--evidence", type=Path, default=DEFAULT_EVIDENCE)
-    parser.add_argument("--deployment-profile", choices=["local", "public", "platform"], default="local")
+    parser.add_argument("--deployment-profile", choices=DEPLOYMENT_PROFILE_IDS, default="local")
     parser.add_argument("--env-file", type=Path, default=None)
     parser.add_argument("--force", action="store_true", help="Overwrite an existing output directory.")
     args = parser.parse_args()

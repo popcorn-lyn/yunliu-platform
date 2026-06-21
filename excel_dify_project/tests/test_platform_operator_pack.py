@@ -40,6 +40,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "generated" / "platform_setup_bundle.md").is_file()
     assert (output_dir / "generated" / "platform_evidence_gap_report.md").is_file()
     assert (output_dir / "generated" / "deployment_config_audit.json").is_file()
+    assert (output_dir / "generated" / "deployment_profile_matrix.json").is_file()
+    assert (output_dir / "generated" / "deployment_profile_matrix.md").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.json").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.md").is_file()
     assert (output_dir / "generated" / "platform_evidence_starter" / "evidence.json").is_file()
@@ -57,6 +59,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert manifest["evidence_gap_status"] == "pending"
     assert manifest["training_alignment_status"] == "pass"
     assert "generated/platform_setup_bundle.md" in manifest["generated_files"].values()
+    assert manifest["generated_files"]["deployment_profile_matrix"] == "generated/deployment_profile_matrix.json"
+    assert manifest["generated_files"]["deployment_profile_matrix_markdown"] == "generated/deployment_profile_matrix.md"
     assert manifest["generated_files"]["task_checklist"] == "generated/operator_task_checklist.json"
     assert manifest["generated_files"]["task_checklist_markdown"] == "generated/operator_task_checklist.md"
     assert manifest["generated_files"]["evidence_starter"] == "generated/platform_evidence_starter/evidence.json"
@@ -66,6 +70,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     )
     assert "OPERATOR_PACK_MANIFEST.json" in manifest["generated_files"].values()
     assert any(item["path"] == "README.md" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/deployment_profile_matrix.json" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/deployment_profile_matrix.md" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.json" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.md" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/platform_evidence_starter/evidence.json" and item["sha256"] for item in manifest["file_hashes"])
@@ -91,6 +97,20 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "docs/dify/workflow_blueprint.json" in workflow_task["source_docs"]
     assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
 
+    deployment_matrix = json.loads((output_dir / "generated" / "deployment_profile_matrix.json").read_text(encoding="utf-8"))
+    assert deployment_matrix["schema_version"] == "zhifutong.deployment_profile_matrix.v1"
+    assert deployment_matrix["selected_profile"] == "local"
+    assert deployment_matrix["does_not_include_secret_values"] is True
+    assert {profile["id"] for profile in deployment_matrix["profiles"]} == {"local", "public", "platform"}
+    platform_profile = next(profile for profile in deployment_matrix["profiles"] if profile["id"] == "platform")
+    assert "--profile platform" in platform_profile["recommended_command"]
+    assert "identity_context_secret" in platform_profile["audit_focus"]
+
+    deployment_matrix_md = (output_dir / "generated" / "deployment_profile_matrix.md").read_text(encoding="utf-8")
+    assert "# 部署配置 Profile 矩阵" in deployment_matrix_md
+    assert "https://chat.dlut.edu.cn/" in deployment_matrix_md
+    assert "--profile public" in deployment_matrix_md
+
     starter = json.loads(
         (output_dir / "generated" / "platform_evidence_starter" / "evidence.json").read_text(encoding="utf-8")
     )
@@ -114,6 +134,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "不包含真实平台截图" in readme
     assert "operator_task_checklist.md" in readme
     assert "operator_task_checklist.json" in readme
+    assert "deployment_profile_matrix.md" in readme
     assert "platform_evidence_starter/evidence.json" in readme
     assert "remote_platform_smoke.py" in readme
 
@@ -123,6 +144,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
             output_dir / "README.md",
             output_dir / "OPERATOR_PACK_MANIFEST.json",
             output_dir / "generated" / "deployment_config_audit.json",
+            output_dir / "generated" / "deployment_profile_matrix.json",
+            output_dir / "generated" / "deployment_profile_matrix.md",
         ]
     )
     assert "api_token=" not in serialized.lower()
@@ -188,6 +211,25 @@ def test_platform_operator_pack_validator_rejects_incomplete_task_markdown(tmp_p
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("task id missing from markdown" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_invalid_deployment_profile_matrix(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    matrix_path = output_dir / "generated" / "deployment_profile_matrix.json"
+    matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
+    matrix["profiles"] = [profile for profile in matrix["profiles"] if profile["id"] != "platform"]
+    matrix["profiles"][0]["recommended_command"] = "./scripts/audit_deployment_config.py --profile public"
+    matrix["profiles"][0]["must_fix_before_use"].append("ZHIFUTONG_API_TOKEN=leaked-secret-value-123456")
+    matrix_path.write_text(json.dumps(matrix, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("deployment profiles missing required ids: platform" in finding.message for finding in findings)
+    assert any("recommended_command must run audit_deployment_config.py for this profile" in finding.message for finding in findings)
+    assert any("sensitive value pattern" in finding.message for finding in findings)
 
 
 def test_platform_operator_pack_validator_rejects_evidence_starter_commit_mismatch(tmp_path):
