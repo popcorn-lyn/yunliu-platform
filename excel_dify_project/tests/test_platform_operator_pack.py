@@ -40,8 +40,11 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "generated" / "platform_setup_bundle.md").is_file()
     assert (output_dir / "generated" / "platform_evidence_gap_report.md").is_file()
     assert (output_dir / "generated" / "deployment_config_audit.json").is_file()
+    assert (output_dir / "generated" / "operator_task_checklist.json").is_file()
     assert (output_dir / "docs" / "platform" / "app_config.json").is_file()
     assert (output_dir / "docs" / "platform" / "product_acceptance_matrix.json").is_file()
+    assert (output_dir / "docs" / "dify" / "workflow_blueprint.json").is_file()
+    assert (output_dir / "docs" / "KNOWLEDGE_BASE_SETUP.md").is_file()
     assert (output_dir / "docs" / "PRODUCT_ACCEPTANCE_MATRIX.md").is_file()
     assert (output_dir / "docs" / "platform" / "code_blocks" / "extract_employment_summary.php").is_file()
 
@@ -51,12 +54,32 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert manifest["evidence_gap_status"] == "pending"
     assert manifest["training_alignment_status"] == "pass"
     assert "generated/platform_setup_bundle.md" in manifest["generated_files"].values()
+    assert manifest["generated_files"]["task_checklist"] == "generated/operator_task_checklist.json"
     assert "OPERATOR_PACK_MANIFEST.json" in manifest["generated_files"].values()
     assert any(item["path"] == "README.md" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/operator_task_checklist.json" and item["sha256"] for item in manifest["file_hashes"])
+
+    checklist = json.loads((output_dir / "generated" / "operator_task_checklist.json").read_text(encoding="utf-8"))
+    assert checklist["schema_version"] == "zhifutong.platform_operator_task_checklist.v1"
+    assert checklist["does_not_include_real_platform_screenshots"] is True
+    assert {task["id"] for task in checklist["tasks"]} == {
+        "copy_platform_app_profile",
+        "configure_knowledge_base",
+        "configure_platform_plugins",
+        "configure_workflow_and_code_blocks",
+        "lock_permissions_and_secrets",
+        "run_remote_smoke",
+        "fill_platform_evidence",
+        "run_final_product_gate",
+    }
+    workflow_task = next(task for task in checklist["tasks"] if task["id"] == "configure_workflow_and_code_blocks")
+    assert "docs/dify/workflow_blueprint.json" in workflow_task["source_docs"]
+    assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
 
     readme = (output_dir / "README.md").read_text(encoding="utf-8")
     assert "智服通平台配置操作包" in readme
     assert "不包含真实平台截图" in readme
+    assert "operator_task_checklist.json" in readme
     assert "remote_platform_smoke.py" in readme
 
     serialized = "\n".join(
@@ -102,6 +125,21 @@ def test_platform_operator_pack_validator_rejects_tampered_file(tmp_path):
     findings = validator.validate_operator_pack(output_dir)
 
     assert any(finding.source == "README.md" and "sha256" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_invalid_task_reference(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    checklist_path = output_dir / "generated" / "operator_task_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    checklist["tasks"][0]["evidence"]["configuration_ids"].append("missing_configuration")
+    checklist_path.write_text(json.dumps(checklist, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("missing_configuration" in finding.message for finding in findings)
 
 
 def test_prepare_platform_operator_pack_refuses_existing_output_without_force(tmp_path):

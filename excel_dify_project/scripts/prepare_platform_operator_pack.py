@@ -32,6 +32,7 @@ CORE_DOCS = [
     "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
     "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
     "docs/PLATFORM_SETUP_PACKAGE.md",
+    "docs/PLATFORM_OPERATOR_PACK.md",
     "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
     "docs/PLATFORM_READINESS.md",
     "docs/PLATFORM_REMOTE_SMOKE.md",
@@ -44,6 +45,10 @@ CORE_DOCS = [
     "docs/DEFENSE_SCRIPT.md",
     "docs/DEPLOYMENT.md",
     "docs/SECURITY_BASELINE.md",
+    "docs/KNOWLEDGE_BASE_SETUP.md",
+    "docs/dify/WORKFLOW_BLUEPRINT.md",
+    "docs/dify/API_VARIABLES.md",
+    "docs/dify/workflow_blueprint.json",
 ]
 
 PLATFORM_FILES = [
@@ -56,6 +61,18 @@ PLATFORM_FILES = [
     "docs/platform/code_blocks/extract_employment_summary.php",
     "docs/platform/code_blocks/normalize_notice_metadata.php",
     "docs/platform/code_blocks/decide_consult_handoff.php",
+]
+
+OPERATOR_TASK_CHECKLIST_SCHEMA = "zhifutong.platform_operator_task_checklist.v1"
+REQUIRED_OPERATOR_TASK_IDS = [
+    "copy_platform_app_profile",
+    "configure_knowledge_base",
+    "configure_platform_plugins",
+    "configure_workflow_and_code_blocks",
+    "lock_permissions_and_secrets",
+    "run_remote_smoke",
+    "fill_platform_evidence",
+    "run_final_product_gate",
 ]
 
 
@@ -116,6 +133,316 @@ def status_summary(evidence_report: dict[str, Any], deployment_report: dict[str,
     return "operator_action_required"
 
 
+def rows_by_id(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {str(row.get("id", "")): row for row in rows if row.get("id")}
+
+
+def evidence_files_for(
+    evidence_report: dict[str, Any],
+    *,
+    configuration_ids: list[str] | None = None,
+    acceptance_case_ids: list[str] | None = None,
+) -> list[str]:
+    files: list[str] = []
+    section_specs = [
+        ("configuration_evidence", configuration_ids or []),
+        ("acceptance_cases", acceptance_case_ids or []),
+    ]
+    for section_name, item_ids in section_specs:
+        rows = rows_by_id(evidence_report.get(section_name, []))
+        for item_id in item_ids:
+            row = rows.get(item_id, {})
+            files.extend(str(path) for path in row.get("evidence_files", []) if path)
+    return sorted(set(files))
+
+
+def task_status(
+    evidence_report: dict[str, Any],
+    *,
+    configuration_ids: list[str] | None = None,
+    acceptance_case_ids: list[str] | None = None,
+    security_confirmation_ids: list[str] | None = None,
+    deployment_report: dict[str, Any] | None = None,
+) -> str:
+    statuses: list[str] = []
+    section_specs = [
+        ("configuration_evidence", configuration_ids or []),
+        ("acceptance_cases", acceptance_case_ids or []),
+        ("security_confirmations", security_confirmation_ids or []),
+    ]
+    for section_name, item_ids in section_specs:
+        rows = rows_by_id(evidence_report.get(section_name, []))
+        for item_id in item_ids:
+            row = rows.get(item_id)
+            if not row:
+                statuses.append("missing")
+                continue
+            statuses.append(str(row.get("status", "unknown")))
+            if any(state != "存在" for state in row.get("file_states", [])):
+                statuses.append("pending")
+    if deployment_report is not None:
+        statuses.append("passed" if deployment_report.get("overall_status") == "ready" else "pending")
+    if not statuses:
+        return "pending"
+    if "blocked" in statuses:
+        return "blocked"
+    if set(statuses) <= {"passed"}:
+        return "passed"
+    return "pending"
+
+
+def render_operator_task_checklist(
+    *,
+    generated_at: str,
+    commit: str,
+    evidence_report: dict[str, Any],
+    deployment_report: dict[str, Any],
+    training_errors: list[str],
+) -> dict[str, Any]:
+    tasks = [
+        {
+            "id": "copy_platform_app_profile",
+            "phase": "platform_configuration",
+            "title": "复制智能体基础信息、系统提示词和推荐问题",
+            "owner": "platform_operator",
+            "required": True,
+            "status": task_status(
+                evidence_report,
+                configuration_ids=["agent_home", "recommended_questions"],
+                acceptance_case_ids=["product_scope_and_platform_entry"],
+            ),
+            "source_docs": [
+                "generated/platform_setup_bundle.md",
+                "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+            ],
+            "evidence": {
+                "configuration_ids": ["agent_home", "recommended_questions"],
+                "acceptance_case_ids": ["product_scope_and_platform_entry"],
+                "security_confirmation_ids": [],
+                "evidence_files": evidence_files_for(
+                    evidence_report,
+                    configuration_ids=["agent_home", "recommended_questions"],
+                    acceptance_case_ids=["product_scope_and_platform_entry"],
+                ),
+            },
+            "commands": [],
+            "next_action": "在平台创建智能体并截图首页、开场白和推荐问题。",
+        },
+        {
+            "id": "configure_knowledge_base",
+            "phase": "platform_configuration",
+            "title": "配置知识库目录、资料版本和检索参数",
+            "owner": "platform_operator",
+            "required": True,
+            "status": task_status(
+                evidence_report,
+                configuration_ids=["knowledge_base"],
+                acceptance_case_ids=["knowledge_base_quality_review"],
+                security_confirmation_ids=["knowledge_base_desensitized"],
+            ),
+            "source_docs": [
+                "docs/KNOWLEDGE_BASE_SETUP.md",
+                "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
+            ],
+            "evidence": {
+                "configuration_ids": ["knowledge_base"],
+                "acceptance_case_ids": ["knowledge_base_quality_review"],
+                "security_confirmation_ids": ["knowledge_base_desensitized"],
+                "evidence_files": evidence_files_for(
+                    evidence_report,
+                    configuration_ids=["knowledge_base"],
+                    acceptance_case_ids=["knowledge_base_quality_review"],
+                ),
+            },
+            "commands": [],
+            "next_action": "上传脱敏资料，确认旧版和新版资料不混放，并截图知识库页面。",
+        },
+        {
+            "id": "configure_platform_plugins",
+            "phase": "platform_configuration",
+            "title": "导入或手工配置三个平台插件/API 节点",
+            "owner": "platform_operator",
+            "required": True,
+            "status": task_status(
+                evidence_report,
+                configuration_ids=["employment_plugin", "notice_plugin", "consult_plugin"],
+            ),
+            "source_docs": [
+                "docs/PLATFORM_PLUGIN_SPEC.md",
+                "docs/platform/openapi.json",
+                "docs/platform/plugin_manifest.json",
+            ],
+            "evidence": {
+                "configuration_ids": ["employment_plugin", "notice_plugin", "consult_plugin"],
+                "acceptance_case_ids": [],
+                "security_confirmation_ids": ["api_token_stored_as_secret"],
+                "evidence_files": evidence_files_for(
+                    evidence_report,
+                    configuration_ids=["employment_plugin", "notice_plugin", "consult_plugin"],
+                ),
+            },
+            "commands": [
+                "./scripts/validate_platform_contract.py",
+            ],
+            "next_action": "确认三个插件字段和 OpenAPI/manifest 一致，API token 只保存在平台 Secret。",
+        },
+        {
+            "id": "configure_workflow_and_code_blocks",
+            "phase": "platform_configuration",
+            "title": "配置工作流分支、代码块、发布审批和人工复核路径",
+            "owner": "platform_operator",
+            "required": True,
+            "status": task_status(evidence_report, configuration_ids=["workflow_overview"]),
+            "source_docs": [
+                "docs/dify/WORKFLOW_BLUEPRINT.md",
+                "docs/dify/workflow_blueprint.json",
+                "docs/platform/code_blocks/",
+            ],
+            "evidence": {
+                "configuration_ids": ["workflow_overview"],
+                "acceptance_case_ids": [],
+                "security_confirmation_ids": [],
+                "evidence_files": evidence_files_for(evidence_report, configuration_ids=["workflow_overview"]),
+            },
+            "commands": [
+                "./scripts/validate_dify_workflow_blueprint.py",
+            ],
+            "next_action": "按蓝图配置三条业务分支，并截图工作流总览和关键条件节点。",
+        },
+        {
+            "id": "lock_permissions_and_secrets",
+            "phase": "security_review",
+            "title": "确认团队权限、平台 Secret 和演示数据边界",
+            "owner": "security_reviewer",
+            "required": True,
+            "status": task_status(
+                evidence_report,
+                configuration_ids=["team_permissions"],
+                acceptance_case_ids=["team_permission_boundary", "sensitive_input_redaction"],
+                security_confirmation_ids=[
+                    "team_only_permissions",
+                    "api_token_stored_as_secret",
+                    "screenshots_redacted",
+                    "sample_data_only",
+                    "no_sensitive_logs",
+                ],
+            ),
+            "source_docs": [
+                "docs/SECURITY_BASELINE.md",
+                "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
+            ],
+            "evidence": {
+                "configuration_ids": ["team_permissions"],
+                "acceptance_case_ids": ["team_permission_boundary", "sensitive_input_redaction"],
+                "security_confirmation_ids": [
+                    "team_only_permissions",
+                    "api_token_stored_as_secret",
+                    "screenshots_redacted",
+                    "sample_data_only",
+                    "no_sensitive_logs",
+                ],
+                "evidence_files": evidence_files_for(
+                    evidence_report,
+                    configuration_ids=["team_permissions"],
+                    acceptance_case_ids=["team_permission_boundary", "sensitive_input_redaction"],
+                ),
+            },
+            "commands": [
+                "./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json",
+            ],
+            "next_action": "确认发布范围仅团队成员、截图已脱敏、演示只使用 sample_data。",
+        },
+        {
+            "id": "run_remote_smoke",
+            "phase": "remote_verification",
+            "title": "对平台可访问 HTTPS 后端运行远程冒烟并归档报告",
+            "owner": "deployment_operator",
+            "required": True,
+            "status": task_status(
+                evidence_report,
+                acceptance_case_ids=["remote_plugin_chain_and_final_gate"],
+                deployment_report=deployment_report,
+            ),
+            "source_docs": [
+                "docs/PLATFORM_REMOTE_SMOKE.md",
+                "docs/DEPLOYMENT.md",
+            ],
+            "evidence": {
+                "configuration_ids": [],
+                "acceptance_case_ids": ["remote_plugin_chain_and_final_gate"],
+                "security_confirmation_ids": [],
+                "evidence_files": evidence_files_for(
+                    evidence_report,
+                    acceptance_case_ids=["remote_plugin_chain_and_final_gate"],
+                ),
+            },
+            "commands": [
+                "./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json",
+                "./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force",
+            ],
+            "next_action": "远程报告必须为 overall_status=ready，且证明 token 鉴权和受保护插件拒绝无 token 访问。",
+        },
+        {
+            "id": "fill_platform_evidence",
+            "phase": "evidence_packaging",
+            "title": "填写并校验 platform_evidence/evidence.json",
+            "owner": "platform_operator",
+            "required": True,
+            "status": "passed" if evidence_report.get("overall_status") == "ready" else "pending",
+            "source_docs": [
+                "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
+                "generated/platform_evidence_gap_report.md",
+            ],
+            "evidence": {
+                "configuration_ids": [],
+                "acceptance_case_ids": [],
+                "security_confirmation_ids": [],
+                "evidence_files": ["platform_evidence/evidence.json"],
+            },
+            "commands": [
+                "./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete",
+                "./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json",
+            ],
+            "next_action": "把所有待补截图、用例状态和安全确认补齐后再进入最终闸门。",
+        },
+        {
+            "id": "run_final_product_gate",
+            "phase": "final_gate",
+            "title": "运行最终产品闸门并生成可提交 release 包",
+            "owner": "release_owner",
+            "required": True,
+            "status": "pending",
+            "source_docs": [
+                "docs/FINAL_PRODUCT_GATE.md",
+                "docs/FINAL_DELIVERY_CHECKLIST.md",
+            ],
+            "evidence": {
+                "configuration_ids": [],
+                "acceptance_case_ids": ["remote_plugin_chain_and_final_gate"],
+                "security_confirmation_ids": [],
+                "evidence_files": [
+                    "platform_evidence/evidence.json",
+                    "platform_evidence/reports/remote_smoke.json",
+                    "/tmp/zhifutong_final_product_gate.json",
+                ],
+            },
+            "commands": [
+                "./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json",
+                "./scripts/final_product_gate.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json --gate-output /tmp/zhifutong_final_product_gate.json",
+            ],
+            "next_action": "只有 readiness 和 final_product_gate 均为 ready，才能把最终包作为交付物。",
+        },
+    ]
+    return {
+        "schema_version": OPERATOR_TASK_CHECKLIST_SCHEMA,
+        "generated_at": generated_at,
+        "git_commit": commit,
+        "overall_status": status_summary(evidence_report, deployment_report, training_errors),
+        "does_not_include_real_platform_screenshots": True,
+        "tasks": tasks,
+    }
+
+
 def render_readme(
     *,
     generated_at: str,
@@ -142,6 +469,7 @@ def render_readme(
             "## 1. 先复制平台配置",
             "",
             f"- 单页复制包：`{generated_files['setup_bundle']}`",
+            f"- 任务清单：`{generated_files['task_checklist']}`",
             "- 平台配置人员可从该文件复制智能体名称、描述、开场白、系统提示词、推荐问题、知识库参数、插件字段、工作流路由和 PHP 代码块。",
             "",
             "## 2. 再补真实平台证据",
@@ -253,6 +581,23 @@ def prepare_operator_pack(
         "evidence_gap_report": relative_to_output(evidence_report_path, output_dir),
         "deployment_config_audit": relative_to_output(deployment_report_path, output_dir),
     }
+    task_checklist_path = output_dir / "generated" / "operator_task_checklist.json"
+    task_checklist_path.write_text(
+        json.dumps(
+            render_operator_task_checklist(
+                generated_at=generated_at,
+                commit=commit,
+                evidence_report=evidence_report,
+                deployment_report=deployment_report,
+                training_errors=training_errors,
+            ),
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    generated_files["task_checklist"] = relative_to_output(task_checklist_path, output_dir)
     readme_path = output_dir / "README.md"
     readme_path.write_text(
         render_readme(

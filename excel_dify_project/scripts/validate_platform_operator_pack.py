@@ -15,6 +15,18 @@ from typing import Any
 DEFAULT_OPERATOR_PACK = Path("/tmp/zhifutong_platform_operator_pack")
 MANIFEST_NAME = "OPERATOR_PACK_MANIFEST.json"
 SCHEMA_VERSION = "zhifutong.platform_operator_pack.v1"
+TASK_CHECKLIST_SCHEMA_VERSION = "zhifutong.platform_operator_task_checklist.v1"
+REQUIRED_TASK_IDS = {
+    "copy_platform_app_profile",
+    "configure_knowledge_base",
+    "configure_platform_plugins",
+    "configure_workflow_and_code_blocks",
+    "lock_permissions_and_secrets",
+    "run_remote_smoke",
+    "fill_platform_evidence",
+    "run_final_product_gate",
+}
+TASK_STATUSES = {"pending", "passed", "blocked"}
 
 
 @dataclass(frozen=True)
@@ -81,6 +93,127 @@ def actual_pack_files(operator_pack: Path) -> set[str]:
     }
 
 
+def load_json_file(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"{path.name} is missing") from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"{path.name} is invalid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError(f"{path.name} must be a JSON object")
+    return data
+
+
+def evidence_id_sets(operator_pack: Path) -> tuple[set[str], set[str], set[str]]:
+    template_path = operator_pack / "docs" / "platform" / "evidence_template.json"
+    template = load_json_file(template_path)
+    configuration_ids = {
+        str(item.get("id"))
+        for item in template.get("configuration_evidence", [])
+        if isinstance(item, dict) and item.get("id")
+    }
+    acceptance_ids = {
+        str(item.get("id"))
+        for item in template.get("acceptance_cases", [])
+        if isinstance(item, dict) and item.get("id")
+    }
+    security = template.get("security_confirmations", {})
+    security_ids = set(security) if isinstance(security, dict) else set()
+    return configuration_ids, acceptance_ids, security_ids
+
+
+def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findings: list[Finding]) -> None:
+    generated = manifest.get("generated_files", {})
+    if not isinstance(generated, dict):
+        findings.append(Finding(MANIFEST_NAME, "generated_files must be an object"))
+        return
+    checklist_relative = generated.get("task_checklist")
+    if not checklist_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.task_checklist is required"))
+        return
+
+    checklist_path = operator_pack / str(checklist_relative)
+    try:
+        checklist = load_json_file(checklist_path)
+    except RuntimeError as exc:
+        findings.append(Finding(str(checklist_relative), str(exc)))
+        return
+
+    if checklist.get("schema_version") != TASK_CHECKLIST_SCHEMA_VERSION:
+        findings.append(
+            Finding(str(checklist_relative), f"schema_version must be {TASK_CHECKLIST_SCHEMA_VERSION}")
+        )
+    if checklist.get("does_not_include_real_platform_screenshots") is not True:
+        findings.append(Finding(str(checklist_relative), "does_not_include_real_platform_screenshots must be true"))
+
+    tasks = checklist.get("tasks", [])
+    if not isinstance(tasks, list):
+        findings.append(Finding(str(checklist_relative), "tasks must be a list"))
+        return
+
+    try:
+        configuration_ids, acceptance_ids, security_ids = evidence_id_sets(operator_pack)
+    except RuntimeError as exc:
+        findings.append(Finding("docs/platform/evidence_template.json", str(exc)))
+        configuration_ids, acceptance_ids, security_ids = set(), set(), set()
+
+    seen: set[str] = set()
+    for index, task in enumerate(tasks):
+        source = f"{checklist_relative}:tasks[{index}]"
+        if not isinstance(task, dict):
+            findings.append(Finding(source, "task must be an object"))
+            continue
+        task_id = str(task.get("id", "")).strip()
+        if not task_id:
+            findings.append(Finding(source, "id is required"))
+            continue
+        if task_id in seen:
+            findings.append(Finding(source, f"duplicate task id: {task_id}"))
+        seen.add(task_id)
+        if task.get("required") is not True:
+            findings.append(Finding(source, "required must be true for final delivery tasks"))
+        if task.get("status") not in TASK_STATUSES:
+            findings.append(Finding(source, "status must be pending, passed, or blocked"))
+        for field in ("phase", "title", "owner", "next_action"):
+            if not str(task.get(field, "")).strip():
+                findings.append(Finding(source, f"{field} is required"))
+
+        for source_doc in task.get("source_docs", []):
+            if not isinstance(source_doc, str) or not source_doc.strip():
+                findings.append(Finding(source, "source_docs entries must be non-empty strings"))
+                continue
+            if source_doc.startswith("/"):
+                findings.append(Finding(source, f"source_doc must be operator-pack relative: {source_doc}"))
+                continue
+            if not (operator_pack / source_doc).exists():
+                findings.append(Finding(source, f"source_doc is not included in operator pack: {source_doc}"))
+
+        evidence = task.get("evidence", {})
+        if not isinstance(evidence, dict):
+            findings.append(Finding(source, "evidence must be an object"))
+            continue
+        for key, known_ids in (
+            ("configuration_ids", configuration_ids),
+            ("acceptance_case_ids", acceptance_ids),
+            ("security_confirmation_ids", security_ids),
+        ):
+            values = evidence.get(key, [])
+            if not isinstance(values, list):
+                findings.append(Finding(source, f"evidence.{key} must be a list"))
+                continue
+            unknown = sorted(str(value) for value in values if str(value) not in known_ids)
+            if unknown:
+                findings.append(Finding(source, f"evidence.{key} references unknown ids: {', '.join(unknown)}"))
+
+    missing = sorted(REQUIRED_TASK_IDS - seen)
+    extra = sorted(seen - REQUIRED_TASK_IDS)
+    if missing:
+        findings.append(Finding(str(checklist_relative), "task checklist missing required ids: " + ", ".join(missing)))
+    if extra:
+        findings.append(Finding(str(checklist_relative), "task checklist contains unknown ids: " + ", ".join(extra)))
+
+
 def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[Finding]:
     findings: list[Finding] = []
     if not operator_pack.is_dir():
@@ -97,6 +230,7 @@ def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[
         findings.append(Finding(MANIFEST_NAME, f"schema_version must be {SCHEMA_VERSION}"))
     if manifest.get("does_not_include_real_platform_screenshots") is not True:
         findings.append(Finding(MANIFEST_NAME, "does_not_include_real_platform_screenshots must be true"))
+    validate_task_checklist(operator_pack, manifest, findings)
 
     actual_files = actual_pack_files(operator_pack)
     missing = sorted(expected_files - actual_files)
