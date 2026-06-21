@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 
@@ -6,6 +7,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_ROOT = REPO_ROOT / "docs"
 MANIFEST_PATH = DOCS_ROOT / "platform" / "plugin_manifest.json"
 OPENAPI_PATH = DOCS_ROOT / "platform" / "openapi.json"
+ERROR_CODES_PATH = DOCS_ROOT / "ERROR_CODES.md"
+ERROR_CODE_TABLE_PATTERN = re.compile(r"^\| `([A-Z0-9_]+)` \|", re.MULTILINE)
 
 OPENAPI_TYPE_BY_MANIFEST_TYPE = {
     "array": "array",
@@ -22,6 +25,10 @@ def load_manifest() -> dict:
 
 def load_openapi() -> dict:
     return json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+
+
+def load_error_codes() -> set[str]:
+    return set(ERROR_CODE_TABLE_PATTERN.findall(ERROR_CODES_PATH.read_text(encoding="utf-8")))
 
 
 def schema_from_ref(openapi: dict, ref: str) -> dict:
@@ -109,6 +116,7 @@ def test_platform_openapi_response_outputs_match_manifest():
 def test_platform_openapi_public_error_schema_exposes_stable_error_codes():
     manifest = load_manifest()
     openapi = load_openapi()
+    error_codes = load_error_codes()
     public_error_response = openapi["components"]["responses"]["PublicError"]
     public_error_schema = openapi["components"]["schemas"]["PublicError"]
     properties = public_error_schema["properties"]
@@ -120,9 +128,12 @@ def test_platform_openapi_public_error_schema_exposes_stable_error_codes():
     assert properties["status"]["const"] == "error"
     assert properties["message"]["type"] == "string"
     assert properties["error_code"]["type"] == "string"
+    assert set(properties["error_code"]["enum"]) == error_codes
     assert {
         "UPLOAD_FILE_MISSING",
         "UPLOAD_FILE_TOO_LARGE",
+        "EXCEL_REQUIRED_COLUMNS_MISSING",
+        "DATA_QUALITY_LOW_SCORE",
         "CONSULT_EMPTY_QUESTION",
         "REQUEST_MISSING_FIELD",
         "OUTPUT_FILE_NOT_FOUND",

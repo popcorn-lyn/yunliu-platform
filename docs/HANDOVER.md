@@ -41,7 +41,7 @@
 - 依赖安全治理：`.github/dependabot.yml` 会按周跟踪 pip、npm 和 GitHub Actions 依赖更新；PR 上的 `dependency-review` job 会阻断 high 及以上严重度的新增依赖风险。
 - 前端构建产物校验：`scripts/validate_frontend_dist.py` 可检查 `frontend/dist/index.html`、JS/CSS/favicon 引用、`/app` 挂载路径和 Vite 开发标记；已纳入 `/readyz`、`scripts/check.sh` 和 `platform_readiness.py`。
 - 平台插件契约：`/excel/analyze`、`/notice/generate`、`/consult/ask` 均有 manifest 和真实 API 契约测试。
-- 平台契约总校验：`scripts/validate_platform_contract.py` 可一键校验 `plugin_manifest.json`、`openapi.json`、公共错误 `error_code` 响应、真实 FastAPI 路由和脱敏样例响应，已纳入 `scripts/check.sh` 与 `platform_readiness.py`。
+- 平台契约总校验：`scripts/validate_platform_contract.py` 可一键校验 `plugin_manifest.json`、`openapi.json`、公共错误 `error_code` 响应、OpenAPI 错误码枚举与 `docs/ERROR_CODES.md` 同步、真实 FastAPI 路由和脱敏样例响应，已纳入 `scripts/check.sh` 与 `platform_readiness.py`。
 - Dify 工作流蓝图门禁：`scripts/validate_dify_workflow_blueprint.py` 可校验三个业务智能体、HTTP 节点认证/超时/重试/输出映射、LLM 输入脱敏守卫、发布审批分支、人工复核路径和合成测试场景，已纳入 `scripts/check.sh` 与 `platform_readiness.py`。
 - 输出文件授权登记：后端会把安全的输出文件元数据写入 `outputs/.generated_files_registry.json`，用于服务重启后恢复文件级资源范围；该文件位于 gitignored 的 `outputs/` 下，不含原始上传名或学生明细，并会自动裁剪已清理输出文件的授权记录。
 - 安全默认值：`.env`、日志、`outputs/`、缓存和密钥默认不入库；新增 `scripts/preflight_release.py` 做发布前扫描。
@@ -107,7 +107,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `377 passed`。
+- `pytest` 当前为 `378 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

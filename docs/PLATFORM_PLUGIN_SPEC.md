@@ -53,7 +53,7 @@ Authorization: Bearer ${ZHIFUTONG_API_TOKEN}
 | `error_code` | string | 稳定错误码，兼容链路可能缺省；定义见 `docs/ERROR_CODES.md` |
 | `message` | string | 可展示给用户的安全文案，不包含 traceback、token 或原始学生数据 |
 
-当前 OpenAPI 导入规格已在公共错误响应中声明 `error_code`，并覆盖 `400/401/403`；就业数据分析插件额外声明 `413` 文件过大错误。平台配置时建议分支顺序为：先判断 `status == "error"`，再按 `error_code` 路由到文件重传、补字段、鉴权失败、转人工或重新生成文件等处理。
+当前 OpenAPI 导入规格已在公共错误响应中声明 `error_code`，枚举值与 `docs/ERROR_CODES.md` 自动校验同步，并覆盖 `400/401/403`；就业数据分析插件额外声明 `413` 文件过大错误。平台配置时建议分支顺序为：先判断 `status == "error"`，再按 `error_code` 路由到文件重传、补字段、鉴权失败、转人工或重新生成文件等处理。
 
 ## 3. 就业数据分析插件
 

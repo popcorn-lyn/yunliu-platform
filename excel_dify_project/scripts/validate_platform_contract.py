@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -15,11 +16,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_MANIFEST = REPO_ROOT / "docs" / "platform" / "plugin_manifest.json"
 DEFAULT_OPENAPI = REPO_ROOT / "docs" / "platform" / "openapi.json"
+DEFAULT_ERROR_CODES_DOC = REPO_ROOT / "docs" / "ERROR_CODES.md"
 SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
 REQUIRED_PLUGIN_IDS = {"employment_analyze", "notice_generate", "consult_ask"}
 PUBLIC_ERROR_RESPONSE_REF = "#/components/responses/PublicError"
 PUBLIC_ERROR_SCHEMA_REF = "#/components/schemas/PublicError"
 COMMON_PUBLIC_ERROR_STATUSES = {"400", "401", "403"}
+ERROR_CODE_TABLE_PATTERN = re.compile(r"^\| `([A-Z0-9_]+)` \|", re.MULTILINE)
 OPENAPI_TYPE_BY_MANIFEST_TYPE = {
     "array": "array",
     "boolean": "boolean",
@@ -51,6 +54,10 @@ def reexec_with_project_venv() -> None:
 
 def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_error_codes(path: Path) -> set[str]:
+    return set(ERROR_CODE_TABLE_PATTERN.findall(path.read_text(encoding="utf-8")))
 
 
 def schema_from_ref(openapi: dict[str, Any], ref: str) -> dict[str, Any]:
@@ -85,13 +92,18 @@ def validate_manifest_shape(manifest: dict[str, Any], errors: list[str]) -> None
             errors.append(f"{plugin_id}.outputs must not be empty")
 
 
-def validate_openapi_contract(manifest: dict[str, Any], openapi: dict[str, Any], errors: list[str]) -> None:
+def validate_openapi_contract(
+    manifest: dict[str, Any],
+    openapi: dict[str, Any],
+    expected_error_codes: set[str],
+    errors: list[str],
+) -> None:
     if not str(openapi.get("openapi", "")).startswith("3."):
         errors.append("openapi version must start with 3.")
     security = openapi.get("components", {}).get("securitySchemes", {}).get("ZhifutongBearer", {})
     if security.get("type") != "http" or security.get("scheme") != "bearer":
         errors.append("openapi must declare ZhifutongBearer bearer auth")
-    validate_public_error_contract(openapi, errors)
+    validate_public_error_contract(openapi, expected_error_codes, errors)
 
     paths = openapi.get("paths", {})
     for plugin in plugins_by_id(manifest).values():
@@ -111,7 +123,11 @@ def validate_openapi_contract(manifest: dict[str, Any], openapi: dict[str, Any],
         validate_openapi_outputs(plugin, operation, openapi, errors)
 
 
-def validate_public_error_contract(openapi: dict[str, Any], errors: list[str]) -> None:
+def validate_public_error_contract(
+    openapi: dict[str, Any],
+    expected_error_codes: set[str],
+    errors: list[str],
+) -> None:
     public_error_response = openapi.get("components", {}).get("responses", {}).get("PublicError", {})
     public_error_schema = openapi.get("components", {}).get("schemas", {}).get("PublicError", {})
     response_schema_ref = (
@@ -139,6 +155,24 @@ def validate_public_error_contract(openapi: dict[str, Any], errors: list[str]) -
         errors.append("openapi PublicError.message must be string")
     if properties.get("error_code", {}).get("type") != "string":
         errors.append("openapi PublicError.error_code must be string")
+    enum_values = properties.get("error_code", {}).get("enum")
+    if not isinstance(enum_values, list) or not enum_values:
+        errors.append("openapi PublicError.error_code must declare enum values from docs/ERROR_CODES.md")
+        return
+
+    enum_codes = {str(item) for item in enum_values}
+    missing = expected_error_codes - enum_codes
+    extra = enum_codes - expected_error_codes
+    if missing:
+        errors.append(
+            "openapi PublicError.error_code enum missing docs/ERROR_CODES.md codes: "
+            + ", ".join(sorted(missing))
+        )
+    if extra:
+        errors.append(
+            "openapi PublicError.error_code enum has codes not documented in docs/ERROR_CODES.md: "
+            + ", ".join(sorted(extra))
+        )
 
 
 def validate_operation_public_errors(
@@ -328,14 +362,18 @@ def validate_live_response(plugin: dict[str, Any], response: Any, errors: list[s
 def validate_platform_contract(
     manifest_path: Path = DEFAULT_MANIFEST,
     openapi_path: Path = DEFAULT_OPENAPI,
+    error_codes_doc_path: Path = DEFAULT_ERROR_CODES_DOC,
     *,
     run_live_smoke: bool = True,
 ) -> list[str]:
     errors: list[str] = []
     manifest = load_json(manifest_path)
     openapi = load_json(openapi_path)
+    expected_error_codes = load_error_codes(error_codes_doc_path)
+    if not expected_error_codes:
+        errors.append("docs/ERROR_CODES.md must define at least one table error code")
     validate_manifest_shape(manifest, errors)
-    validate_openapi_contract(manifest, openapi, errors)
+    validate_openapi_contract(manifest, openapi, expected_error_codes, errors)
     validate_live_routes(manifest, errors)
     if run_live_smoke:
         validate_live_smoke(manifest, errors)
@@ -348,6 +386,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Validate Zhifutong platform plugin contracts.")
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--openapi", type=Path, default=DEFAULT_OPENAPI)
+    parser.add_argument("--error-codes-doc", type=Path, default=DEFAULT_ERROR_CODES_DOC)
     parser.add_argument(
         "--skip-live-smoke",
         action="store_true",
@@ -359,6 +398,7 @@ def main() -> int:
         errors = validate_platform_contract(
             args.manifest,
             args.openapi,
+            args.error_codes_doc,
             run_live_smoke=not args.skip_live_smoke,
         )
     except Exception as exc:

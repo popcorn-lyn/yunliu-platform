@@ -79,6 +79,26 @@ def test_platform_contract_validator_rejects_public_error_without_error_code(tmp
     assert any("openapi PublicError schema missing field error_code" in error for error in errors)
 
 
+def test_platform_contract_validator_rejects_public_error_enum_missing_documented_code(tmp_path):
+    validator = load_contract_module()
+    openapi = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+    enum_values = openapi["components"]["schemas"]["PublicError"]["properties"]["error_code"]["enum"]
+    enum_values.remove("EXCEL_REQUIRED_COLUMNS_MISSING")
+    openapi_path = write_json(tmp_path, "openapi.json", openapi)
+
+    errors = validator.validate_platform_contract(
+        MANIFEST_PATH,
+        openapi_path,
+        run_live_smoke=False,
+    )
+
+    assert any(
+        "openapi PublicError.error_code enum missing docs/ERROR_CODES.md codes: EXCEL_REQUIRED_COLUMNS_MISSING"
+        in error
+        for error in errors
+    )
+
+
 def test_platform_contract_validator_rejects_manifest_path_missing_from_live_app(tmp_path):
     validator = load_contract_module()
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
