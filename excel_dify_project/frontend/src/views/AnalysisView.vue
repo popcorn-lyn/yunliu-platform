@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled, Download, MagicStick, RefreshLeft } from '@element-plus/icons-vue'
 import { analyzeExcel, fetchSampleFile, reviewBrief, polishBrief, errMessage, withApiToken } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
+import { scrollToDemoAnchor } from '../demoScroll'
 import EChart from '../components/EChart.vue'
 
 const busy = ref(false)
@@ -41,6 +42,10 @@ async function run(file) {
     // 分析后默认激活「AI 润色稿」tab，让润色入口一眼可见。
     activeBriefTab.value = 'polished'
     ElMessage.success(data.message || '分析完成。')
+    if (demo.active) {
+      await nextTick()
+      scrollToDemoAnchor('analysis-results')
+    }
   } catch (e) {
     analysisError.value = errMessage(e)
   } finally {
@@ -299,6 +304,10 @@ async function simulateTamper() {
     reviewOverride.value = res
     tamperInfo.value = { from: target.fragment, to: tamperedFrag }
     ElMessage.warning(`已模拟将「${target.fragment}」误改为「${tamperedFrag}」，看审核智能体如何拦截。`)
+    if (demo.active) {
+      await nextTick()
+      scrollToDemoAnchor('brief-review')
+    }
   } catch (e) {
     ElMessage.error(errMessage(e))
   } finally {
@@ -424,7 +433,7 @@ const downloads = computed(() => {
     </el-card>
 
     <template v-if="result && !busy">
-      <el-row :gutter="16">
+      <el-row :gutter="16" data-demo-anchor="analysis-results">
         <el-col v-for="(m, i) in metrics" :key="m.label" :xs="12" :sm="8" :md="4">
           <el-card shadow="never" class="metric-card">
             <div class="metric-card__value" :class="m.tone ? 'is-' + m.tone : ''">
@@ -518,7 +527,7 @@ const downloads = computed(() => {
         </el-table>
       </el-card>
 
-      <el-card shadow="never">
+      <el-card shadow="never" data-demo-anchor="brief-review">
         <template #header>
           <div class="card-head">
             <h3 class="card-title">简报审核 · 审核校验智能体</h3>

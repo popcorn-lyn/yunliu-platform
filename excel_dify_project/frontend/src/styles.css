@@ -168,6 +168,11 @@ body {
   gap: 16px;
 }
 
+[data-demo-anchor] {
+  scroll-margin-top: 20px;
+  scroll-margin-bottom: 196px;
+}
+
 .muted {
   color: var(--brand-muted);
 }

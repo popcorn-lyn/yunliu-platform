@@ -54,6 +54,24 @@ def test_vue_api_supports_token_protected_deployments():
     assert "api_token" in api_js
 
 
+def test_vue_demo_mode_scrolls_to_step_results():
+    helper = read_frontend_source("demoScroll.js")
+    analysis = read_frontend_source("views/AnalysisView.vue")
+    notice = read_frontend_source("views/NoticeView.vue")
+    consult = read_frontend_source("views/ConsultView.vue")
+    files = read_frontend_source("views/FilesView.vue")
+    styles = read_frontend_source("styles.css")
+
+    assert "scrollToDemoAnchor" in helper
+    assert "scrollIntoView" in helper
+    assert 'data-demo-anchor="analysis-results"' in analysis
+    assert 'data-demo-anchor="brief-review"' in analysis
+    assert 'data-demo-anchor="notice-result"' in notice
+    assert 'data-demo-anchor="consult-result"' in consult
+    assert 'data-demo-anchor="files-result"' in files
+    assert "[data-demo-anchor]" in styles
+
+
 def test_css_has_responsive_and_overflow_guards():
     css = read_static("styles.css")
 

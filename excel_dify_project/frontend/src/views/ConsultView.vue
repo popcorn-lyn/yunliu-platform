@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, MagicStick } from '@element-plus/icons-vue'
 import { askConsult, errMessage } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
+import { scrollToDemoAnchor } from '../demoScroll'
 
 const QUICK_QUESTIONS = [
   { label: '网签流程', text: '毕业生网签就业协议的完整流程是怎样的？' },
@@ -59,6 +60,10 @@ async function run() {
       ElMessage.success('已生成参考答案，请核对引用来源。')
     } else {
       ElMessage.warning('未检索到足够匹配资料，建议转人工确认。')
+    }
+    if (demo.active) {
+      await nextTick()
+      scrollToDemoAnchor('consult-result')
     }
   } catch (e) {
     ElMessage.error(errMessage(e))
@@ -146,7 +151,7 @@ onMounted(runDemoStep)
         class="handoff-alert"
       />
 
-      <el-card shadow="never">
+      <el-card shadow="never" data-demo-anchor="consult-result">
         <template #header>
           <div class="card-head">
             <h3 class="card-title">{{ aiAnswered ? 'AI 智能答复' : '参考答案' }}</h3>

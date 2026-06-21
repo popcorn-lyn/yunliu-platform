@@ -1,9 +1,10 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Download, InfoFilled } from '@element-plus/icons-vue'
 import { listFiles, errMessage, withApiToken } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
+import { scrollToDemoAnchor } from '../demoScroll'
 
 const busy = ref(false)
 const loaded = ref(false)
@@ -42,6 +43,10 @@ async function refresh() {
     result.value = data
     loaded.value = true
     ElMessage.success(`已读取文件列表，共 ${data.count ?? 0} 个文件。`)
+    if (demo.active) {
+      await nextTick()
+      scrollToDemoAnchor('files-result')
+    }
   } catch (e) {
     ElMessage.error(errMessage(e))
   } finally {
@@ -76,7 +81,7 @@ onMounted(runDemoStep)
       </template>
 
       <template v-if="loaded">
-        <div class="scope-row">
+        <div class="scope-row" data-demo-anchor="files-result">
           <el-tag type="info" effect="plain">共 {{ count }} 个文件</el-tag>
           <el-tooltip :content="scopeHelp" placement="top">
             <el-tag class="scope-tag" type="success" effect="plain">

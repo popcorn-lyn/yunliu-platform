@@ -1,9 +1,10 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Document, MagicStick } from '@element-plus/icons-vue'
 import { generateNotice, polishNotice, errMessage } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
+import { scrollToDemoAnchor } from '../demoScroll'
 
 const NOTICE_TYPES = ['催报通知', '会议通知', '核查通知', '情况通报', '工作总结']
 
@@ -60,6 +61,10 @@ async function run() {
     noticePolish.value = null
     activeTab.value = 'notice'
     ElMessage.success('通知初稿已生成。')
+    if (demo.active) {
+      await nextTick()
+      scrollToDemoAnchor('notice-result')
+    }
   } catch (e) {
     ElMessage.error(errMessage(e))
   } finally {
@@ -125,7 +130,7 @@ onMounted(runDemoStep)
       </el-form>
     </el-card>
 
-    <el-card v-if="result" shadow="never">
+    <el-card v-if="result" shadow="never" data-demo-anchor="notice-result">
       <template #header>
         <div class="card-head">
           <h3 class="card-title">通知初稿与润色提示</h3>
