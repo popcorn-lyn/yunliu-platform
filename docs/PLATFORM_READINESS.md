@@ -39,9 +39,10 @@ repo_ready_platform_pending
 ## 3. 自检覆盖范围
 
 - 交付材料是否齐全：平台搭建指南、配置清单、插件规格、OpenAPI、工作流蓝图、安全基线、部署说明等。
-- 平台资产是否可读：配置包、插件 manifest、OpenAPI、工作流 JSON、证据模板和代码块素材。
+- 平台资产是否可读且可校验：配置包、插件 manifest、OpenAPI、工作流 JSON、证据模板和代码块素材。
 - 前端交付产物是否自洽：`validate_frontend_dist.py` 会校验 `frontend/dist/index.html`、JS/CSS/favicon 引用、`/app` 挂载路径和 Vite 开发标记。
 - 平台插件契约是否一致：`validate_platform_contract.py` 可校验插件 manifest、OpenAPI 导入规格、真实 FastAPI 路由和脱敏样例响应。
+- Dify 工作流蓝图是否安全一致：`validate_dify_workflow_blueprint.py` 会校验三个业务智能体、HTTP 节点认证/超时/重试/输出映射、LLM 输入脱敏守卫、发布审批分支、人工复核路径和合成测试场景。
 - 培训要求是否可追溯：`training_alignment.json` 将培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限映射到仓库证据。
 - 产品验收是否可追溯：`product_acceptance_matrix.json` 将平台入口、知识库、插件、代码块、工作流、权限、安全和端到端任务映射到平台证据和自动检查。
 - 平台操作包是否可生成并复核：`prepare_platform_operator_pack.py` 可汇总单页复制包、证据缺口、部署审计、培训对齐和核心文档，`validate_platform_operator_pack.py` 可核验操作包清单和 sha256。

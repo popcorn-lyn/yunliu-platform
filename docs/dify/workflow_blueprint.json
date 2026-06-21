@@ -404,6 +404,11 @@
         "brief_data_sources",
         "sensitive_patterns"
       ],
+      "system_constraints": [
+        "Only use provided fields as the review basis.",
+        "Do not introduce or approve new facts, policies, contacts, phone numbers, locations, attachments, reasons, or trends.",
+        "Do not output direct student identifiers."
+      ],
       "checks": [
         "number_consistency",
         "sensitive_info",
@@ -453,6 +458,11 @@
         "unimplemented_count",
         "implementation_rate",
         "brief_data_sources"
+      ],
+      "system_constraints": [
+        "Only use provided draft, required fixes, core numbers, and source references.",
+        "Do not introduce new facts, numbers, sources, contacts, phone numbers, locations, attachments, or reasons.",
+        "Do not output direct student identifiers."
       ],
       "output_schema": {
         "revised_body": "string",
@@ -718,6 +728,7 @@
         "notice_template_name"
       ],
       "system_constraints": [
+        "Only use provided notice text, prompt, redaction summary, and metadata.",
         "Preserve topic, audience, deadline, and notice type.",
         "Do not invent contacts, phone numbers, locations, attachments, policy basis, or meeting rooms.",
         "Do not include direct student identifiers."
@@ -746,6 +757,10 @@
         "notice_deadline_resolved",
         "notice_template_fallback",
         "sensitive_patterns"
+      ],
+      "system_constraints": [
+        "Only use provided notice body, metadata, template fallback flag, and sensitive pattern names as the review basis.",
+        "Do not approve unsupported contacts, phone numbers, locations, attachments, policy basis, meeting rooms, or student identifiers."
       ],
       "checks": [
         "metadata_consistency",

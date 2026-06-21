@@ -154,6 +154,7 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     assert check_by_id(platform_assets, "product_acceptance_matrix_valid")["status"] == "pass"
     assert check_by_id(platform_assets, "platform_contract_valid")["status"] == "pass"
     assert check_by_id(platform_assets, "platform_operator_pack_valid")["status"] == "pass"
+    assert check_by_id(platform_assets, "workflow_blueprint_valid")["status"] == "pass"
     assert section_by_id(report, "api_smoke")["status"] == "pass"
     assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
     assert section_by_id(report, "platform_evidence")["status"] == "manual_required"

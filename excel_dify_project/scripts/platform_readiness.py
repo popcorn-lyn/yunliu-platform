@@ -276,9 +276,12 @@ def check_platform_assets() -> dict[str, Any]:
         checks.append(check_item("openapi_readable", "OpenAPI 可读取", "fail", {"error": str(exc)}))
 
     try:
+        from scripts.validate_dify_workflow_blueprint import validate_blueprint
+
         workflow = load_json(workflow_path)
         app_ids = {app["id"] for app in workflow.get("apps", [])}
         guard_ids = {guard["id"] for guard in workflow.get("guards", [])}
+        workflow_errors = validate_blueprint(workflow)
         checks.append(
             check_item(
                 "workflow_required_apps",
@@ -295,6 +298,14 @@ def check_platform_assets() -> dict[str, Any]:
                 if {"guard_no_raw_student_data_to_llm", "guard_consult_requires_sources"} <= guard_ids
                 else "fail",
                 {"guard_ids": sorted(guard_ids)},
+            )
+        )
+        checks.append(
+            check_item(
+                "workflow_blueprint_valid",
+                "Dify 工作流蓝图安全门禁可校验",
+                "pass" if not workflow_errors else "fail",
+                {"errors": workflow_errors},
             )
         )
     except Exception as exc:

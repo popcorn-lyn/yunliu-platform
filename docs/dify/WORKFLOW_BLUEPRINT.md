@@ -192,6 +192,7 @@
 | `notice_redaction` | `notice_redaction` |
 | `publication_approval` | `notice_publication_approval` |
 | `llm_prompt` | `notice_llm_prompt` |
+| `llm_prompt_redaction` | `notice_prompt_redaction` |
 
 失败分支：
 
@@ -274,6 +275,8 @@
 | 虚构内容 | 出现输入中没有的政策、同比、原因解释、联系人、电话、地点、附件 |
 | 质量门禁 | `brief_quality_checks` 存在未通过项但正文未提示人工复核 |
 
+系统提示约束：只能基于输入字段审核；不得引入或通过输入中没有的事实、政策、联系人、电话、地点、附件、原因解释或趋势；不得输出学生直接标识。
+
 输出 JSON：
 
 ```json
@@ -312,7 +315,7 @@
 }
 ```
 
-安全限制：不得引入新的事实、数字、来源、联系人、电话、地点或附件名。
+安全限制：只能基于待修订稿、审核意见、核心统计数字和来源引用做局部修订；不得引入新的事实、数字、来源、联系人、电话、地点、附件名或学生直接标识。
 
 ### 5.4 `llm_consult_answer_polisher`
 
@@ -361,7 +364,7 @@
 }
 ```
 
-约束：不得改变事项、对象、截止时间；不得新增联系人、电话、地点、附件、政策依据或会议室。
+约束：只能基于确定性通知初稿、提示词、脱敏摘要和元数据润色；不得改变事项、对象、截止时间；不得新增联系人、电话、地点、附件、政策依据或会议室。
 
 ### 5.6 `llm_material_review_agent`
 
@@ -380,6 +383,8 @@
   "human_review_required": false
 }
 ```
+
+系统提示约束：只能基于通知正文、元数据、模板兜底标记和敏感类型清单审核；不得通过未提供的电话、地点、联系人、附件、政策依据、会议室或学生明细。
 
 失败条件：正文改变事项、对象、截止时间，或新增未提供的电话、地点、联系人、附件、政策依据、学生明细。
 
@@ -482,3 +487,4 @@
 - [ ] 材料生成在模板兜底或元数据缺失时进入人工复核。
 - [ ] 所有样例输入均为合成或占位符。
 - [ ] JSON 草案通过 `python -m json.tool docs/dify/workflow_blueprint.json` 校验。
+- [ ] 工作流门禁通过 `excel_dify_project/scripts/validate_dify_workflow_blueprint.py` 校验。

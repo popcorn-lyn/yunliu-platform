@@ -1,10 +1,25 @@
 import json
+import importlib.util
+import sys
 from pathlib import Path
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
+SCRIPT_PATH = PROJECT_ROOT / "scripts" / "validate_dify_workflow_blueprint.py"
+
+
+def load_validator_module():
+    spec = importlib.util.spec_from_file_location("validate_dify_workflow_blueprint", SCRIPT_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_blueprint() -> dict:
-    repo_root = Path(__file__).resolve().parents[2]
-    path = repo_root / "docs" / "dify" / "workflow_blueprint.json"
+    path = REPO_ROOT / "docs" / "dify" / "workflow_blueprint.json"
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -74,3 +89,33 @@ def test_dify_blueprint_keeps_sensitive_data_out_of_llm_nodes():
     blocked_fields = set(guard["blocked_fields"])
     for node in llm_nodes:
         assert blocked_fields.isdisjoint(set(node.get("inputs", [])))
+
+
+def test_dify_workflow_blueprint_validator_accepts_current_blueprint():
+    validator = load_validator_module()
+
+    errors = validator.validate_blueprint(load_blueprint())
+
+    assert errors == []
+
+
+def test_dify_workflow_blueprint_validator_requires_publication_approval_output():
+    validator = load_validator_module()
+    blueprint = load_blueprint()
+    notice_node = next(node for node in blueprint["nodes"] if node["id"] == "http_notice_generate")
+    notice_node["output_map"].pop("publication_approval")
+
+    errors = validator.validate_blueprint(blueprint)
+
+    assert any("http_notice_generate.output_map" in error and "publication_approval" in error for error in errors)
+
+
+def test_dify_workflow_blueprint_validator_blocks_raw_llm_inputs():
+    validator = load_validator_module()
+    blueprint = load_blueprint()
+    llm_node = next(node for node in blueprint["nodes"] if node["id"] == "llm_brief_writer_agent")
+    llm_node["inputs"].append("raw_excel_rows")
+
+    errors = validator.validate_blueprint(blueprint)
+
+    assert any("llm_brief_writer_agent passes blocked fields" in error for error in errors)
