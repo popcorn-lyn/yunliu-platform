@@ -15,7 +15,7 @@ cd excel_dify_project
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ```
 
-如需把单页复制包、证据缺口报告、部署配置审计和核心文档打包给平台配置人员，运行：
+如需把单页复制包、任务清单、证据包起始文件、证据缺口报告、部署配置审计和核心文档打包给平台配置人员，运行：
 
 ```bash
 cd excel_dify_project

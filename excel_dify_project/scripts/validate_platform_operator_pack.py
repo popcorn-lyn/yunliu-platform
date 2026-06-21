@@ -230,6 +230,63 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
             findings.append(Finding(str(checklist_markdown_relative), f"task id missing from markdown: {task_id}"))
 
 
+def validate_evidence_starter(operator_pack: Path, manifest: dict[str, Any], findings: list[Finding]) -> None:
+    generated = manifest.get("generated_files", {})
+    if not isinstance(generated, dict):
+        return
+    starter_relative = generated.get("evidence_starter")
+    screenshot_manifest_relative = generated.get("evidence_screenshot_manifest")
+    if not starter_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.evidence_starter is required"))
+        return
+    if not screenshot_manifest_relative:
+        findings.append(Finding(MANIFEST_NAME, "generated_files.evidence_screenshot_manifest is required"))
+        return
+
+    starter_path = operator_pack / str(starter_relative)
+    try:
+        starter = load_json_file(starter_path)
+    except RuntimeError as exc:
+        findings.append(Finding(str(starter_relative), str(exc)))
+        return
+
+    if starter.get("schema_version") != "1.0":
+        findings.append(Finding(str(starter_relative), "schema_version must be 1.0"))
+    starter_commit = starter.get("agent", {}).get("repo_commit")
+    if starter_commit != manifest.get("git_commit"):
+        findings.append(Finding(str(starter_relative), "agent.repo_commit must match operator pack git_commit"))
+
+    for section_name in ("configuration_evidence", "acceptance_cases"):
+        for index, item in enumerate(starter.get(section_name, [])):
+            if not isinstance(item, dict):
+                findings.append(Finding(str(starter_relative), f"{section_name}[{index}] must be an object"))
+                continue
+            if item.get("status") != "pending":
+                findings.append(Finding(str(starter_relative), f"{section_name}.{item.get('id', index)} status must be pending"))
+
+    security = starter.get("security_confirmations", {})
+    if not isinstance(security, dict) or not security:
+        findings.append(Finding(str(starter_relative), "security_confirmations must be a non-empty object"))
+    elif any(value is not False for value in security.values()):
+        findings.append(Finding(str(starter_relative), "security_confirmations must all start as false"))
+
+    screenshot_manifest_path = operator_pack / str(screenshot_manifest_relative)
+    try:
+        text = screenshot_manifest_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        findings.append(Finding(str(screenshot_manifest_relative), "evidence screenshot manifest is missing"))
+        return
+    required_markers = [
+        "# 智服通平台证据截图清单",
+        "screenshots/01_agent_home.png",
+        "reports/remote_smoke.json",
+        "validate_platform_evidence.py",
+    ]
+    for marker in required_markers:
+        if marker not in text:
+            findings.append(Finding(str(screenshot_manifest_relative), f"missing screenshot manifest marker: {marker}"))
+
+
 def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[Finding]:
     findings: list[Finding] = []
     if not operator_pack.is_dir():
@@ -247,6 +304,7 @@ def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[
     if manifest.get("does_not_include_real_platform_screenshots") is not True:
         findings.append(Finding(MANIFEST_NAME, "does_not_include_real_platform_screenshots must be true"))
     validate_task_checklist(operator_pack, manifest, findings)
+    validate_evidence_starter(operator_pack, manifest, findings)
 
     actual_files = actual_pack_files(operator_pack)
     missing = sorted(expected_files - actual_files)

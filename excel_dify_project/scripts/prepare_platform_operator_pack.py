@@ -24,6 +24,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from scripts.audit_deployment_config import build_audit_report, write_report as write_audit_report  # noqa: E402
 from scripts.export_platform_setup_bundle import export_platform_setup_bundle  # noqa: E402
+from scripts.init_platform_evidence import build_screenshot_manifest, load_template as load_evidence_template  # noqa: E402
 from scripts.platform_evidence_report import build_gap_report, write_report as write_evidence_report  # noqa: E402
 from scripts.validate_training_alignment import validate_training_alignment  # noqa: E402
 
@@ -504,6 +505,26 @@ def render_operator_task_checklist_markdown(checklist: dict[str, Any]) -> str:
     return "\n".join(sections).rstrip() + "\n"
 
 
+def write_evidence_starter(output_dir: Path, *, commit: str) -> dict[str, str]:
+    starter_dir = output_dir / "generated" / "platform_evidence_starter"
+    starter_dir.mkdir(parents=True, exist_ok=True)
+    evidence_path = starter_dir / "evidence.json"
+    screenshot_manifest_path = starter_dir / "screenshot_manifest.md"
+
+    data = load_evidence_template()
+    agent = data.setdefault("agent", {})
+    agent["repo_commit"] = commit
+    evidence_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    screenshot_manifest_path.write_text(
+        build_screenshot_manifest(data, evidence_path),
+        encoding="utf-8",
+    )
+    return {
+        "evidence_starter": relative_to_output(evidence_path, output_dir),
+        "evidence_screenshot_manifest": relative_to_output(screenshot_manifest_path, output_dir),
+    }
+
+
 def render_readme(
     *,
     generated_at: str,
@@ -537,8 +558,10 @@ def render_readme(
             "## 2. 再补真实平台证据",
             "",
             f"- 证据缺口报告：`{generated_files['evidence_gap_report']}`",
+            f"- 证据包起始文件：`{generated_files['evidence_starter']}`",
+            f"- 截图清单：`{generated_files['evidence_screenshot_manifest']}`",
             f"- 当前证据状态：`{evidence_report['overall_status']}`",
-            "- 在真实平台完成截图后，填写 `platform_evidence/evidence.json`，再运行 `validate_platform_evidence.py`。",
+            "- 可先把起始文件复制为 `platform_evidence/evidence.json`，再在真实平台完成截图后回填状态和 notes。",
             "",
             "## 3. 部署前检查环境变量",
             "",
@@ -662,6 +685,7 @@ def prepare_operator_pack(
         encoding="utf-8",
     )
     generated_files["task_checklist_markdown"] = relative_to_output(task_checklist_md_path, output_dir)
+    generated_files.update(write_evidence_starter(output_dir, commit=commit))
     readme_path = output_dir / "README.md"
     readme_path.write_text(
         render_readme(

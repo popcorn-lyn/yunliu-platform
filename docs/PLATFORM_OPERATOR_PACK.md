@@ -1,6 +1,6 @@
 # 智服通平台配置操作包
 
-本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据缺口报告、部署配置审计、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
+本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据包起始文件、证据缺口报告、部署配置审计、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
 
 生成命令：
 
@@ -32,6 +32,8 @@ cd excel_dify_project
 - `generated/platform_setup_bundle.md`：可复制到平台的单页配置包。
 - `generated/operator_task_checklist.md`：给平台配置人员勾选的 8 步任务清单。
 - `generated/operator_task_checklist.json`：机器可读任务清单，拆解平台配置、知识库、插件、工作流、权限、远程冒烟、证据包和最终闸门，并列出对应证据文件和命令。
+- `generated/platform_evidence_starter/evidence.json`：已写入当前仓库提交号的证据包起始文件，可复制为 `platform_evidence/evidence.json` 后回填真实截图和状态。
+- `generated/platform_evidence_starter/screenshot_manifest.md`：真实截图和远程冒烟报告清单。
 - `generated/platform_evidence_gap_report.md`：真实平台截图、验收用例和安全确认缺口。
 - `generated/deployment_config_audit.json`：部署环境变量安全审计。
 - `docs/`：平台配置清单、验收证据说明、远程冒烟说明、培训要求对齐、插件规格、知识库说明、Dify 工作流蓝图、部署说明和安全基线。
@@ -50,7 +52,8 @@ cd excel_dify_project
 2. 按 `generated/operator_task_checklist.md` 的 8 个任务逐项配置和留证；`generated/operator_task_checklist.json` 供脚本校验。
 3. 从 `generated/platform_setup_bundle.md` 复制智能体基础信息、系统提示词、推荐问题、知识库、插件字段、工作流路由和 PHP 代码块。
 4. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
-5. 按 `generated/platform_evidence_gap_report.md` 在真实平台截图留证。
-6. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
-7. 后端部署后运行 `remote_platform_smoke.py`，再用 `record_remote_smoke_evidence.py` 归档到证据包。
-8. 证据和远程冒烟都完成后运行 `final_product_gate.py`。
+5. 把 `generated/platform_evidence_starter/evidence.json` 复制为 `platform_evidence/evidence.json`，再按 `generated/platform_evidence_starter/screenshot_manifest.md` 截图留证。
+6. 按 `generated/platform_evidence_gap_report.md` 检查真实平台截图、验收用例和安全确认缺口。
+7. 若要公开演示或部署，使用 `--deployment-profile public --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
+8. 后端部署后运行 `remote_platform_smoke.py`，再用 `record_remote_smoke_evidence.py` 归档到证据包。
+9. 证据和远程冒烟都完成后运行 `final_product_gate.py`。

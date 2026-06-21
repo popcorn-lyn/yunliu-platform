@@ -42,6 +42,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert (output_dir / "generated" / "deployment_config_audit.json").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.json").is_file()
     assert (output_dir / "generated" / "operator_task_checklist.md").is_file()
+    assert (output_dir / "generated" / "platform_evidence_starter" / "evidence.json").is_file()
+    assert (output_dir / "generated" / "platform_evidence_starter" / "screenshot_manifest.md").is_file()
     assert (output_dir / "docs" / "platform" / "app_config.json").is_file()
     assert (output_dir / "docs" / "platform" / "product_acceptance_matrix.json").is_file()
     assert (output_dir / "docs" / "dify" / "workflow_blueprint.json").is_file()
@@ -57,10 +59,20 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "generated/platform_setup_bundle.md" in manifest["generated_files"].values()
     assert manifest["generated_files"]["task_checklist"] == "generated/operator_task_checklist.json"
     assert manifest["generated_files"]["task_checklist_markdown"] == "generated/operator_task_checklist.md"
+    assert manifest["generated_files"]["evidence_starter"] == "generated/platform_evidence_starter/evidence.json"
+    assert (
+        manifest["generated_files"]["evidence_screenshot_manifest"]
+        == "generated/platform_evidence_starter/screenshot_manifest.md"
+    )
     assert "OPERATOR_PACK_MANIFEST.json" in manifest["generated_files"].values()
     assert any(item["path"] == "README.md" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.json" and item["sha256"] for item in manifest["file_hashes"])
     assert any(item["path"] == "generated/operator_task_checklist.md" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(item["path"] == "generated/platform_evidence_starter/evidence.json" and item["sha256"] for item in manifest["file_hashes"])
+    assert any(
+        item["path"] == "generated/platform_evidence_starter/screenshot_manifest.md" and item["sha256"]
+        for item in manifest["file_hashes"]
+    )
 
     checklist = json.loads((output_dir / "generated" / "operator_task_checklist.json").read_text(encoding="utf-8"))
     assert checklist["schema_version"] == "zhifutong.platform_operator_task_checklist.v1"
@@ -79,6 +91,18 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "docs/dify/workflow_blueprint.json" in workflow_task["source_docs"]
     assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
 
+    starter = json.loads(
+        (output_dir / "generated" / "platform_evidence_starter" / "evidence.json").read_text(encoding="utf-8")
+    )
+    assert starter["agent"]["repo_commit"] == manifest["git_commit"]
+    assert starter["configuration_evidence"][0]["status"] == "pending"
+    assert set(starter["security_confirmations"].values()) == {False}
+    screenshot_manifest = (
+        output_dir / "generated" / "platform_evidence_starter" / "screenshot_manifest.md"
+    ).read_text(encoding="utf-8")
+    assert "screenshots/01_agent_home.png" in screenshot_manifest
+    assert "reports/remote_smoke.json" in screenshot_manifest
+
     checklist_md = (output_dir / "generated" / "operator_task_checklist.md").read_text(encoding="utf-8")
     assert "# 智服通平台操作任务清单" in checklist_md
     assert "- [ ]" in checklist_md
@@ -90,6 +114,7 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "不包含真实平台截图" in readme
     assert "operator_task_checklist.md" in readme
     assert "operator_task_checklist.json" in readme
+    assert "platform_evidence_starter/evidence.json" in readme
     assert "remote_platform_smoke.py" in readme
 
     serialized = "\n".join(
@@ -163,6 +188,21 @@ def test_platform_operator_pack_validator_rejects_incomplete_task_markdown(tmp_p
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("task id missing from markdown" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_rejects_evidence_starter_commit_mismatch(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    starter_path = output_dir / "generated" / "platform_evidence_starter" / "evidence.json"
+    starter = json.loads(starter_path.read_text(encoding="utf-8"))
+    starter["agent"]["repo_commit"] = "different"
+    starter_path.write_text(json.dumps(starter, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("agent.repo_commit must match operator pack git_commit" in finding.message for finding in findings)
 
 
 def test_prepare_platform_operator_pack_refuses_existing_output_without_force(tmp_path):
