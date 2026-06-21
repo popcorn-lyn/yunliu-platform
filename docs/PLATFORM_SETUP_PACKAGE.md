@@ -59,6 +59,7 @@ cd excel_dify_project
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 ./scripts/validate_platform_setup.py
 ./scripts/validate_identity_gateway_contract.py
+./scripts/validate_knowledge_base_manifest.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ```
 
