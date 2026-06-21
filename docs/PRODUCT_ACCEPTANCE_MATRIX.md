@@ -52,7 +52,7 @@ cd excel_dify_project
 ```bash
 cd excel_dify_project
 ./scripts/validate_product_acceptance_matrix.py
-./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
+./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json
 ./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json

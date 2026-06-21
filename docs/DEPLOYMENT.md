@@ -112,7 +112,7 @@ GitHub Actions 的 `Zhifutong CI` 会调用同一脚本，避免本地和 CI 检
 cd excel_dify_project
 ./scripts/remote_platform_smoke.py \
   --base-url https://your-demo-domain.example \
-  --token "$ZHIFUTONG_API_TOKEN" \
+  --token-env ZHIFUTONG_API_TOKEN \
   --output /tmp/zhifutong_remote_smoke.json
 ```
 

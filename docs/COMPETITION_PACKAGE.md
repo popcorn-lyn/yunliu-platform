@@ -96,7 +96,7 @@ cd excel_dify_project
 cd excel_dify_project
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json
-./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token "$ZHIFUTONG_API_TOKEN" --output /tmp/zhifutong_remote_smoke.json
+./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json
 ./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force
 ./scripts/validate_platform_setup.py
 ./scripts/platform_readiness.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json

@@ -681,7 +681,7 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
                     "fail" if require_remote_smoke else "manual_required",
                     {
                         "suggested_report": "/tmp/zhifutong_remote_smoke.json",
-                        "command": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token \"$ZHIFUTONG_API_TOKEN\" --output /tmp/zhifutong_remote_smoke.json",
+                        "command": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json",
                     },
                 )
             ],

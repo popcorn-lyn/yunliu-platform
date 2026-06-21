@@ -69,7 +69,7 @@ cd excel_dify_project
 ```bash
 ./scripts/remote_platform_smoke.py \
   --base-url https://your-demo-domain.example \
-  --token "$ZHIFUTONG_API_TOKEN" \
+  --token-env ZHIFUTONG_API_TOKEN \
   --output /tmp/zhifutong_remote_smoke.json
 ./scripts/record_remote_smoke_evidence.py \
   --evidence ../platform_evidence/evidence.json \

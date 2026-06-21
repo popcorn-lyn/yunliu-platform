@@ -132,6 +132,27 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     assert "expected-token" not in serialized
 
 
+def test_remote_platform_smoke_uses_token_from_environment(monkeypatch):
+    smoke = load_smoke_module()
+    monkeypatch.setenv("ZHIFUTONG_API_TOKEN", "expected-token")
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token=smoke.resolve_cli_token("", "ZHIFUTONG_API_TOKEN"),
+        sample_excel=SAMPLE_EXCEL,
+        opener=fake_opener,
+    )
+
+    assert report["overall_status"] == "ready"
+
+
+def test_remote_platform_smoke_prefers_explicit_token(monkeypatch):
+    smoke = load_smoke_module()
+    monkeypatch.setenv("ZHIFUTONG_API_TOKEN", "wrong-token")
+
+    assert smoke.resolve_cli_token(" expected-token ", "ZHIFUTONG_API_TOKEN") == "expected-token"
+
+
 def test_remote_platform_smoke_warns_for_public_http():
     smoke = load_smoke_module()
 
@@ -222,9 +243,20 @@ def test_remote_platform_smoke_rejects_base_url_with_query_token():
     try:
         smoke.normalize_base_url("https://example.edu?api_token=<token>")
     except ValueError as exc:
-        assert "must not contain query" in str(exc)
+        assert "must not contain credentials" in str(exc)
     else:
         raise AssertionError("query tokens must be rejected")
+
+
+def test_remote_platform_smoke_rejects_base_url_credentials():
+    smoke = load_smoke_module()
+
+    try:
+        smoke.normalize_base_url("https://user:secret@example.edu")
+    except ValueError as exc:
+        assert "must not contain credentials" in str(exc)
+    else:
+        raise AssertionError("URL credentials must be rejected")
 
 
 def test_remote_platform_smoke_normalizes_whitespace_and_trailing_slash():

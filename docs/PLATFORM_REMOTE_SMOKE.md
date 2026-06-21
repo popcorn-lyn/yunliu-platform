@@ -8,9 +8,11 @@
 cd excel_dify_project
 ./scripts/remote_platform_smoke.py \
   --base-url https://your-demo-domain.example \
-  --token "$ZHIFUTONG_API_TOKEN" \
+  --token-env ZHIFUTONG_API_TOKEN \
   --output /tmp/zhifutong_remote_smoke.json
 ```
+
+脚本默认从 `ZHIFUTONG_API_TOKEN` 环境变量读取 API token；如需使用其他环境变量，传入 `--token-env <ENV_NAME>`。不要把真实 token 写进 `--token` 命令行参数、文档或截图。
 
 脚本会检查：
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 import secrets
 import sys
 from datetime import datetime, timezone
@@ -21,6 +22,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
 IGNORED_FRONTEND_REFS = ("data:", "mailto:", "tel:", "#")
 SENSITIVE_FRONTEND_MARKERS = ("api_token=", "Authorization: Bearer", "Bearer ")
+DEFAULT_TOKEN_ENV = "ZHIFUTONG_API_TOKEN"
 
 
 class FrontendReferenceParser(HTMLParser):
@@ -50,8 +52,8 @@ def normalize_base_url(base_url: str) -> str:
     parsed = urlparse(cleaned)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("base URL must be an absolute http(s) URL")
-    if parsed.query or parsed.fragment:
-        raise ValueError("base URL must not contain query strings, fragments, or tokens")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("base URL must not contain credentials, query strings, fragments, or tokens")
     return cleaned.rstrip("/")
 
 
@@ -67,6 +69,16 @@ def safe_url_warning(base_url: str) -> str:
 def auth_headers(token: str) -> dict[str, str]:
     token = token.strip()
     return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def resolve_cli_token(raw_token: str, token_env: str) -> str:
+    token = raw_token.strip()
+    if token:
+        return token
+    env_name = token_env.strip()
+    if not env_name:
+        return ""
+    return os.environ.get(env_name, "").strip()
 
 
 def read_response_body(response) -> tuple[int, str, bytes]:
@@ -467,7 +479,16 @@ def run_remote_smoke(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Smoke test a deployed Zhifutong backend.")
     parser.add_argument("--base-url", required=True, help="Public backend base URL without query string or fragment.")
-    parser.add_argument("--token", default="", help="API token. Prefer environment expansion; never commit it.")
+    parser.add_argument(
+        "--token-env",
+        default=DEFAULT_TOKEN_ENV,
+        help=f"Environment variable containing the API token. Defaults to {DEFAULT_TOKEN_ENV}.",
+    )
+    parser.add_argument(
+        "--token",
+        default="",
+        help="API token literal. Prefer --token-env so secrets are not exposed in process arguments.",
+    )
     parser.add_argument("--sample-excel", type=Path, default=DEFAULT_SAMPLE_EXCEL)
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--output", type=Path, default=None)
@@ -476,7 +497,7 @@ def main() -> int:
     try:
         report = run_remote_smoke(
             args.base_url,
-            token=args.token,
+            token=resolve_cli_token(args.token, args.token_env),
             sample_excel=args.sample_excel,
             timeout=args.timeout,
         )
