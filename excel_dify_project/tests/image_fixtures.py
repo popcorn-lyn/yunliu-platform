@@ -7,7 +7,13 @@ def png_chunk(chunk_type: bytes, data: bytes) -> bytes:
     return len(data).to_bytes(4, "big") + chunk_type + data + crc.to_bytes(4, "big")
 
 
-def png_screenshot(width: int = 1280, height: int = 720, *, metadata_text: str = "") -> bytes:
+def png_screenshot(
+    width: int = 1280,
+    height: int = 720,
+    *,
+    metadata_text: str = "",
+    compressed_metadata_text: str = "",
+) -> bytes:
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     row = b"\x00" + (b"\xf1\xf5\xfb" * width)
     raw_pixels = row * height
@@ -16,6 +22,9 @@ def png_screenshot(width: int = 1280, height: int = 720, *, metadata_text: str =
     ]
     if metadata_text:
         chunks.append(png_chunk(b"tEXt", b"Comment\x00" + metadata_text.encode("ascii")))
+    if compressed_metadata_text:
+        compressed_text = zlib.compress(compressed_metadata_text.encode("utf-8"))
+        chunks.append(png_chunk(b"iTXt", b"Comment\x00\x01\x00\x00\x00" + compressed_text))
     chunks.extend(
         [
             png_chunk(b"IDAT", zlib.compress(raw_pixels, level=1)),

@@ -30,6 +30,10 @@ def screenshot_with_text_metadata(text: str) -> bytes:
     return png_screenshot(metadata_text=text)
 
 
+def screenshot_with_compressed_metadata(text: str) -> bytes:
+    return png_screenshot(compressed_metadata_text=text)
+
+
 def corrupt_png_idat_payload(content: bytes) -> bytes:
     marker = b"IDAT"
     index = content.index(marker)
@@ -542,6 +546,23 @@ def test_platform_evidence_rejects_sensitive_screenshot_metadata(tmp_path):
     screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
     sensitive_phone = "13800138000"
     screenshot.write_bytes(screenshot_with_text_metadata("review contact " + sensitive_phone))
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "screenshots/01_agent_home.png" in rendered
+    assert "metadata contains sensitive-looking value: phone_number" in rendered
+    assert sensitive_phone not in rendered
+
+
+def test_platform_evidence_rejects_sensitive_compressed_screenshot_metadata(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
+    sensitive_phone = "13800138000"
+    screenshot.write_bytes(
+        screenshot_with_compressed_metadata("operator review contact " + sensitive_phone)
+    )
 
     validator = load_evidence_module()
     _, _, errors = validator.validate_platform_evidence(evidence)

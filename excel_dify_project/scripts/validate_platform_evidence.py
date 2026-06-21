@@ -488,12 +488,23 @@ def png_metadata_texts(content: bytes) -> list[str]:
             texts.extend(printable_ascii_strings(data))
         elif chunk_type == b"iTXt":
             texts.extend(printable_ascii_strings(data))
-            parts = data.split(b"\x00", 5)
-            if len(parts) == 6 and len(parts[1]) >= 2 and parts[1][0] == 1 and parts[1][1] == 0:
+            try:
+                keyword_end = data.index(b"\x00")
+                compression_flag = data[keyword_end + 1]
+                compression_method = data[keyword_end + 2]
+                language_end = data.index(b"\x00", keyword_end + 3)
+                translated_keyword_end = data.index(b"\x00", language_end + 1)
+            except (IndexError, ValueError):
+                offset = data_end + 4
+                continue
+            text_data = data[translated_keyword_end + 1 :]
+            if compression_flag == 1 and compression_method == 0:
                 try:
-                    texts.extend(printable_ascii_strings(zlib.decompress(parts[5])))
+                    texts.extend(printable_ascii_strings(zlib.decompress(text_data)))
                 except zlib.error:
                     pass
+            elif compression_flag == 0:
+                texts.extend(printable_ascii_strings(text_data))
         elif chunk_type == b"zTXt":
             parts = data.split(b"\x00", 1)
             if len(parts) == 2 and parts[1][:1] == b"\x00":
