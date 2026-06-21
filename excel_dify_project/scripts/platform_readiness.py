@@ -668,6 +668,8 @@ def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> di
 
 
 def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) -> dict[str, Any]:
+    from scripts.build_release_package import REQUIRED_REMOTE_SMOKE_CHECK_IDS
+
     if remote_smoke is None:
         return section(
             "remote_platform_smoke",
@@ -694,9 +696,16 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.append(str(exc))
 
     checks = report.get("checks", [])
+    check_by_id = {str(item.get("id")): item for item in checks if isinstance(item, dict)}
     check_statuses = [item.get("status") for item in checks if isinstance(item, dict)]
     failed_ids = [item.get("id") for item in checks if isinstance(item, dict) and item.get("status") == "fail"]
     warning_ids = [item.get("id") for item in checks if isinstance(item, dict) and item.get("status") == "warn"]
+    missing_required_ids = sorted(REQUIRED_REMOTE_SMOKE_CHECK_IDS - set(check_by_id))
+    non_pass_required_ids = sorted(
+        check_id
+        for check_id in REQUIRED_REMOTE_SMOKE_CHECK_IDS
+        if check_id in check_by_id and check_by_id[check_id].get("status") != "pass"
+    )
     base_url = str(report.get("base_url", ""))
     parsed_url = urlparse(base_url)
 
@@ -706,8 +715,12 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.append(f"overall_status must be ready or ready_with_warnings, got {report.get('overall_status')}")
     if report and not checks:
         errors.append("remote smoke report must contain checks")
+    if missing_required_ids:
+        errors.append("missing required checks: " + ", ".join(missing_required_ids))
     if failed_ids:
         errors.append("failed checks: " + ", ".join(str(item) for item in failed_ids))
+    if non_pass_required_ids:
+        errors.append("required checks must pass: " + ", ".join(non_pass_required_ids))
     if warning_ids:
         warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
     if report and (parsed_url.query or parsed_url.fragment):
@@ -727,6 +740,9 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
                     "base_url": base_url,
                     "overall_status": report.get("overall_status"),
                     "check_count": len(check_statuses),
+                    "required_check_ids": sorted(REQUIRED_REMOTE_SMOKE_CHECK_IDS),
+                    "missing_required_ids": missing_required_ids,
+                    "non_pass_required_ids": non_pass_required_ids,
                     "failed_ids": failed_ids,
                     "warning_ids": warning_ids,
                     "errors": errors,

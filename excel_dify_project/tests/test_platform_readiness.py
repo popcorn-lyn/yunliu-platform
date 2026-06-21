@@ -59,6 +59,10 @@ def complete_evidence(tmp_path: Path) -> Path:
 
 def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Path:
     checks = [
+        {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
+        {"id": "readyz", "label": "/readyz 就绪探针", "status": "pass", "details": {}},
+        {"id": "frontend_app", "label": "/app/ Vue 工作台入口", "status": "pass", "details": {}},
+        {"id": "frontend_assets", "label": "/app/ 引用资源可访问", "status": "pass", "details": {}},
         {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
@@ -68,7 +72,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
     if overall_status == "failed":
-        checks[2]["status"] = "fail"
+        checks[6]["status"] = "fail"
     report = {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
@@ -162,6 +166,23 @@ def test_platform_readiness_rejects_failed_remote_smoke(tmp_path):
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "employment_analyze" in remote_section["checks"][0]["details"]["failed_ids"]
+
+
+def test_platform_readiness_rejects_remote_smoke_missing_required_checks(tmp_path):
+    readiness = load_readiness_module()
+    evidence = complete_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["checks"] = [item for item in data["checks"] if item["id"] != "frontend_assets"]
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(evidence=evidence, remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert details["missing_required_ids"] == ["frontend_assets"]
 
 
 def test_platform_readiness_cli_writes_json_report(tmp_path):

@@ -22,6 +22,17 @@ DEFAULT_MANIFEST = REPO_ROOT / "docs" / "release_manifest.json"
 DEFAULT_RELEASE_DIR = REPO_ROOT / "release"
 EVIDENCE_VALIDATOR = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
 REMOTE_SMOKE_SCHEMA = "zhifutong.remote_platform_smoke.v1"
+REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
+    "healthz",
+    "readyz",
+    "frontend_app",
+    "frontend_assets",
+    "api_status",
+    "demo_status",
+    "employment_analyze",
+    "notice_generate",
+    "consult_ask",
+}
 
 
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -188,9 +199,20 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     checks = data.get("checks")
     if not isinstance(checks, list) or not checks:
         raise RuntimeError("remote smoke report must contain checks")
+    check_by_id = {str(item.get("id")): item for item in checks if isinstance(item, dict)}
+    missing = sorted(REQUIRED_REMOTE_SMOKE_CHECK_IDS - set(check_by_id))
+    if missing:
+        raise RuntimeError("remote smoke report missing required checks: " + ", ".join(missing))
     failed = [str(item.get("id")) for item in checks if isinstance(item, dict) and item.get("status") == "fail"]
     if failed:
         raise RuntimeError("remote smoke report contains failed checks: " + ", ".join(failed))
+    non_pass_required = sorted(
+        check_id
+        for check_id in REQUIRED_REMOTE_SMOKE_CHECK_IDS
+        if check_by_id.get(check_id, {}).get("status") != "pass"
+    )
+    if non_pass_required:
+        raise RuntimeError("remote smoke required checks must pass: " + ", ".join(non_pass_required))
 
     serialized = json.dumps(data, ensure_ascii=False)
     if "Bearer " in serialized or "api_token=" in serialized.lower():

@@ -155,6 +155,10 @@ def test_release_package_zip_contains_metadata(tmp_path):
 
 def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Path:
     checks = [
+        {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
+        {"id": "readyz", "label": "/readyz 就绪探针", "status": "pass", "details": {}},
+        {"id": "frontend_app", "label": "/app/ Vue 工作台入口", "status": "pass", "details": {}},
+        {"id": "frontend_assets", "label": "/app/ 引用资源可访问", "status": "pass", "details": {}},
         {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
@@ -162,7 +166,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
     ]
     if overall_status == "failed":
-        checks[2]["status"] = "fail"
+        checks[6]["status"] = "fail"
     report = {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
@@ -267,3 +271,21 @@ def test_release_package_rejects_failed_remote_smoke(tmp_path):
         assert "ready or ready_with_warnings" in str(exc)
     else:
         raise AssertionError("failed remote smoke reports must not be packaged")
+
+
+def test_release_package_rejects_remote_smoke_missing_frontend_checks(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["checks"] = [item for item in data["checks"] if item["id"] not in {"frontend_app", "frontend_assets"}]
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        message = str(exc)
+        assert "missing required checks" in message
+        assert "frontend_app" in message
+        assert "frontend_assets" in message
+    else:
+        raise AssertionError("remote smoke reports without frontend checks must not be packaged")

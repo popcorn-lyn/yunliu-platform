@@ -39,6 +39,10 @@ def pending_evidence(tmp_path: Path) -> Path:
 
 def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Path:
     checks = [
+        {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
+        {"id": "readyz", "label": "/readyz 就绪探针", "status": "pass", "details": {}},
+        {"id": "frontend_app", "label": "/app/ Vue 工作台入口", "status": "pass", "details": {}},
+        {"id": "frontend_assets", "label": "/app/ 引用资源可访问", "status": "pass", "details": {}},
         {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
@@ -46,7 +50,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
     ]
     if overall_status == "failed":
-        checks[2]["status"] = "fail"
+        checks[6]["status"] = "fail"
     report = {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
@@ -95,6 +99,23 @@ def test_record_remote_smoke_evidence_rejects_failed_report(tmp_path):
         assert "ready or ready_with_warnings" in str(exc)
     else:
         raise AssertionError("failed remote smoke report must not be recorded")
+
+
+def test_record_remote_smoke_evidence_rejects_legacy_report_without_frontend_checks(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["checks"] = [item for item in data["checks"] if item["id"] != "frontend_app"]
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "missing required checks" in str(exc)
+        assert "frontend_app" in str(exc)
+    else:
+        raise AssertionError("legacy remote smoke report must not be recorded")
 
 
 def test_record_remote_smoke_evidence_requires_force_for_different_existing_report(tmp_path):

@@ -35,6 +35,8 @@ cd excel_dify_project
 
 报告不会输出 API token，也不会保存原始敏感输入。
 
+归档到平台证据包或最终 release 包前，报告必须包含并通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`employment_analyze`、`notice_generate`、`consult_ask`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查也会被最终闸门拒绝。
+
 ## 3. 与平台配置的关系
 
 远程冒烟通过后，再把同一个 `base_url` 配入平台插件/API 节点，并在平台 Secret 中保存 `ZHIFUTONG_API_TOKEN`。随后把远程冒烟报告归档进平台证据包：
