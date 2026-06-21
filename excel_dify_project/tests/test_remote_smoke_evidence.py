@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,18 @@ def load_record_module():
     return module
 
 
-def pending_evidence(tmp_path: Path) -> Path:
+def git_short_sha() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    return result.stdout.strip()
+
+
+def pending_evidence(tmp_path: Path, *, repo_commit: Optional[str] = None) -> Path:
     evidence_dir = tmp_path / "platform_evidence"
     evidence_dir.mkdir()
     evidence = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
@@ -30,7 +42,7 @@ def pending_evidence(tmp_path: Path) -> Path:
             "platform_app_id": "app-demo",
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
-            "repo_commit": "abc1234",
+            "repo_commit": repo_commit if repo_commit is not None else git_short_sha(),
         }
     )
     evidence_path = evidence_dir / "evidence.json"
@@ -254,6 +266,41 @@ def test_record_remote_smoke_evidence_rejects_legacy_report_without_frontend_che
         assert "frontend_app" in str(exc)
     else:
         raise AssertionError("legacy remote smoke report must not be recorded")
+
+
+def test_record_remote_smoke_evidence_rejects_stale_repo_commit(tmp_path):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path, repo_commit="0000000")
+    remote_report = remote_smoke_report(tmp_path)
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "agent.repo_commit must match the current Git HEAD" in str(exc)
+    else:
+        raise AssertionError("remote smoke evidence must not be recorded for stale repo commits")
+
+    assert not (evidence.parent / "reports" / "remote_smoke.json").exists()
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    assert remote_case(data)["status"] == "pending"
+
+
+def test_record_remote_smoke_evidence_requires_resolvable_git_head(tmp_path, monkeypatch):
+    recorder = load_record_module()
+    evidence = pending_evidence(tmp_path)
+    remote_report = remote_smoke_report(tmp_path)
+    monkeypatch.setattr(recorder, "git_head_commit", lambda: "")
+
+    try:
+        recorder.record_remote_smoke_evidence(evidence_path=evidence, remote_smoke=remote_report)
+    except RuntimeError as exc:
+        assert "current Git HEAD must be resolved" in str(exc)
+    else:
+        raise AssertionError("remote smoke evidence must not be recorded without a resolvable Git HEAD")
+
+    assert not (evidence.parent / "reports" / "remote_smoke.json").exists()
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    assert remote_case(data)["status"] == "pending"
 
 
 def test_record_remote_smoke_evidence_requires_force_for_different_existing_report(tmp_path):

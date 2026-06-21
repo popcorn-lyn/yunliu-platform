@@ -23,7 +23,7 @@
 - 操作包完整性校验：`scripts/validate_platform_operator_pack.py` 可读取 `OPERATOR_PACK_MANIFEST.json`，核验操作包文件清单、sha256、`docs/API_CONTRACT.md`、`docs/ERROR_CODES.md`、`generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json` 的任务 ID、profile 覆盖、证据引用、提交号、随包文档和 `docs/...` 引用闭环，阻断缺失、篡改、未声明文件、敏感值混入，要求远程冒烟任务只接受 `overall_status=ready`、不得把 `ready_with_warnings` 作为最终归档状态，并要求最终闸门任务在平台证据和远程冒烟 ready 前保持 `blocked`；已纳入 `scripts/check.sh` 和 `platform_readiness.py`。
 - 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/platform_evidence_report.py` 可生成缺口报告，`scripts/validate_platform_evidence.py` 可在提交前校验。
 - 证据隐私和真实性校验：`scripts/validate_platform_evidence.py` 会检查 evidence JSON、证据文件路径、文本证据文件内容和 PNG/JPEG/WebP 图片元数据中的明显 token、API key、手机号、身份证号和邮箱，要求 `agent.repo_commit` 匹配当前 Git HEAD，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready` 的远程冒烟报告，且 `remote_plugin_chain_and_final_gate` 备注必须包含该报告的 `generated_at` 和 sha256，并拒绝过小、低分辨率、占位文本、元数据含敏感字符串、缺少 PNG/JPEG/WebP 文件头或真实图像载荷的截图，以及 `.zip/.xlsx` 等不可直接扫描的证据附件；截图画面脱敏仍需人工确认。
-- 远程冒烟证据归档：`scripts/record_remote_smoke_evidence.py` 可校验 `/tmp/zhifutong_remote_smoke.json`，归档到 `platform_evidence/reports/remote_smoke.json`，把 `remote_plugin_chain_and_final_gate` 用例标记为 `passed`，并在用例备注中记录报告 `generated_at` 和 sha256。
+- 远程冒烟证据归档：`scripts/record_remote_smoke_evidence.py` 可校验 `/tmp/zhifutong_remote_smoke.json`，并要求 `agent.repo_commit` 匹配当前 Git HEAD 后归档到 `platform_evidence/reports/remote_smoke.json`，把 `remote_plugin_chain_and_final_gate` 用例标记为 `passed`，并在用例备注中记录报告 `generated_at` 和 sha256。
 - 证据包初始化：`scripts/init_platform_evidence.py` 可生成被忽略的 `platform_evidence/evidence.json`、`screenshots/` 和截图清单，避免手工漏项。
 - 平台产品自检：`docs/PLATFORM_READINESS.md` 和 `scripts/platform_readiness.py` 可生成材料、插件、工作流、API 冒烟、发布安全和平台证据状态报告。
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md` 和 `scripts/remote_platform_smoke.py` 可用真实部署 `base_url` 验证远程 Vue 工作台、引用资源、审计明细、审计汇总和平台将调用的后端链路，报告不输出 token、身份密钥、签名 header 或审计事件正文。
@@ -110,7 +110,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `411 passed`。
+- `pytest` 当前为 `413 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

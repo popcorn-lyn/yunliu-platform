@@ -22,7 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.build_release_package import file_sha256, validate_remote_smoke_report  # noqa: E402
-from scripts.validate_platform_evidence import validate_platform_evidence  # noqa: E402
+from scripts.validate_platform_evidence import git_head_commit, validate_platform_evidence  # noqa: E402
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -58,6 +58,20 @@ def find_remote_case(evidence: dict[str, Any]) -> dict[str, Any]:
         if isinstance(item, dict) and item.get("id") == REMOTE_CASE_ID:
             return item
     raise RuntimeError(f"evidence acceptance case missing: {REMOTE_CASE_ID}")
+
+
+def validate_evidence_repo_commit(evidence: dict[str, Any]) -> None:
+    agent = evidence.get("agent")
+    if not isinstance(agent, dict):
+        raise RuntimeError("evidence.agent must be an object")
+    repo_commit = str(agent.get("repo_commit", "")).strip()
+    current_commit = git_head_commit()
+    if not repo_commit:
+        raise RuntimeError("agent.repo_commit is required before recording remote smoke evidence")
+    if not current_commit:
+        raise RuntimeError("current Git HEAD must be resolved before recording remote smoke evidence")
+    if len(repo_commit) < 7 or not current_commit.startswith(repo_commit):
+        raise RuntimeError("agent.repo_commit must match the current Git HEAD before recording remote smoke evidence")
 
 
 def report_summary(report: dict[str, Any], *, report_sha256: str) -> str:
@@ -109,6 +123,7 @@ def record_remote_smoke_evidence(
     _, _, pending_errors = validate_platform_evidence(evidence_path, allow_pending=True)
     if pending_errors:
         raise RuntimeError("evidence shape is invalid: " + "; ".join(pending_errors))
+    validate_evidence_repo_commit(evidence)
 
     target_path = resolve_evidence_target(evidence_path, target_relative)
     copy_remote_report(remote_smoke, target_path, force=force)
