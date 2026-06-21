@@ -69,6 +69,8 @@ PLATFORM_FILES = [
 
 OPERATOR_TASK_CHECKLIST_SCHEMA = "zhifutong.platform_operator_task_checklist.v1"
 DEPLOYMENT_PROFILE_MATRIX_SCHEMA = "zhifutong.deployment_profile_matrix.v1"
+REMOTE_OPERATIONAL_SURFACE_CHECK_ID = "operational_surfaces_require_token"
+REMOTE_OPERATIONAL_SURFACE_PATHS = ("/files", "/docs", "/redoc", "/openapi.json")
 REQUIRED_OPERATOR_TASK_IDS = [
     "copy_platform_app_profile",
     "configure_knowledge_base",
@@ -386,7 +388,12 @@ def render_operator_task_checklist(
                 "./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json",
                 "./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force",
             ],
-            "next_action": "远程报告必须为 overall_status=ready，且证明 token 鉴权和受保护插件拒绝无 token 访问。",
+            "next_action": (
+                "远程报告必须为 overall_status=ready，且证明 token 鉴权、受保护插件拒绝无 token 访问，"
+                f"并通过 {REMOTE_OPERATIONAL_SURFACE_CHECK_ID}："
+                + "、".join(REMOTE_OPERATIONAL_SURFACE_PATHS)
+                + " 无 token 访问返回 401/403。"
+            ),
         },
         {
             "id": "fill_platform_evidence",
@@ -718,6 +725,12 @@ def render_readme(
             "- 产品验收矩阵见 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 和 `docs/platform/product_acceptance_matrix.json`，用于把平台截图和端到端用例映射到业务任务。",
             "",
             "## 5. 完成后运行",
+            "",
+            (
+                f"- 远程冒烟报告必须包含 `{REMOTE_OPERATIONAL_SURFACE_CHECK_ID}`，证明 "
+                + "、".join(f"`{path}`" for path in REMOTE_OPERATIONAL_SURFACE_PATHS)
+                + " 无 token 访问返回 `401/403`。"
+            ),
             "",
             "```bash",
             "cd excel_dify_project",

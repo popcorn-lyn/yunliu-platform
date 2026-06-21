@@ -96,6 +96,10 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     workflow_task = next(task for task in checklist["tasks"] if task["id"] == "configure_workflow_and_code_blocks")
     assert "docs/dify/workflow_blueprint.json" in workflow_task["source_docs"]
     assert "workflow_overview" in workflow_task["evidence"]["configuration_ids"]
+    remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
+    assert "operational_surfaces_require_token" in remote_task["next_action"]
+    for protected_path in ("/files", "/docs", "/redoc", "/openapi.json"):
+        assert protected_path in remote_task["next_action"]
 
     deployment_matrix = json.loads((output_dir / "generated" / "deployment_profile_matrix.json").read_text(encoding="utf-8"))
     assert deployment_matrix["schema_version"] == "zhifutong.deployment_profile_matrix.v1"
@@ -128,6 +132,8 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "- [ ]" in checklist_md
     assert "configure_workflow_and_code_blocks" in checklist_md
     assert "run_final_product_gate" in checklist_md
+    assert "operational_surfaces_require_token" in checklist_md
+    assert "/openapi.json" in checklist_md
 
     readme = (output_dir / "README.md").read_text(encoding="utf-8")
     assert "智服通平台配置操作包" in readme
@@ -211,6 +217,22 @@ def test_platform_operator_pack_validator_rejects_incomplete_task_markdown(tmp_p
     findings = validator.validate_operator_pack(output_dir)
 
     assert any("task id missing from markdown" in finding.message for finding in findings)
+
+
+def test_platform_operator_pack_validator_requires_remote_smoke_security_markers(tmp_path):
+    pack = load_pack_module()
+    validator = load_validator_module()
+    output_dir = tmp_path / "operator_pack"
+    pack.prepare_operator_pack(output_dir)
+    checklist_path = output_dir / "generated" / "operator_task_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
+    remote_task["next_action"] = "远程报告必须为 overall_status=ready。"
+    checklist_path.write_text(json.dumps(checklist, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    findings = validator.validate_operator_pack(output_dir)
+
+    assert any("remote smoke task missing security markers" in finding.message for finding in findings)
 
 
 def test_platform_operator_pack_validator_rejects_invalid_deployment_profile_matrix(tmp_path):

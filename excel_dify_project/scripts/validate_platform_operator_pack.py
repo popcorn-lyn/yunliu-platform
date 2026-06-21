@@ -30,6 +30,15 @@ REQUIRED_TASK_IDS = {
 }
 TASK_STATUSES = {"pending", "passed", "blocked"}
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
+REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
+REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
+    "operational_surfaces_require_token",
+    "/files",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "401/403",
+)
 SENSITIVE_VALUE_PATTERNS = [
     re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
     re.compile(r"ZHIFUTONG_API_TOKEN\s*=\s*\S+", re.IGNORECASE),
@@ -191,6 +200,18 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
         for field in ("phase", "title", "owner", "next_action"):
             if not str(task.get(field, "")).strip():
                 findings.append(Finding(source, f"{field} is required"))
+        if task_id == REMOTE_SMOKE_TASK_ID:
+            task_text = json.dumps(task, ensure_ascii=False)
+            missing_markers = [
+                marker for marker in REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS if marker not in task_text
+            ]
+            if missing_markers:
+                findings.append(
+                    Finding(
+                        source,
+                        "remote smoke task missing security markers: " + ", ".join(missing_markers),
+                    )
+                )
 
         for source_doc in task.get("source_docs", []):
             if not isinstance(source_doc, str) or not source_doc.strip():
@@ -237,6 +258,16 @@ def validate_task_checklist(operator_pack: Path, manifest: dict[str, Any], findi
     for task_id in sorted(REQUIRED_TASK_IDS):
         if task_id not in markdown_text:
             findings.append(Finding(str(checklist_markdown_relative), f"task id missing from markdown: {task_id}"))
+    missing_remote_markers = [
+        marker for marker in REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS if marker not in markdown_text
+    ]
+    if missing_remote_markers:
+        findings.append(
+            Finding(
+                str(checklist_markdown_relative),
+                "remote smoke security markers missing from markdown: " + ", ".join(missing_remote_markers),
+            )
+        )
 
 
 def validate_evidence_starter(operator_pack: Path, manifest: dict[str, Any], findings: list[Finding]) -> None:
