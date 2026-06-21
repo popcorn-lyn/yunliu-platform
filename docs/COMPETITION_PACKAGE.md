@@ -12,15 +12,16 @@
 6. `docs/PRODUCT_ACCEPTANCE_MATRIX.md`：按产品验收矩阵确认平台入口、知识库、插件、工作流、权限、安全和端到端任务形成闭环。
 7. `docs/PLATFORM_READINESS.md`：运行平台产品自检，生成仓库侧和平台证据状态报告。
 8. `docs/PLATFORM_REMOTE_SMOKE.md`：后端部署到平台可访问地址后，先做真实远程冒烟。
-9. `docs/PLATFORM_TRAINING_ALIGNMENT.md`：确认仓库材料覆盖培训要求中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限。
-10. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
-11. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
-12. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
-13. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
-14. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
-15. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
-16. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
-17. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
+9. `docs/PLATFORM_IDENTITY_GATEWAY.md`：确认平台或可信网关注入角色、学院范围和资源范围的签名契约。
+10. `docs/PLATFORM_TRAINING_ALIGNMENT.md`：确认仓库材料覆盖培训要求中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限。
+11. `docs/PLATFORM_PLUGIN_SPEC.md`：复制平台插件/API 节点的输入输出、分支和安全约束。
+12. `docs/PROJECT_BRIEF.md`：看项目定位、痛点、方案和价值。
+13. `docs/DEMO_SCRIPT.md`：了解 5 分钟现场演示怎么跑通。
+14. `docs/PITCH_DECK_OUTLINE.md`：对齐 10-12 页答辩 PPT 内容。
+15. `docs/DEFENSE_SCRIPT.md`：准备 8 分钟正式陈述和追问口径。
+16. `docs/ARCHITECTURE.md`：查看 FastAPI、Dify、多智能体和安全边界。
+17. `docs/SECURITY_BASELINE.md`：确认隐私保护、安全默认值和风险边界。
+18. `docs/DEPLOYMENT.md`：确认本地、容器和公开部署方式。
 
 ## 2. 演示主线
 
@@ -46,6 +47,7 @@
 | 产品验收矩阵 | `docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py` | 将平台证据、远程冒烟和自动化检查映射到端到端产品任务 |
 | 平台产品自检 | `docs/PLATFORM_READINESS.md`、`excel_dify_project/scripts/platform_readiness.py` | 汇总材料、插件、工作流、API 冒烟、发布安全和平台证据状态 |
 | 远程平台冒烟 | `docs/PLATFORM_REMOTE_SMOKE.md`、`excel_dify_project/scripts/remote_platform_smoke.py` | 用平台可访问的后端地址验证状态、就业分析、通知生成和咨询问答 |
+| 平台身份网关契约 | `docs/PLATFORM_IDENTITY_GATEWAY.md`、`docs/platform/identity_gateway_contract.json`、`excel_dify_project/scripts/validate_identity_gateway_contract.py` | 约定平台或可信网关如何签发角色、学院范围和资源范围，并校验契约与后端实现一致 |
 | 培训要求对齐 | `docs/PLATFORM_TRAINING_ALIGNMENT.md`、`docs/platform/training_alignment.json`、`excel_dify_project/scripts/validate_training_alignment.py` | 将培训材料要求映射到仓库证据，并纳入质量门禁 |
 | 平台插件规格 | `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json`、`docs/platform/openapi.json`、`excel_dify_project/scripts/validate_platform_contract.py` | 插件/API 节点字段、分支、manifest、OpenAPI 导入规格和真实 API 契约校验 |
 | 项目说明 | `docs/PROJECT_BRIEF.md` | 提交评审、概括项目全貌 |
@@ -76,6 +78,7 @@ cd excel_dify_project
 ./scripts/validate_product_acceptance_matrix.py
 ./scripts/validate_env_template.py
 ./scripts/validate_platform_contract.py
+./scripts/validate_identity_gateway_contract.py
 ./scripts/audit_deployment_config.py --profile public --env-file .env --output /tmp/zhifutong_deployment_config_audit.json
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force

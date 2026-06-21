@@ -1,6 +1,6 @@
 # 智服通平台配置操作包
 
-本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据包起始文件、证据缺口报告、部署配置审计、部署 profile 矩阵、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
+本文说明如何生成一个给平台配置人员使用的离线操作包。操作包把平台单页复制材料、可勾选任务清单、结构化任务清单、证据包起始文件、证据缺口报告、部署配置审计、部署 profile 矩阵、身份网关契约、培训要求对齐材料、插件规格和最终检查命令放到同一个目录，减少真实配置 `https://chat.dlut.edu.cn/` 时的漏项风险。
 
 生成命令：
 
@@ -38,13 +38,14 @@ cd excel_dify_project
 - `generated/deployment_config_audit.json`：部署环境变量安全审计。
 - `generated/deployment_profile_matrix.md`：给平台配置人员阅读的 `local`、`public`、`platform` 三种部署 profile 准入矩阵。
 - `generated/deployment_profile_matrix.json`：机器可读 profile 矩阵，记录审计命令、通过条件、上线前必须修复项和重点审计项。
-- `docs/`：平台配置清单、验收证据说明、远程冒烟说明、培训要求对齐、插件规格、知识库说明、Dify 工作流蓝图、部署说明和安全基线。
-- `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`evidence_template.json`、`training_alignment.json`、`product_acceptance_matrix.json` 和 PHP 代码块。
+- `docs/PLATFORM_IDENTITY_GATEWAY.md`：平台或可信网关注入角色、学院范围和资源范围的接入说明。
+- `docs/`：平台配置清单、验收证据说明、远程冒烟说明、身份网关接入、培训要求对齐、插件规格、知识库说明、Dify 工作流蓝图、部署说明和安全基线。
+- `docs/platform/`：`app_config.json`、`plugin_manifest.json`、`openapi.json`、`identity_gateway_contract.json`、`evidence_template.json`、`training_alignment.json`、`product_acceptance_matrix.json` 和 PHP 代码块。
 - `OPERATOR_PACK_MANIFEST.json` 会记录生成文件、复制文件和 sha256；`validate_platform_operator_pack.py` 可复核缺失、篡改或未声明文件。
 
 ## 2. 安全边界
 
-操作包不生成假截图，不包含真实平台证据，不保存真实 API token。`deployment_config_audit.json` 只记录 token 是否配置、是否疑似占位、长度等摘要信息，不写 token 原值；`deployment_profile_matrix.json` 和 Markdown 只列环境变量名称、审计命令和安全准入要求，不记录 secret 值。
+操作包不生成假截图，不包含真实平台证据，不保存真实 API token。`deployment_config_audit.json` 只记录 token 是否配置、是否疑似占位、长度等摘要信息，不写 token 原值；`deployment_profile_matrix.json`、身份网关契约和 Markdown 只列环境变量名称、审计命令、header 名称和安全准入要求，不记录 secret 值。
 
 如果 `platform_evidence/evidence.json` 尚未填写，操作包会基于 `docs/platform/evidence_template.json` 生成缺口报告，状态会是 `operator_action_required`。这表示仓库材料已准备好，但仍需要平台配置人员完成真实截图、远程冒烟和最终闸门。
 

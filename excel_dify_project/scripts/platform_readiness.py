@@ -27,6 +27,7 @@ REQUIRED_DELIVERY_FILES = [
     "docs/PLATFORM_ACCEPTANCE_EVIDENCE.md",
     "docs/PLATFORM_READINESS.md",
     "docs/PLATFORM_REMOTE_SMOKE.md",
+    "docs/PLATFORM_IDENTITY_GATEWAY.md",
     "docs/PLATFORM_TRAINING_ALIGNMENT.md",
     "docs/PRODUCT_ACCEPTANCE_MATRIX.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
@@ -34,6 +35,7 @@ REQUIRED_DELIVERY_FILES = [
     "docs/platform/plugin_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/evidence_template.json",
+    "docs/platform/identity_gateway_contract.json",
     "docs/platform/training_alignment.json",
     "docs/platform/product_acceptance_matrix.json",
     "docs/dify/WORKFLOW_BLUEPRINT.md",
@@ -203,6 +205,21 @@ def check_platform_assets() -> dict[str, Any]:
         )
     except Exception as exc:
         checks.append(check_item("platform_contract_readable", "平台插件契约可读取", "fail", {"error": str(exc)}))
+
+    try:
+        from scripts.validate_identity_gateway_contract import validate_identity_gateway_contract
+
+        errors = validate_identity_gateway_contract()
+        checks.append(
+            check_item(
+                "identity_gateway_contract_valid",
+                "平台身份网关契约可校验",
+                "pass" if not errors else "fail",
+                {"errors": errors},
+            )
+        )
+    except Exception as exc:
+        checks.append(check_item("identity_gateway_contract_readable", "平台身份网关契约可读取", "fail", {"error": str(exc)}))
 
     try:
         from tempfile import TemporaryDirectory

@@ -42,6 +42,7 @@ repo_ready_platform_pending
 - 平台资产是否可读且可校验：配置包、插件 manifest、OpenAPI、工作流 JSON、证据模板和代码块素材。
 - 前端交付产物是否自洽：`validate_frontend_dist.py` 会校验 `frontend/dist/index.html`、JS/CSS/favicon 引用、`/app` 挂载路径和 Vite 开发标记。
 - 平台插件契约是否一致：`validate_platform_contract.py` 可校验插件 manifest、OpenAPI 导入规格、真实 FastAPI 路由和脱敏样例响应。
+- 平台身份网关契约是否一致：`validate_identity_gateway_contract.py` 可校验 `identity_gateway_contract.json` 与后端角色、签名 header、TTL 限制和安全接入要求一致。
 - Dify 工作流蓝图是否安全一致：`validate_dify_workflow_blueprint.py` 会校验三个业务智能体、HTTP 节点认证/超时/重试/输出映射、LLM 输入脱敏守卫、发布审批分支、人工复核路径和合成测试场景。
 - 培训要求是否可追溯：`training_alignment.json` 将培训材料中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限映射到仓库证据。
 - 产品验收是否可追溯：`product_acceptance_matrix.json` 将平台入口、知识库、插件、代码块、工作流、权限、安全和端到端任务映射到平台证据和自动检查。

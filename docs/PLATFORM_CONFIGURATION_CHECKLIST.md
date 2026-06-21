@@ -8,6 +8,7 @@
 - [ ] 确认本团队成员名单，参赛期间模块权限只开放给团队成员。
 - [ ] 准备后端 API 地址，例如 `http://127.0.0.1:8010` 或受控内网地址。
 - [ ] 准备 API token，真实 token 不写入仓库、不写入截图。
+- [ ] 确认是否接入平台/学校身份网关；如需按角色、学院或资源范围授权，先阅读 `docs/PLATFORM_IDENTITY_GATEWAY.md` 并校验 `docs/platform/identity_gateway_contract.json`。
 - [ ] 准备脱敏就业 Excel 样例。
 - [ ] 准备知识库资料，确认不含真实学生个人信息。
 - [ ] 准备演示问题和推荐问题。

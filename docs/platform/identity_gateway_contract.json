@@ -1,0 +1,140 @@
+{
+  "schema_version": "zhifutong.identity_gateway_contract.v1",
+  "name": "智服通平台身份网关契约",
+  "purpose": "约定大工智能体平台或可信网关如何把学校统一身份、角色、学院范围和资源范围安全传给智服通后端。",
+  "backend_requirements": {
+    "api_token_required": true,
+    "api_token_transport": "Authorization: Bearer ${ZHIFUTONG_API_TOKEN}",
+    "identity_secret_required_for_public_or_platform": true,
+    "identity_secret_env": "ZHIFUTONG_IDENTITY_CONTEXT_SECRET",
+    "trust_proxy_headers_default": false,
+    "preferred_context_mode": "signed_identity_context"
+  },
+  "signed_identity_context": {
+    "payload_header": "X-Zhifutong-Identity",
+    "signature_header": "X-Zhifutong-Identity-Signature",
+    "payload_encoding": "base64url(json, no padding)",
+    "json_serialization": "sort_keys=true,separators=(',',':')",
+    "signature_algorithm": "hmac_sha256",
+    "signature_format": "sha256=<hex>",
+    "max_ttl_seconds": 86400,
+    "required_payload_fields": ["role", "exp"],
+    "optional_payload_fields": ["sub", "college_scope", "resource_scope"],
+    "payload_fields": {
+      "role": {
+        "type": "string",
+        "required": true,
+        "allowed_values": ["admin", "employment_admin", "college_operator", "consult_admin", "auditor"]
+      },
+      "exp": {
+        "type": "unix_seconds_or_iso8601_utc",
+        "required": true,
+        "max_ttl_seconds": 86400
+      },
+      "sub": {
+        "type": "string",
+        "required": false,
+        "max_length": 120,
+        "privacy_rule": "使用稳定内部 ID，不使用手机号、邮箱、身份证号或真实姓名。"
+      },
+      "college_scope": {
+        "type": "string_or_array",
+        "required": false,
+        "max_items": 20,
+        "item_max_length": 80,
+        "example": ["软件学院", "计算机科学与技术学院"]
+      },
+      "resource_scope": {
+        "type": "string",
+        "required": false,
+        "max_length": 160,
+        "example": "college:software:2026"
+      }
+    }
+  },
+  "roles": [
+    {
+      "id": "admin",
+      "label": "系统管理员",
+      "permissions": ["系统配置", "全量就业分析", "输出文件访问", "审计查询"],
+      "requires_college_scope": false,
+      "requires_resource_scope": false
+    },
+    {
+      "id": "employment_admin",
+      "label": "就业管理员",
+      "permissions": ["全量就业分析", "就业统计输出下载"],
+      "requires_college_scope": false,
+      "requires_resource_scope": false
+    },
+    {
+      "id": "college_operator",
+      "label": "学院经办人",
+      "permissions": ["授权学院就业分析", "匹配资源范围的输出文件访问"],
+      "requires_college_scope": true,
+      "requires_resource_scope": true
+    },
+    {
+      "id": "consult_admin",
+      "label": "咨询知识管理员",
+      "permissions": ["咨询知识维护", "咨询质量复核"],
+      "requires_college_scope": false,
+      "requires_resource_scope": false
+    },
+    {
+      "id": "auditor",
+      "label": "审计员",
+      "permissions": ["审计事件只读查询", "审计摘要只读查询"],
+      "requires_college_scope": false,
+      "requires_resource_scope": false
+    }
+  ],
+  "gateway_security_checks": [
+    {
+      "id": "strip_client_supplied_identity_headers",
+      "requirement": "网关必须先剥离外部请求自带的 X-Zhifutong-Identity、X-Zhifutong-Identity-Signature、X-Zhifutong-Role、X-Zhifutong-College-Scope 和 X-Zhifutong-Resource-Scope，再重新注入可信值。"
+    },
+    {
+      "id": "store_secrets_in_platform_secret_manager",
+      "requirement": "ZHIFUTONG_API_TOKEN 和 ZHIFUTONG_IDENTITY_CONTEXT_SECRET 只能存放在平台 Secret 或部署环境变量中，不进入仓库、截图、日志和操作包。"
+    },
+    {
+      "id": "short_lived_context",
+      "requirement": "签名身份上下文 exp 不得超过 24 小时，公开演示建议不超过 60 分钟。"
+    },
+    {
+      "id": "reject_invalid_context",
+      "requirement": "签名缺失、签名错误、过期、role 非法或服务端未配置密钥时，后端返回 401 并写入 auth.failed。"
+    },
+    {
+      "id": "do_not_enable_trust_proxy_headers_publicly",
+      "requirement": "公网部署默认保持 ZHIFUTONG_TRUST_PROXY_HEADERS=0；只有可信反向代理已清洗同名 header 后才可启用。"
+    }
+  ],
+  "verification_commands": [
+    "./scripts/validate_identity_gateway_contract.py",
+    "./scripts/audit_deployment_config.py --profile platform --env-file .env --output /tmp/zhifutong_deployment_config_audit.platform.json",
+    "./scripts/sign_identity_context.py --role auditor --subject staff-001 --ttl-minutes 5"
+  ],
+  "sample_payloads": [
+    {
+      "name": "auditor_readonly",
+      "payload": {
+        "role": "auditor",
+        "sub": "staff-001",
+        "exp": "2030-01-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "college_operator_scoped",
+      "payload": {
+        "role": "college_operator",
+        "sub": "staff-002",
+        "college_scope": ["软件学院"],
+        "resource_scope": "college:software:2026",
+        "exp": "2030-01-01T00:00:00Z"
+      }
+    }
+  ],
+  "does_not_include_secret_values": true
+}

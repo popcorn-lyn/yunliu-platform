@@ -18,7 +18,7 @@
 - 培训要求对齐：`docs/PLATFORM_TRAINING_ALIGNMENT.md` 和 `docs/platform/training_alignment.json` 将培训 PDF 中的完整应用、四问、知识库、插件、代码块、工作流、调试发布和团队权限要求映射到仓库证据；`scripts/validate_training_alignment.py` 已纳入本地门禁。
 - 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md` 和 `docs/platform/product_acceptance_matrix.json` 将培训要求、平台截图证据、插件、工作流、远程冒烟和自动检查映射到 10 个端到端产品验收场景；`scripts/validate_product_acceptance_matrix.py` 已纳入本地门禁。
 - 平台配置包：`docs/platform/app_config.json` 和 `docs/platform/code_blocks/` 提供可复制的系统提示词、推荐问题、知识库参数、工作流路由和 PHP 代码块；`scripts/export_platform_setup_bundle.py` 可导出单页复制包，`scripts/validate_platform_setup.py` 可校验配置包一致性。
-- 平台操作包：`scripts/prepare_platform_operator_pack.py` 可生成 `/tmp/zhifutong_platform_operator_pack`，汇总单页复制包、可勾选 Markdown 任务清单、机器可读 JSON 任务清单、部署 profile 矩阵、带当前提交号的证据包起始文件、证据缺口、部署审计、培训对齐、知识库说明、Dify 蓝图和核心配置文档，便于真实平台配置人员按包操作。
+- 平台操作包：`scripts/prepare_platform_operator_pack.py` 可生成 `/tmp/zhifutong_platform_operator_pack`，汇总单页复制包、可勾选 Markdown 任务清单、机器可读 JSON 任务清单、部署 profile 矩阵、身份网关契约、带当前提交号的证据包起始文件、证据缺口、部署审计、培训对齐、知识库说明、Dify 蓝图和核心配置文档，便于真实平台配置人员按包操作。
 - 操作包完整性校验：`scripts/validate_platform_operator_pack.py` 可读取 `OPERATOR_PACK_MANIFEST.json`，核验操作包文件清单、sha256、`generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json` 的任务 ID、profile 覆盖、证据引用、提交号及随包文档，阻断缺失、篡改、未声明文件或敏感值混入；已纳入 `scripts/check.sh` 和 `platform_readiness.py`。
 - 平台验收证据：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 和 `docs/platform/evidence_template.json` 可规范截图、验收用例和安全确认，`scripts/platform_evidence_report.py` 可生成缺口报告，`scripts/validate_platform_evidence.py` 可在提交前校验。
 - 证据隐私和真实性校验：`scripts/validate_platform_evidence.py` 会检查 evidence JSON、证据文件路径、文本证据文件内容和 PNG/JPEG/WebP 图片元数据中的明显 token、API key、手机号、身份证号和邮箱，要求 `agent.repo_commit` 匹配当前 Git HEAD，校验归档的 `reports/remote_smoke.json` 必须是 `overall_status=ready` 的远程冒烟报告，并拒绝过小、低分辨率、占位文本、元数据含敏感字符串、缺少 PNG/JPEG/WebP 文件头的截图或 `.zip/.xlsx` 等不可直接扫描的证据附件；截图画面脱敏仍需人工确认。
@@ -32,7 +32,7 @@
 - 发布审批闸门：`/notice/generate`、`/notice/review`、`/brief/review` 和 `/brief/polish` 会返回 `publication_approval`；通知正文和元数据返回前会脱敏，模板回退、敏感信息脱敏、缺少人工确认或正文元数据不一致时不得进入正式发布。
 - 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256，阻断缺失、篡改或未声明文件。
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
-- 签名身份上下文：`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 可启用 `X-Zhifutong-Identity` + `X-Zhifutong-Identity-Signature` 验签，平台或可信网关可短期签发角色、学院范围和资源范围；`scripts/sign_identity_context.py` 可生成可验证 header，公开/平台部署审计会阻断缺少该密钥。
+- 签名身份上下文：`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 可启用 `X-Zhifutong-Identity` + `X-Zhifutong-Identity-Signature` 验签，平台或可信网关可短期签发角色、学院范围和资源范围；`docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json` 记录接入契约，`scripts/validate_identity_gateway_contract.py` 可校验契约与后端角色、header 和 TTL 一致，`scripts/sign_identity_context.py` 可生成可验证 header，公开/平台部署审计会阻断缺少该密钥。
 - 审计报表导出：`scripts/export_audit_report.py` 可从 JSONL 审计日志导出脱敏 Markdown/JSON 聚合报表，并标记拒绝类事件、5xx 和异常日志行；已纳入 `scripts/check.sh`。
 - 官网政策来源治理：`scripts/validate_policy_sources.py` 会校验 `docs/policy_sources.template.json` 和可选的 `docs/policy_sources.json`，阻断 HTTP、占位域名、未授权来源、不受支持文件类型或缺少个人信息规则的来源；已纳入 `scripts/check.sh`。
 - 环境模板校验：`scripts/validate_env_template.py` 可检查 `.env.example` 是否覆盖关键变量、安全默认值和空 secret 占位；已纳入 `scripts/check.sh`。
@@ -68,6 +68,7 @@
 ./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack
 ./scripts/validate_platform_setup.py
 ./scripts/validate_platform_contract.py
+./scripts/validate_identity_gateway_contract.py
 ./scripts/validate_dify_workflow_blueprint.py
 ./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json
 ./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
@@ -94,6 +95,7 @@
 - `./scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack` 通过。
 - `./scripts/validate_platform_setup.py` 通过。
 - `./scripts/validate_platform_contract.py` 通过。
+- `./scripts/validate_identity_gateway_contract.py` 通过。
 - `./scripts/validate_dify_workflow_blueprint.py` 通过。
 - `./scripts/init_platform_evidence.py --output /tmp/zhifutong_evidence/evidence.json` 可生成待填写证据包和截图清单。
 - `./scripts/platform_evidence_report.py --evidence /tmp/zhifutong_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md` 可生成待补配置、验收用例和安全确认报告。
@@ -102,7 +104,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `329 passed`。
+- `pytest` 当前为 `332 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
@@ -134,6 +136,7 @@ http://127.0.0.1:8010
 - 主入口应为 `https://chat.dlut.edu.cn/` 中创建的“智服通学生服务中心智能体”。
 - 平台端照 `docs/PLATFORM_CONFIGURATION_CHECKLIST.md` 配置知识库、插件/API、工作流、推荐问题和团队权限。
 - API 字段以 `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
+- 如需注入角色、学院范围和资源范围，按 `docs/PLATFORM_IDENTITY_GATEWAY.md` 与 `docs/platform/identity_gateway_contract.json` 接入签名身份上下文。
 
 ## 5. 发布前必须确认
 

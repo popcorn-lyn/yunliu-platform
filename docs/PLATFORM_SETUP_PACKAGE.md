@@ -6,6 +6,7 @@
 
 ```text
 docs/platform/app_config.json
+docs/platform/identity_gateway_contract.json
 ```
 
 如需生成单页复制包，运行：
@@ -15,7 +16,9 @@ cd excel_dify_project
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ```
 
-如需把单页复制包、任务清单、证据包起始文件、证据缺口报告、部署配置审计和核心文档打包给平台配置人员，运行：
+身份网关接入说明见 `docs/PLATFORM_IDENTITY_GATEWAY.md`，用于后续把平台或学校统一身份映射为签名角色、学院范围和资源范围。
+
+如需把单页复制包、任务清单、证据包起始文件、证据缺口报告、部署配置审计、身份接入契约和核心文档打包给平台配置人员，运行：
 
 ```bash
 cd excel_dify_project
@@ -41,10 +44,11 @@ docs/platform/code_blocks/decide_consult_handoff.php
 7. 导入或手工配置 `plugins` 中的三个插件，字段以 `docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准。
 8. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
 9. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
-10. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
-11. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
-12. 运行 `platform_evidence_report.py` 生成缺口报告，确认截图、验收用例和安全确认没有漏项。
-13. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py` 和 `platform_readiness.py` 做仓库侧校验。
+10. 若平台或网关需要注入角色、学院范围和资源范围，按 `docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json` 配置签名身份上下文。
+11. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`。
+12. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
+13. 运行 `platform_evidence_report.py` 生成缺口报告，确认截图、验收用例和安全确认没有漏项。
+14. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py`、`validate_identity_gateway_contract.py` 和 `platform_readiness.py` 做仓库侧校验。
 
 ## 2. 校验命令
 
@@ -53,6 +57,7 @@ cd excel_dify_project
 ./scripts/export_platform_setup_bundle.py --output /tmp/zhifutong_platform_setup_bundle.md
 ./scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 ./scripts/validate_platform_setup.py
+./scripts/validate_identity_gateway_contract.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
 ```
 

@@ -80,7 +80,7 @@
 
 ## 4. RBAC 与审计建议
 
-阶段 6 已接入演示级 RBAC、学院行级分析授权、文件级资源范围授权雏形和签名身份上下文。当前角色来源优先级为：通过 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 验签通过的 `X-Zhifutong-Identity`，其次是可信配置 `ZHIFUTONG_DEFAULT_ROLE` 或本地演示/可信网关注入的 `X-Zhifutong-Role`；文件范围优先来自签名身份上下文中的 `resource_scope`，其次才是可信代理场景下的 `X-Zhifutong-Resource-Scope`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，平台或可信网关应使用签名身份上下文注入角色、学院范围和资源范围，不能直接信任公网用户自填 header。
+阶段 6 已接入演示级 RBAC、学院行级分析授权、文件级资源范围授权雏形和签名身份上下文。当前角色来源优先级为：通过 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 验签通过的 `X-Zhifutong-Identity`，其次是可信配置 `ZHIFUTONG_DEFAULT_ROLE` 或本地演示/可信网关注入的 `X-Zhifutong-Role`；文件范围优先来自签名身份上下文中的 `resource_scope`，其次才是可信代理场景下的 `X-Zhifutong-Resource-Scope`。公开部署时必须配置 `ZHIFUTONG_API_TOKEN`，平台或可信网关应使用签名身份上下文注入角色、学院范围和资源范围，不能直接信任公网用户自填 header。平台身份接入契约见 `docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json`，并由 `scripts/validate_identity_gateway_contract.py` 校验。
 
 - `admin`：系统配置、角色管理和高风险操作。
 - `employment_admin`：上传就业 Excel、下载统计输出、处理历史输出。
@@ -119,7 +119,7 @@
 - [x] 审计查询响应会再次脱敏，不返回 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 默认留存，启动时清理过期 JSONL 行。
 - [x] 输出文件资源范围登记已持久化到本地 registry，服务重启后仍可按 `X-Zhifutong-Resource-Scope` 恢复文件级授权，并会自动裁剪已不存在输出文件的授权记录。
-- [ ] 学校统一身份源、正式角色生命周期、批次/审计范围等更完整的持久化资源授权策略仍待接入。
+- [ ] 学校统一身份源、正式角色生命周期、批次/审计范围等更完整的持久化资源授权策略仍待接入；当前已提供签名身份上下文契约和校验脚本，供平台或可信网关落地。
 
 ## 6. 手工验证建议
 
