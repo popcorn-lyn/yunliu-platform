@@ -776,11 +776,11 @@ async def review_brief(request: Request, _: None = Depends(require_api_token)):
 
     if not isinstance(brief_text, str) or not brief_text.strip():
         audit_event("brief.review.invalid", request=request, status_code=400)
-        return public_error("请提供需要复核的简报文本 brief_text。", status_code=400)
+        return public_error("请提供需要复核的简报文本 brief_text。", status_code=400, error_code="REQUEST_MISSING_FIELD")
 
     if not isinstance(expected_fragments, list):
         audit_event("brief.review.invalid", request=request, status_code=400)
-        return public_error("expected_fragments 必须是期望片段列表。", status_code=400)
+        return public_error("expected_fragments 必须是期望片段列表。", status_code=400, error_code="REQUEST_MISSING_FIELD")
 
     normalized_fragments = [item for item in expected_fragments if isinstance(item, dict)]
 
@@ -833,11 +833,11 @@ async def polish_brief(request: Request, _: None = Depends(require_api_token)):
 
         if not isinstance(prompt, str) or not prompt.strip():
             audit_event("brief.polish.invalid", request=request, status_code=400)
-            return public_error("请提供需要润色的简报 Prompt。", status_code=400)
+            return public_error("请提供需要润色的简报 Prompt。", status_code=400, error_code="REQUEST_MISSING_FIELD")
 
         if not isinstance(expected_fragments, list):
             audit_event("brief.polish.invalid", request=request, status_code=400)
-            return public_error("expected_fragments 必须是期望片段列表。", status_code=400)
+            return public_error("expected_fragments 必须是期望片段列表。", status_code=400, error_code="REQUEST_MISSING_FIELD")
 
         normalized_fragments = [item for item in expected_fragments if isinstance(item, dict)]
 
@@ -951,7 +951,7 @@ async def review_notice(request: Request, _: None = Depends(require_api_token)):
     notice_text = data.get("notice_text")
     if not isinstance(notice_text, str) or not notice_text.strip():
         audit_event("notice.review.invalid", request=request, status_code=400)
-        return public_error("请提供需要审核的通知正文 notice_text。", status_code=400)
+        return public_error("请提供需要审核的通知正文 notice_text。", status_code=400, error_code="REQUEST_MISSING_FIELD")
 
     notice_metadata = data.get("notice_metadata") if isinstance(data.get("notice_metadata"), dict) else {}
     notice_template = data.get("notice_template") if isinstance(data.get("notice_template"), dict) else {}
@@ -1001,7 +1001,7 @@ async def polish_notice(request: Request, _: None = Depends(require_api_token)):
         prompt = data.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip():
             audit_event("notice.polish.invalid", request=request, status_code=400)
-            return public_error("请提供需要润色的通知 Prompt。", status_code=400)
+            return public_error("请提供需要润色的通知 Prompt。", status_code=400, error_code="REQUEST_MISSING_FIELD")
 
         # 进 LLM 前必经脱敏。
         guarded_prompt = guard_llm_prompt(prompt)
@@ -1045,7 +1045,7 @@ async def consult_ask(request: Request, _: None = Depends(require_api_token)):
 
     if not question:
         audit_event("consult.empty_question", request=request, status_code=400)
-        return public_error("请先输入学生问题。", status_code=400)
+        return public_error("请先输入学生问题。", status_code=400, error_code="CONSULT_EMPTY_QUESTION")
 
     result = answer_consult_question(question)
     audit_event(
@@ -1142,7 +1142,7 @@ async def download_file(
             file=audit_file_ref(safe_filename),
             request_resource_scope=request_scope,
         )
-        return public_error("当前角色无权访问该输出文件。", status_code=403)
+        return public_error("当前角色无权访问该输出文件。", status_code=403, error_code="RBAC_SCOPE_DENIED")
 
     try:
         file_path = resolve_output_file(
@@ -1157,16 +1157,17 @@ async def download_file(
             status_code=404,
             file=audit_file_ref(filename),
         )
-        return public_error("文件不存在或已被清理。", status_code=404)
+        return public_error("文件不存在或已被清理。", status_code=404, error_code="OUTPUT_FILE_NOT_FOUND")
     except PublicError as exc:
         audit_event(
             "download.denied",
             request=request,
             status_code=403,
             file=audit_file_ref(filename),
+            error_code=getattr(exc, "error_code", ""),
             message=str(exc),
         )
-        return public_error(str(exc), status_code=403)
+        return public_error(str(exc), status_code=exc.status_code, error_code=exc.error_code)
 
     audit_event(
         "download.success",

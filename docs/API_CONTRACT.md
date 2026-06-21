@@ -75,7 +75,7 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 
 ### 通用错误响应
 
-公开错误响应至少包含 `status` 和 `message`；上传链路会返回稳定 `error_code` 供平台/Dify 分支判断：
+公开错误响应至少包含 `status` 和 `message`。上传、咨询空问题、简报/通知必填字段、下载和权限类公共错误会返回稳定 `error_code`，供平台/Dify 分支判断：
 
 ```json
 {
@@ -85,7 +85,7 @@ X-Zhifutong-Resource-Scope: college:computer:2026
 }
 ```
 
-其他链路后续也可逐步扩展为同样的稳定错误响应：
+后续新增链路也应优先复用同样的稳定错误响应：
 
 ```json
 {
@@ -635,7 +635,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 }
 ```
 
-当前上传链路已稳定返回 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_INVALID_EXCEL_CONTENT`、`UPLOAD_FILE_TOO_LARGE`。
+当前上传链路已稳定返回 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_INVALID_EXCEL_CONTENT`、`UPLOAD_FILE_TOO_LARGE`。公共错误链路也已覆盖 `REQUEST_MISSING_FIELD`、`CONSULT_EMPTY_QUESTION`、`OUTPUT_FILE_NOT_FOUND`、`OUTPUT_FILE_FORBIDDEN`、`OUTPUT_INVALID_PATH`、`OUTPUT_UNSUPPORTED_FILE_TYPE` 和 `RBAC_SCOPE_DENIED`。
 
 ## 9. POST /consult/ask
 

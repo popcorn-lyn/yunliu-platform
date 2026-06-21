@@ -117,4 +117,8 @@ def test_platform_plugin_invalid_request_uses_public_error_shape():
     response = client.post("/consult/ask", json={"question": "   "})
 
     assert response.status_code == 400
-    assert response.json() == {"status": "error", "message": "请先输入学生问题。"}
+    assert response.json() == {
+        "status": "error",
+        "error_code": "CONSULT_EMPTY_QUESTION",
+        "message": "请先输入学生问题。",
+    }

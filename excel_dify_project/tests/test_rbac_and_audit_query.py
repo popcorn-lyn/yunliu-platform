@@ -566,6 +566,7 @@ def test_college_operator_file_access_requires_matching_resource_scope(tmp_path,
 
     assert denied.status_code == 403
     assert denied.json()["message"] == "当前角色无权访问该输出文件。"
+    assert denied.json()["error_code"] == "RBAC_SCOPE_DENIED"
     assert hidden_list.status_code == 200
     assert hidden_list.json()["scope"] == "resource_scope"
     assert hidden_list.json()["count"] == 0

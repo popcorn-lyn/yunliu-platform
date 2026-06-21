@@ -1,6 +1,6 @@
 # 智服通错误码
 
-本文档定义稳定错误码和 HTTP 映射。当前上传链路已返回 `error_code`，其他链路至少返回 `status` 和 `message`；后续 worker 在补充更多 `error_code`、`request_id`、审计日志时应优先使用本表，避免 Dify 分支判断被中文文案绑定。
+本文档定义稳定错误码和 HTTP 映射。当前上传、咨询空问题、简报/通知必填字段、下载和权限类公共错误已返回 `error_code`；其他兼容链路至少返回 `status` 和 `message`。后续 worker 在补充更多 `error_code`、`request_id`、审计日志时应优先使用本表，避免 Dify 分支判断被中文文案绑定。
 
 ## 1. 错误响应格式
 

@@ -97,8 +97,10 @@ def test_resolve_output_file_rejects_historical_download_by_default(tmp_path, mo
     historical_file.write_bytes(b"not a real workbook")
     monkeypatch.setattr(security, "settings", DummySettings(tmp_path))
 
-    with pytest.raises(PublicError, match="本次服务会话"):
+    with pytest.raises(PublicError, match="本次服务会话") as exc_info:
         resolve_output_file(historical_file.name, allowed_names=set(), allow_historical=False)
+    assert exc_info.value.error_code == "OUTPUT_FILE_FORBIDDEN"
+    assert exc_info.value.status_code == 403
 
 
 def test_resolve_output_file_rejects_illegal_suffix(tmp_path, monkeypatch):
@@ -106,8 +108,10 @@ def test_resolve_output_file_rejects_illegal_suffix(tmp_path, monkeypatch):
     unsafe_file.write_bytes(b"not public")
     monkeypatch.setattr(security, "settings", DummySettings(tmp_path))
 
-    with pytest.raises(PublicError, match="文件类型"):
+    with pytest.raises(PublicError, match="文件类型") as exc_info:
         resolve_output_file(unsafe_file.name, allowed_names={unsafe_file.name}, allow_historical=False)
+    assert exc_info.value.error_code == "OUTPUT_UNSUPPORTED_FILE_TYPE"
+    assert exc_info.value.status_code == 403
 
 
 def test_consult_empty_question_returns_public_400():
@@ -116,7 +120,29 @@ def test_consult_empty_question_returns_public_400():
     response = client.post("/consult/ask", json={"question": "   "})
 
     assert response.status_code == 400
-    assert response.json() == {"status": "error", "message": "请先输入学生问题。"}
+    assert response.json() == {
+        "status": "error",
+        "error_code": "CONSULT_EMPTY_QUESTION",
+        "message": "请先输入学生问题。",
+    }
+
+
+def test_download_missing_historical_output_returns_stable_error_code(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.allow_historical_outputs = True
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    client = TestClient(app)
+
+    response = client.get("/download/missing.xlsx")
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "status": "error",
+        "error_code": "OUTPUT_FILE_NOT_FOUND",
+        "message": "文件不存在或已被清理。",
+    }
 
 
 def test_safe_error_response_hides_traceback_by_default(tmp_path, monkeypatch):

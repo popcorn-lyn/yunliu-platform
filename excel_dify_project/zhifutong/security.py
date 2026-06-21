@@ -753,10 +753,13 @@ def cleanup_expired_audit_events(now: Optional[datetime] = None) -> int:
     return removed
 
 
-def public_error(message: str, status_code: int = 400) -> JSONResponse:
+def public_error(message: str, status_code: int = 400, error_code: str = "") -> JSONResponse:
+    content = {"status": "error", "message": message}
+    if error_code:
+        content["error_code"] = error_code
     return JSONResponse(
         status_code=status_code,
-        content={"status": "error", "message": message},
+        content=content,
     )
 
 
@@ -835,13 +838,17 @@ def resolve_output_file(
     output_root = settings.output_dir.resolve()
 
     if output_root not in path.parents and path != output_root:
-        raise PublicError("文件路径不合法。")
+        raise PublicError("文件路径不合法。", error_code="OUTPUT_INVALID_PATH", status_code=403)
 
     if path.suffix.lower() not in PUBLIC_OUTPUT_SUFFIXES:
-        raise PublicError("该文件类型不允许下载。",)
+        raise PublicError("该文件类型不允许下载。", error_code="OUTPUT_UNSUPPORTED_FILE_TYPE", status_code=403)
 
     if not allow_historical and (not allowed_names or safe_name not in allowed_names):
-        raise PublicError("只允许下载本次服务会话生成的文件。")
+        raise PublicError(
+            "只允许下载本次服务会话生成的文件。",
+            error_code="OUTPUT_FILE_FORBIDDEN",
+            status_code=403,
+        )
 
     if not path.exists() or not path.is_file():
         raise FileNotFoundError(safe_name)
