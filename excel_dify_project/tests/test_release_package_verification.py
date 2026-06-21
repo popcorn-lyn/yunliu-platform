@@ -152,6 +152,25 @@ def test_release_package_verification_rejects_invalid_git_commit(tmp_path):
     assert any("git_commit must be" in finding.message for finding in findings)
 
 
+def test_release_package_verification_rejects_unsafe_release_file_path(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(
+            files=[
+                {
+                    "path": "../README.md",
+                    "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+                }
+            ]
+        ),
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("RELEASE_CONTENTS.files[0].path must be a safe relative path" in finding.message for finding in findings)
+
+
 def test_release_package_verification_rejects_evidence_metadata_mismatch(tmp_path):
     verifier = load_verify_module()
     metadata = minimal_metadata(
@@ -175,6 +194,45 @@ def test_release_package_verification_rejects_evidence_metadata_mismatch(tmp_pat
     assert any("platform_evidence_files must match" in finding.message for finding in findings)
 
 
+def test_release_package_verification_rejects_unsafe_evidence_path(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["../evidence.json"],
+        platform_evidence_file_hashes=[
+            {
+                "path": "../evidence.json",
+                "sha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+            }
+        ],
+    )
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        "platform_evidence_file_hashes[0].path must be a safe relative path" in finding.message
+        for finding in findings
+    )
+
+
+def test_release_package_verification_rejects_unsafe_evidence_listing_path(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["../evidence.json"],
+        platform_evidence_file_hashes=[],
+    )
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        "platform_evidence_files[0] must be a safe relative path" in finding.message
+        for finding in findings
+    )
+
+
 def test_release_package_verification_rejects_remote_smoke_flag_mismatch(tmp_path):
     verifier = load_verify_module()
     release_zip = write_minimal_release_zip(tmp_path, minimal_metadata(remote_smoke_included=True))
@@ -182,3 +240,30 @@ def test_release_package_verification_rejects_remote_smoke_flag_mismatch(tmp_pat
     findings = verifier.verify_release_package(release_zip)
 
     assert any("remote_smoke_included must match" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_unsafe_remote_smoke_path(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        remote_smoke_included=True,
+        remote_smoke_file="../remote_smoke.json",
+        remote_smoke_sha256="2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+    )
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("remote_smoke_file must be a safe relative path" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_unsafe_archive_entry(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(),
+        {"../escape.txt": b"unexpected"},
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(finding.source.endswith("../escape.txt") and "safe and relative" in finding.message for finding in findings)

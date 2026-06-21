@@ -29,6 +29,30 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def safe_relative_zip_path(value: object, label: str) -> str:
+    text = str(value or "").strip()
+    parts = text.split("/")
+    if (
+        not text
+        or text.startswith("/")
+        or text.endswith("/")
+        or "\\" in text
+        or ":" in text
+        or "//" in text
+        or any(part in {"", ".", ".."} for part in parts)
+    ):
+        raise RuntimeError(f"{label} must be a safe relative path inside the release zip")
+    return text
+
+
+def is_safe_relative_zip_path(value: str) -> bool:
+    try:
+        safe_relative_zip_path(value, "release entry path")
+    except RuntimeError:
+        return False
+    return True
+
+
 def release_metadata_entries(names: list[str]) -> list[str]:
     return [name for name in names if name.endswith("/" + METADATA_NAME)]
 
@@ -49,9 +73,10 @@ def load_metadata(archive: zipfile.ZipFile) -> tuple[str, dict[str, Any]]:
 
 
 def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
-    package_root = str(metadata.get("package_root", "")).strip().strip("/")
-    if not package_root:
-        raise RuntimeError("RELEASE_CONTENTS.package_root is required")
+    package_root = safe_relative_zip_path(
+        metadata.get("package_root", ""),
+        "RELEASE_CONTENTS.package_root",
+    )
     root = package_root + "/"
 
     expected: dict[str, str] = {}
@@ -61,9 +86,9 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
     for index, item in enumerate(files):
         if not isinstance(item, dict):
             raise RuntimeError(f"RELEASE_CONTENTS.files[{index}] must be an object")
-        path = str(item.get("path", "")).strip()
+        path = safe_relative_zip_path(item.get("path", ""), f"RELEASE_CONTENTS.files[{index}].path")
         digest = str(item.get("sha256", "")).strip()
-        if not path or not digest:
+        if not digest:
             raise RuntimeError(f"RELEASE_CONTENTS.files[{index}] must include path and sha256")
         expected[root + path] = digest
 
@@ -75,9 +100,12 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
     for index, item in enumerate(evidence_hashes):
         if not isinstance(item, dict):
             raise RuntimeError(f"RELEASE_CONTENTS.platform_evidence_file_hashes[{index}] must be an object")
-        path = str(item.get("path", "")).strip()
+        path = safe_relative_zip_path(
+            item.get("path", ""),
+            f"RELEASE_CONTENTS.platform_evidence_file_hashes[{index}].path",
+        )
         digest = str(item.get("sha256", "")).strip()
-        if not path or not digest:
+        if not digest:
             raise RuntimeError(
                 f"RELEASE_CONTENTS.platform_evidence_file_hashes[{index}] must include path and sha256"
             )
@@ -88,6 +116,10 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
     if remote_smoke_file or remote_smoke_digest:
         if not remote_smoke_file or not remote_smoke_digest:
             raise RuntimeError("remote smoke metadata must include both remote_smoke_file and remote_smoke_sha256")
+        remote_smoke_file = safe_relative_zip_path(
+            remote_smoke_file,
+            "RELEASE_CONTENTS.remote_smoke_file",
+        )
         expected[root + "platform_evidence/" + remote_smoke_file] = remote_smoke_digest
 
     return expected
@@ -135,6 +167,11 @@ def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) 
         evidence_paths: list[str] = []
     else:
         evidence_paths = [str(path).strip() for path in evidence_files]
+        for index, path in enumerate(evidence_paths):
+            try:
+                safe_relative_zip_path(path, f"RELEASE_CONTENTS.platform_evidence_files[{index}]")
+            except RuntimeError as exc:
+                findings.append(Finding(metadata_name, str(exc)))
         duplicate_evidence_paths = duplicate_values([path for path in evidence_paths if path])
         if duplicate_evidence_paths:
             findings.append(
@@ -199,7 +236,10 @@ def verify_release_package(path: Path) -> list[Finding]:
             )
         findings.extend(metadata_consistency_findings(metadata_name, metadata))
 
-        package_root = str(metadata.get("package_root", "")).strip().strip("/")
+        package_root = safe_relative_zip_path(
+            metadata.get("package_root", ""),
+            "RELEASE_CONTENTS.package_root",
+        )
         expected_metadata_name = package_root + "/" + METADATA_NAME
         if metadata_name != expected_metadata_name:
             findings.append(
@@ -207,6 +247,9 @@ def verify_release_package(path: Path) -> list[Finding]:
             )
 
         archive_names = {name for name in archive.namelist() if not name.endswith("/")}
+        for name in sorted(archive_names):
+            if not is_safe_relative_zip_path(name):
+                findings.append(Finding(name, "release entry path must be safe and relative"))
         expected_names = set(expected) | {metadata_name}
         missing = sorted(expected_names - archive_names)
         extra = sorted(archive_names - expected_names)
