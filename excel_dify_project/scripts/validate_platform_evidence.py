@@ -46,6 +46,7 @@ REQUIRED_SECURITY_CONFIRMATIONS = {
 }
 
 VALID_STATUSES = {"passed", "pending", "blocked", "not_applicable"}
+REMOTE_SMOKE_ACCEPTANCE_CASE_ID = "remote_plugin_chain_and_final_gate"
 
 SENSITIVE_PATTERNS = {
     "bearer_token": re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),
@@ -341,6 +342,7 @@ def validate_evidence_files(
             errors.append(f"{field_name}.{item.get('id')} must reference at least one evidence file")
 
     normalized: list[str] = []
+    require_final_file = status == "passed" or not allow_pending
     for relative_path in evidence_files:
         if not isinstance(relative_path, str) or not relative_path.strip():
             errors.append(f"{field_name}.{item.get('id')} has an empty evidence path")
@@ -359,13 +361,23 @@ def validate_evidence_files(
             continue
 
         normalized.append(relative_path)
-        if (status == "passed" or not allow_pending) and not resolved.is_file():
+        if require_final_file and not resolved.is_file():
             errors.append(f"missing evidence file: {relative_path}")
         validate_evidence_file_content(
             relative_path,
             resolved,
             errors,
-            require_final_file=(status == "passed" or not allow_pending),
+            require_final_file=require_final_file,
+        )
+
+    if (
+        field_name == "acceptance_cases"
+        and item.get("id") == REMOTE_SMOKE_ACCEPTANCE_CASE_ID
+        and require_final_file
+        and ARCHIVED_REMOTE_SMOKE not in normalized
+    ):
+        errors.append(
+            f"{field_name}.{REMOTE_SMOKE_ACCEPTANCE_CASE_ID} must reference {ARCHIVED_REMOTE_SMOKE}"
         )
     return normalized
 

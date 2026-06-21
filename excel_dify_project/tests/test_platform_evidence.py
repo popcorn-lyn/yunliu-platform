@@ -233,6 +233,25 @@ def test_platform_evidence_rejects_warning_archived_remote_smoke(tmp_path):
     assert "must be ready" in rendered
 
 
+def test_platform_evidence_requires_archived_remote_smoke_for_remote_case(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    remote_case = {
+        item["id"]: item for item in data["acceptance_cases"]
+    }["remote_plugin_chain_and_final_gate"]
+    remote_case["evidence_files"] = ["screenshots/01_agent_home.png"]
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert any(
+        "acceptance_cases.remote_plugin_chain_and_final_gate must reference reports/remote_smoke.json"
+        in error
+        for error in errors
+    )
+
+
 def test_platform_evidence_rejects_sensitive_evidence_path_without_echoing_value(tmp_path):
     evidence = complete_evidence(tmp_path)
     sensitive_phone = "13800138000"

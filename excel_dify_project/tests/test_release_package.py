@@ -196,10 +196,13 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
     files = release.select_release_files(release.git_tracked_files(), manifest)
     evidence_dir = tmp_path / "platform_evidence"
     screenshot_dir = evidence_dir / "screenshots"
+    reports_dir = evidence_dir / "reports"
     screenshot_dir.mkdir(parents=True)
+    reports_dir.mkdir(parents=True)
     evidence_path = evidence_dir / "evidence.json"
     screenshot_path = screenshot_dir / "01_agent_home.png"
     screenshot_path.write_bytes(FAKE_SCREENSHOT)
+    archived_remote_report = remote_smoke_report(reports_dir)
     evidence_path.write_text(
         json.dumps(
             {
@@ -224,7 +227,11 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
                     {
                         "id": item_id,
                         "status": "passed",
-                        "evidence_files": ["screenshots/01_agent_home.png"],
+                        "evidence_files": (
+                            ["reports/remote_smoke.json"]
+                            if item_id == "remote_plugin_chain_and_final_gate"
+                            else ["screenshots/01_agent_home.png"]
+                        ),
                     }
                     for item_id in REQUIRED_ACCEPTANCE_CASE_IDS
                 ],
@@ -244,7 +251,7 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
     )
     release.run_evidence_validation(evidence_path)
     evidence_files = release.collect_platform_evidence_files(evidence_path)
-    remote_smoke_file = release.validate_remote_smoke_report(remote_smoke_report(tmp_path))
+    remote_smoke_file = release.validate_remote_smoke_report(archived_remote_report)
     output_path = tmp_path / "release-with-evidence.zip"
 
     release.build_release_zip(manifest, files, output_path, evidence_files, remote_smoke_file)
@@ -254,6 +261,7 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
         root = f"{manifest['package_name']}/"
         assert root + "platform_evidence/evidence.json" in names
         assert root + "platform_evidence/remote_smoke.json" in names
+        assert root + "platform_evidence/reports/remote_smoke.json" in names
         assert root + "platform_evidence/screenshots/01_agent_home.png" in names
 
         metadata = json.loads(archive.read(root + "RELEASE_CONTENTS.json").decode("utf-8"))
@@ -263,10 +271,12 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
         assert metadata["remote_smoke_sha256"]
         assert metadata["platform_evidence_files"] == [
             "evidence.json",
+            "reports/remote_smoke.json",
             "screenshots/01_agent_home.png",
         ]
         assert [item["path"] for item in metadata["platform_evidence_file_hashes"]] == [
             "evidence.json",
+            "reports/remote_smoke.json",
             "screenshots/01_agent_home.png",
         ]
         assert all(item["sha256"] for item in metadata["platform_evidence_file_hashes"])
