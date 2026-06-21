@@ -31,6 +31,7 @@
 - 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md` 和 `scripts/final_product_gate.py` 会在质量门禁、最终自检、token/secret 泄露扫描和证据包打包全部通过后才生成 release 包，并把证据包内的 `reports/remote_smoke.json` 一并归档；闸门报告写入命令输出尾部前会先做 token/API key 脱敏。
 - 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256，阻断缺失、篡改或未声明文件。
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
+- 审计报表导出：`scripts/export_audit_report.py` 可从 JSONL 审计日志导出脱敏 Markdown/JSON 聚合报表，并标记拒绝类事件、5xx 和异常日志行；已纳入 `scripts/check.sh`。
 - 环境模板校验：`scripts/validate_env_template.py` 可检查 `.env.example` 是否覆盖关键变量、安全默认值和空 secret 占位；已纳入 `scripts/check.sh`。
 - 依赖固定校验：`scripts/validate_dependency_pins.py` 会检查 Python requirements 和前端 package/lock 的直接依赖版本固定；已纳入 `scripts/check.sh`。
 - 前端构建产物校验：`scripts/validate_frontend_dist.py` 可检查 `frontend/dist/index.html`、JS/CSS/favicon 引用、`/app` 挂载路径和 Vite 开发标记；已纳入 `/readyz`、`scripts/check.sh` 和 `platform_readiness.py`。
@@ -91,7 +92,7 @@
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
 - `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `302 passed`。
+- `pytest` 当前为 `305 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：

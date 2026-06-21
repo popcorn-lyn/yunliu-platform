@@ -104,6 +104,7 @@
 - [x] `college_operator` 只能列出和下载匹配 `X-Zhifutong-Resource-Scope` 的当前会话文件，跨 scope 下载拒绝时写入 `rbac.denied`。
 - [x] `/audit/events` 只允许 `admin` 和 `auditor` 查询，支持 `event` 过滤和 `limit` 限制。
 - [x] `/audit/summary` 只允许 `admin` 和 `auditor` 查询，支持 `window_days` 窗口并返回事件、状态、actor、role、path 和拒绝类事件的聚合计数。
+- [x] `scripts/export_audit_report.py` 可导出脱敏 Markdown/JSON 周期审计报表，并对拒绝类事件、5xx 和异常日志行生成告警。
 - [x] 非审计角色访问 `/audit/events` 返回 403，并写入 `rbac.denied`。
 - [x] 审计查询响应会再次脱敏，不返回 token、Cookie、原始学生明细、咨询问题全文、上传原始文件名或本地绝对敏感路径。
 - [x] 审计日志按 `ZHIFUTONG_AUDIT_RETENTION_DAYS=30` 默认留存，启动时清理过期 JSONL 行。
