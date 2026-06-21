@@ -71,6 +71,10 @@ BEARER_PATTERN = re.compile(
     re.IGNORECASE,
 )
 API_TOKEN_QUERY_PATTERN = re.compile(r"(?<![A-Za-z0-9_])api_token=(?P<value>[^\s\"'<>`&]+)", re.IGNORECASE)
+API_TOKEN_HEADER_PATTERN = re.compile(
+    r"[\"']?X-API-Token[\"']?\s*:\s*[\"']?(?P<value>[A-Za-z0-9._~+/=$\-\{\}<>]+)",
+    re.IGNORECASE,
+)
 IDENTITY_SIGNATURE_PATTERN = re.compile(
     r"X-Zhifutong-Identity-Signature\s*:\s*sha256=(?P<value>[a-f0-9]{32,})",
     re.IGNORECASE,
@@ -124,6 +128,7 @@ def should_scan_text(path: str) -> bool:
 def redact_source_label(source: str) -> str:
     redacted = BEARER_PATTERN.sub(r"Authorization: Bearer <token>", source)
     redacted = API_TOKEN_QUERY_PATTERN.sub(r"api_token=<token>", redacted)
+    redacted = API_TOKEN_HEADER_PATTERN.sub(r"X-API-Token: <token>", redacted)
     redacted = IDENTITY_SIGNATURE_PATTERN.sub(
         "X-Zhifutong-Identity-Signature: sha256=<signature>",
         redacted,
@@ -142,6 +147,7 @@ def scan_text(source: str, text: str) -> list[Finding]:
         for label, pattern in (
             ("bearer token", BEARER_PATTERN),
             ("api_token query value", API_TOKEN_QUERY_PATTERN),
+            ("x-api-token header", API_TOKEN_HEADER_PATTERN),
         ):
             for match in pattern.finditer(line):
                 value = match.group("value")

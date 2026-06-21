@@ -112,6 +112,23 @@ def test_final_artifact_scan_rejects_json_authorization_bearer_without_leaking_v
     assert token not in rendered
 
 
+def test_final_artifact_scan_rejects_x_api_token_header_without_leaking_value(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "leaky_x_api_token.json"
+    token = "real-production-token-123456"
+    artifact.write_text(
+        '{"headers": {"X-API-Token": "' + token + '"}}',
+        encoding="utf-8",
+    )
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert len(findings) == 1
+    assert "possible x-api-token header leak" in rendered
+    assert token not in rendered
+
+
 def test_final_artifact_scan_rejects_sensitive_artifact_filename_without_echoing_value(tmp_path):
     verify = load_verify_module()
     token = "real-production-token-123456"

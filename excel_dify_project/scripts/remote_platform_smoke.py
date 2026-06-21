@@ -57,6 +57,10 @@ REPORT_REDACTION_PATTERNS = (
         r"\1<token>",
     ),
     (
+        re.compile(r"([\"']?X-API-Token[\"']?\s*:\s*[\"']?)[A-Za-z0-9._~+/=$\-\{\}<>]{8,}", re.IGNORECASE),
+        r"\1<token>",
+    ),
+    (
         re.compile(r"(X-Zhifutong-Identity-Signature\s*:\s*)sha256=[a-f0-9]{32,}", re.IGNORECASE),
         r"\1<signature>",
     ),

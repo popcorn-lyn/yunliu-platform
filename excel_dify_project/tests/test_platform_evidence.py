@@ -590,6 +590,23 @@ def test_platform_evidence_rejects_sensitive_referenced_text_file(tmp_path):
     assert sensitive_phone not in rendered
 
 
+def test_platform_evidence_rejects_x_api_token_header_in_text_evidence(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    token = "real-production-token-123456"
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["configuration_evidence"][0]["evidence_files"].append("reports/operator-note.txt")
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    note = evidence.parent / "reports" / "operator-note.txt"
+    note.write_text("debug header X-API-Token: " + token, encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "evidence file reports/operator-note.txt contains sensitive-looking value: x_api_token_header" in rendered
+    assert token not in rendered
+
+
 def test_platform_evidence_rejects_unsupported_binary_evidence_file(tmp_path):
     evidence = complete_evidence(tmp_path)
     archive = evidence.parent / "reports" / "operator-export.zip"

@@ -57,6 +57,10 @@ REDACTION_PATTERNS = (
         r"\1<token>",
     ),
     (
+        re.compile(r"([\"']?X-API-Token[\"']?\s*:\s*[\"']?)[A-Za-z0-9._~+/=$\-\{\}<>]{8,}", re.IGNORECASE),
+        r"\1<token>",
+    ),
+    (
         re.compile(r"(--token\s+)[^\s\"'`]+", re.IGNORECASE),
         r"\1<token>",
     ),

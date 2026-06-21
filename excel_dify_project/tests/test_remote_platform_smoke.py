@@ -331,6 +331,7 @@ def test_remote_platform_smoke_redacts_sensitive_transport_errors():
             raise OSError(
                 "proxy echoed Authorization: Bearer expected-token, "
                 "api_token=expected-token, "
+                "X-API-Token: expected-token, "
                 f"X-Zhifutong-Identity-Signature: {signature}, "
                 "student phone 13800138000"
             )
@@ -354,6 +355,7 @@ def test_remote_platform_smoke_redacts_sensitive_transport_errors():
     assert "13800138000" not in serialized
     assert "Bearer <token>" in serialized
     assert "api_token=<token>" in serialized
+    assert "X-API-Token: <token>" in serialized
     assert "X-Zhifutong-Identity-Signature: <signature>" in serialized
     assert "138****8000" in serialized
 
