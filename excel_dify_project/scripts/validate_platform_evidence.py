@@ -10,8 +10,10 @@ import struct
 import subprocess
 import sys
 import zlib
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable
+from urllib.parse import urlparse
 
 
 REQUIRED_CONFIGURATION_IDS = {
@@ -93,6 +95,8 @@ SCREENSHOT_PLACEHOLDER_MARKERS = (
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
+REQUIRED_PLATFORM_HOST = "chat.dlut.edu.cn"
+PLACEHOLDER_MARKERS = ("todo", "pending", "replace", "placeholder", "example")
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -156,6 +160,45 @@ def sensitive_pattern_names(text: str) -> list[str]:
         for name, pattern in SENSITIVE_PATTERNS.items()
         if pattern.search(text)
     ]
+
+
+def is_placeholder_text(value: str) -> bool:
+    normalized = value.strip().lower()
+    return (
+        not normalized
+        or normalized.startswith("<")
+        or normalized.startswith("${")
+        or normalized.startswith("{{")
+        or normalized in {"tbd", "n/a", "na", "none", "null", "-"}
+        or any(marker in normalized for marker in PLACEHOLDER_MARKERS)
+    )
+
+
+def validate_platform_url(platform_url: Any, allow_pending: bool, errors: list[str]) -> None:
+    text = str(platform_url or "").strip()
+    parsed = urlparse(text)
+    if parsed.scheme != "https" or parsed.netloc != REQUIRED_PLATFORM_HOST:
+        errors.append(f"agent.platform_url must point to https://{REQUIRED_PLATFORM_HOST}")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        errors.append("agent.platform_url must not contain credentials, query strings, or fragments")
+    if not allow_pending and is_placeholder_text(text):
+        errors.append("agent.platform_url must be a real platform URL, not a placeholder")
+
+
+def validate_configured_at(value: Any, allow_pending: bool, errors: list[str]) -> None:
+    text = str(value or "").strip()
+    if allow_pending and not text:
+        return
+    if not text:
+        errors.append("agent.configured_at is required for final evidence")
+        return
+    try:
+        configured_at = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        errors.append("agent.configured_at must be an ISO-8601 timestamp")
+        return
+    if configured_at.tzinfo is None or configured_at.utcoffset() is None:
+        errors.append("agent.configured_at must include a timezone offset")
 
 
 def should_scan_evidence_text(path: Path) -> bool:
@@ -569,12 +612,14 @@ def validate_agent(data: dict[str, Any], allow_pending: bool, errors: list[str])
     platform_url = agent.get("platform_url", "")
     if "智服通" not in str(name):
         errors.append("agent.name must identify 智服通")
-    if not str(platform_url).startswith("https://chat.dlut.edu.cn"):
-        errors.append("agent.platform_url must point to https://chat.dlut.edu.cn")
+    validate_platform_url(platform_url, allow_pending, errors)
 
-    for field in ["configured_by", "configured_at", "repo_commit"]:
+    for field in ["platform_app_id", "configured_by", "repo_commit"]:
         if not allow_pending and not str(agent.get(field, "")).strip():
             errors.append(f"agent.{field} is required for final evidence")
+    if not allow_pending and is_placeholder_text(str(agent.get("platform_app_id", ""))):
+        errors.append("agent.platform_app_id must be a real platform app id, not a placeholder")
+    validate_configured_at(agent.get("configured_at"), allow_pending, errors)
     repo_commit = str(agent.get("repo_commit", "")).strip()
     current_commit = git_head_commit()
     if not allow_pending and repo_commit and current_commit:

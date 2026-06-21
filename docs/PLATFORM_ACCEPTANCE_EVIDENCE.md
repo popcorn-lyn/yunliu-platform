@@ -82,6 +82,7 @@ cd excel_dify_project
 真实证据包必须满足：
 
 - 所有必填配置项和验收用例状态为 `passed`。
+- `agent.platform_url` 必须是 `https://chat.dlut.edu.cn` 域名下的真实平台地址，`agent.platform_app_id` 必须填写真实智能体 ID，`agent.configured_at` 必须是带时区的 ISO-8601 时间。
 - `agent.repo_commit` 必须匹配当前 Git HEAD，避免用旧提交截图或远程报告证明新 release。
 - `security_confirmations` 全部为 `true`。
 - 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录；截图放在 `screenshots/`，必须是实际 PNG/JPEG/WebP 截图，且图片元数据不能含 token、手机号、邮箱等敏感字符串；远程冒烟等机器证据可放在 `reports/`。最终证据附件只允许文本/JSON/YAML/CSV/Markdown 或 PNG/JPEG/WebP，不能引用 `.zip`、`.xlsx` 等不可直接扫描的二进制附件。

@@ -55,6 +55,8 @@ def test_init_platform_evidence_creates_pending_scaffold(tmp_path):
     manifest = (output.parent / "screenshot_manifest.md").read_text(encoding="utf-8")
     assert "screenshots/01_agent_home.png" in manifest
     assert "reports/remote_smoke.json" in manifest
+    assert "agent.platform_app_id" in manifest
+    assert "签名 header" in manifest
     assert "validate_platform_evidence.py" in manifest
 
 

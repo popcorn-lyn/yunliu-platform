@@ -146,7 +146,7 @@ def complete_evidence(tmp_path: Path) -> Path:
     data = json.loads(TEMPLATE_PATH.read_text(encoding="utf-8"))
     data["agent"].update(
         {
-            "platform_app_id": "app-demo",
+            "platform_app_id": "app-zhifutong-20260620",
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
             "repo_commit": git_short_sha(),
@@ -265,6 +265,42 @@ def test_platform_evidence_rejects_stale_repo_commit(tmp_path):
     _, _, errors = validator.validate_platform_evidence(evidence)
 
     assert "agent.repo_commit must match the current Git HEAD" in errors
+
+
+def test_platform_evidence_rejects_missing_or_placeholder_platform_app_id(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["platform_app_id"] = "<app-id>"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.platform_app_id must be a real platform app id, not a placeholder" in errors
+
+
+def test_platform_evidence_rejects_spoofed_platform_url(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["platform_url"] = "https://chat.dlut.edu.cn.evil.example/app"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.platform_url must point to https://chat.dlut.edu.cn" in errors
+
+
+def test_platform_evidence_rejects_configured_at_without_timezone(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["configured_at"] = "2026-06-20T20:00:00"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.configured_at must include a timezone offset" in errors
 
 
 def test_platform_evidence_rejects_placeholder_screenshot(tmp_path):
