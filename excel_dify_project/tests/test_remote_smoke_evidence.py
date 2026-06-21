@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -199,11 +200,16 @@ def test_record_remote_smoke_evidence_archives_report_and_updates_case(tmp_path)
     archived = evidence.parent / "reports" / "remote_smoke.json"
     assert archived.is_file()
     assert result["target"] == str(archived)
+    expected_sha = hashlib.sha256(remote_report.read_bytes()).hexdigest()
+    assert result["remote_smoke_generated_at"] == "2026-06-20T20:00:00+00:00"
+    assert result["remote_smoke_sha256"] == expected_sha
     data = json.loads(evidence.read_text(encoding="utf-8"))
     case = remote_case(data)
     assert case["status"] == "passed"
     assert "reports/remote_smoke.json" in case["evidence_files"]
     assert "overall_status=ready" in case["notes"]
+    assert "generated_at=2026-06-20T20:00:00+00:00" in case["notes"]
+    assert f"sha256={expected_sha}" in case["notes"]
     assert "Bearer " not in archived.read_text(encoding="utf-8")
 
 
@@ -291,4 +297,6 @@ def test_record_remote_smoke_evidence_cli(tmp_path):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Remote smoke evidence recorded" in result.stdout
+    assert "remote smoke generated_at: 2026-06-20T20:00:00+00:00" in result.stdout
+    assert "remote smoke sha256: " in result.stdout
     assert (evidence.parent / "reports" / "remote_smoke.json").is_file()

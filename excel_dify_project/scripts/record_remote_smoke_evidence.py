@@ -21,7 +21,7 @@ REMOTE_CASE_ID = "remote_plugin_chain_and_final_gate"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from scripts.build_release_package import validate_remote_smoke_report  # noqa: E402
+from scripts.build_release_package import file_sha256, validate_remote_smoke_report  # noqa: E402
 from scripts.validate_platform_evidence import validate_platform_evidence  # noqa: E402
 
 
@@ -60,10 +60,12 @@ def find_remote_case(evidence: dict[str, Any]) -> dict[str, Any]:
     raise RuntimeError(f"evidence acceptance case missing: {REMOTE_CASE_ID}")
 
 
-def report_summary(report: dict[str, Any]) -> str:
+def report_summary(report: dict[str, Any], *, report_sha256: str) -> str:
     return (
         f"远程冒烟已归档；overall_status={report.get('overall_status')}; "
-        f"check_count={len(report.get('checks', []))}; base_url={report.get('base_url', '')}"
+        f"generated_at={report.get('generated_at', '')}; "
+        f"check_count={len(report.get('checks', []))}; "
+        f"base_url={report.get('base_url', '')}; sha256={report_sha256}"
     )
 
 
@@ -92,6 +94,7 @@ def record_remote_smoke_evidence(
 
     validate_remote_smoke_report(remote_smoke)
     report = load_json(remote_smoke)
+    remote_smoke_sha256 = file_sha256(remote_smoke)
 
     evidence = load_json(evidence_path)
     _, _, pending_errors = validate_platform_evidence(evidence_path, allow_pending=True)
@@ -108,7 +111,7 @@ def record_remote_smoke_evidence(
     if target_relative not in evidence_files:
         evidence_files.append(target_relative)
     remote_case["status"] = "passed"
-    remote_case["notes"] = report_summary(report)
+    remote_case["notes"] = report_summary(report, report_sha256=remote_smoke_sha256)
 
     write_json(evidence_path, evidence)
     _, evidence_files_after, errors = validate_platform_evidence(evidence_path, allow_pending=True)
@@ -122,6 +125,8 @@ def record_remote_smoke_evidence(
         "target_relative": target_relative,
         "remote_case_status": remote_case["status"],
         "remote_smoke_status": report.get("overall_status", ""),
+        "remote_smoke_generated_at": report.get("generated_at", ""),
+        "remote_smoke_sha256": remote_smoke_sha256,
         "evidence_file_count": len(evidence_files_after),
     }
 
@@ -149,6 +154,8 @@ def main() -> int:
     print(f"- evidence: {result['evidence']}")
     print(f"- target: {result['target']}")
     print(f"- remote smoke status: {result['remote_smoke_status']}")
+    print(f"- remote smoke generated_at: {result['remote_smoke_generated_at']}")
+    print(f"- remote smoke sha256: {result['remote_smoke_sha256']}")
     print(f"- remote case status: {result['remote_case_status']}")
     return 0
 
