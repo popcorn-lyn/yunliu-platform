@@ -414,6 +414,8 @@ def safe_same_origin_download_path(download_url: Any, base_url: str) -> str:
     parsed = urlparse(urljoin(base_url + "/", download_url.strip()))
     if parsed.scheme != base.scheme or parsed.netloc != base.netloc:
         return ""
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return ""
     if not parsed.path.startswith("/download/"):
         return ""
     return parsed.path

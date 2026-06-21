@@ -809,6 +809,48 @@ def test_remote_platform_smoke_fails_when_download_allows_missing_token():
     assert download["details"]["status_code"] == 200
 
 
+def test_remote_platform_smoke_rejects_download_url_with_query_token_without_leaking_it():
+    smoke = load_smoke_module()
+
+    def query_token_download_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/excel/analyze":
+            parsed_request = urlparse(request.full_url)
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "total_count": 12,
+                    "data_quality_score": 96,
+                    "download_url": (
+                        f"{parsed_request.scheme}://{parsed_request.netloc}"
+                        "/download/safe.xlsx?api_token=expected-token"
+                    ),
+                    "output_filename": "safe.xlsx",
+                }
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=query_token_download_opener,
+    )
+
+    serialized = json.dumps(report, ensure_ascii=False)
+    employment = next(check for check in report["checks"] if check["id"] == "employment_analyze")
+    download = next(check for check in report["checks"] if check["id"] == "download_endpoint_requires_token")
+    download_allowed = next(check for check in report["checks"] if check["id"] == "download_endpoint_allows_token")
+    assert report["overall_status"] == "failed"
+    assert "expected-token" not in serialized
+    assert employment["details"]["has_download_url"] is True
+    assert employment["details"]["has_safe_download_path"] is False
+    assert download["status"] == "fail"
+    assert download["details"]["download_path"] == ""
+    assert download_allowed["status"] == "fail"
+    assert download_allowed["details"]["download_path"] == ""
+
+
 def test_remote_platform_smoke_fails_when_token_download_is_not_xlsx():
     smoke = load_smoke_module()
 
@@ -935,3 +977,13 @@ def test_remote_platform_smoke_normalizes_whitespace_and_trailing_slash():
     smoke = load_smoke_module()
 
     assert smoke.normalize_base_url("  https://example.edu/api/  ") == "https://example.edu/api"
+
+
+def test_remote_platform_smoke_rejects_unsafe_download_url_parts():
+    smoke = load_smoke_module()
+
+    assert smoke.safe_same_origin_download_path("/download/safe.xlsx", "https://example.edu") == "/download/safe.xlsx"
+    assert smoke.safe_same_origin_download_path("/download/safe.xlsx?api_token=secret", "https://example.edu") == ""
+    assert smoke.safe_same_origin_download_path("/download/safe.xlsx#token", "https://example.edu") == ""
+    assert smoke.safe_same_origin_download_path("https://user:secret@example.edu/download/safe.xlsx", "https://example.edu") == ""
+    assert smoke.safe_same_origin_download_path("https://other.example.edu/download/safe.xlsx", "https://example.edu") == ""
