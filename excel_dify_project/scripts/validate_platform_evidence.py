@@ -233,6 +233,88 @@ def has_supported_image_header(content: bytes) -> bool:
     )
 
 
+def png_has_image_payload(content: bytes) -> bool:
+    if not content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return False
+    offset = 8
+    saw_ihdr = False
+    saw_iend = False
+    idat_bytes = 0
+    while offset + 12 <= len(content):
+        chunk_length = struct.unpack(">I", content[offset : offset + 4])[0]
+        chunk_type = content[offset + 4 : offset + 8]
+        data_start = offset + 8
+        data_end = data_start + chunk_length
+        if data_end + 4 > len(content):
+            return False
+        if not saw_ihdr:
+            if chunk_type != b"IHDR" or chunk_length != 13:
+                return False
+            saw_ihdr = True
+        if chunk_type == b"IDAT":
+            idat_bytes += chunk_length
+        elif chunk_type == b"IEND":
+            saw_iend = True
+            break
+        offset = data_end + 4
+    return saw_ihdr and saw_iend and idat_bytes > 0
+
+
+def jpeg_has_image_payload(content: bytes) -> bool:
+    if len(content) < 4 or not content.startswith(b"\xff\xd8"):
+        return False
+    offset = 2
+    while offset + 4 <= len(content):
+        if content[offset] != 0xFF:
+            offset += 1
+            continue
+        while offset < len(content) and content[offset] == 0xFF:
+            offset += 1
+        if offset >= len(content):
+            return False
+        marker = content[offset]
+        offset += 1
+        if marker in {0xD8, 0xD9}:
+            continue
+        if offset + 2 > len(content):
+            return False
+        segment_length = struct.unpack(">H", content[offset : offset + 2])[0]
+        if segment_length < 2 or offset + segment_length > len(content):
+            return False
+        if marker == 0xDA:
+            image_start = offset + segment_length
+            return len(content) - image_start > 2 and content.rfind(b"\xff\xd9") > image_start
+        offset += segment_length
+    return False
+
+
+def webp_has_image_payload(content: bytes) -> bool:
+    if len(content) < 20 or content[:4] != b"RIFF" or content[8:12] != b"WEBP":
+        return False
+    offset = 12
+    while offset + 8 <= len(content):
+        chunk_type = content[offset : offset + 4]
+        chunk_length = struct.unpack("<I", content[offset + 4 : offset + 8])[0]
+        data_start = offset + 8
+        data_end = data_start + chunk_length
+        if data_end > len(content):
+            return False
+        if chunk_type in {b"VP8 ", b"VP8L"} and chunk_length > 10:
+            return True
+        offset = data_end + (chunk_length % 2)
+    return False
+
+
+def has_image_payload(content: bytes) -> bool:
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return png_has_image_payload(content)
+    if content.startswith(b"\xff\xd8"):
+        return jpeg_has_image_payload(content)
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return webp_has_image_payload(content)
+    return False
+
+
 def parse_png_dimensions(content: bytes) -> tuple[int, int] | None:
     if len(content) < 33 or not content.startswith(b"\x89PNG\r\n\x1a\n") or content[12:16] != b"IHDR":
         return None
@@ -427,6 +509,8 @@ def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors
         errors.append(f"screenshot evidence file {relative_path} is too small to prove a real platform screenshot")
     if not has_supported_image_header(head):
         errors.append(f"screenshot evidence file {relative_path} does not look like a PNG, JPEG, or WebP image")
+    elif not has_image_payload(content):
+        errors.append(f"screenshot evidence file {relative_path} has no image payload")
     dimensions = parse_image_dimensions(head)
     if not dimensions:
         errors.append(f"screenshot evidence file {relative_path} has unreadable image dimensions")

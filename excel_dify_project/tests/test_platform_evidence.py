@@ -4,12 +4,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+from image_fixtures import png_screenshot
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
 TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
-FAKE_SCREENSHOT = (
+FAKE_SCREENSHOT = png_screenshot()
+SMALL_SCREENSHOT = png_screenshot(width=320, height=180)
+HEADER_ONLY_SCREENSHOT = (
     b"\x89PNG\r\n\x1a\n"
     b"\x00\x00\x00\rIHDR"
     b"\x00\x00\x05\x00"
@@ -18,35 +22,10 @@ FAKE_SCREENSHOT = (
     b"\x00\x00\x00\x00"
     + b"\x00" * 2048
 )
-SMALL_SCREENSHOT = (
-    b"\x89PNG\r\n\x1a\n"
-    b"\x00\x00\x00\rIHDR"
-    b"\x00\x00\x01\x40"
-    b"\x00\x00\x00\xb4"
-    b"\x08\x02\x00\x00\x00"
-    b"\x00\x00\x00\x00"
-    + b"\x00" * 2048
-)
-
-
-def png_chunk(chunk_type: bytes, data: bytes) -> bytes:
-    return len(data).to_bytes(4, "big") + chunk_type + data + b"\x00\x00\x00\x00"
 
 
 def screenshot_with_text_metadata(text: str) -> bytes:
-    ihdr = (
-        b"\x00\x00\x05\x00"
-        b"\x00\x00\x02\xd0"
-        b"\x08\x02\x00\x00\x00"
-    )
-    text_chunk = b"Comment\x00" + text.encode("ascii")
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + png_chunk(b"IHDR", ihdr)
-        + png_chunk(b"tEXt", text_chunk)
-        + png_chunk(b"IEND", b"")
-        + b"\x00" * 2048
-    )
+    return png_screenshot(metadata_text=text)
 
 
 def load_evidence_module():
@@ -329,6 +308,19 @@ def test_platform_evidence_rejects_low_resolution_screenshot(tmp_path):
     assert "screenshots/01_agent_home.png" in rendered
     assert "resolution is too small" in rendered
     assert "320x180" in rendered
+
+
+def test_platform_evidence_rejects_header_only_screenshot(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
+    screenshot.write_bytes(HEADER_ONLY_SCREENSHOT)
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "screenshots/01_agent_home.png" in rendered
+    assert "has no image payload" in rendered
 
 
 def test_platform_evidence_rejects_sensitive_screenshot_metadata(tmp_path):

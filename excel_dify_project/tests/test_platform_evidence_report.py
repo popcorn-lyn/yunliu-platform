@@ -4,20 +4,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+from image_fixtures import png_screenshot
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "platform_evidence_report.py"
 TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
-FAKE_SCREENSHOT = (
-    b"\x89PNG\r\n\x1a\n"
-    b"\x00\x00\x00\rIHDR"
-    b"\x00\x00\x05\x00"
-    b"\x00\x00\x02\xd0"
-    b"\x08\x02\x00\x00\x00"
-    b"\x00\x00\x00\x00"
-    + b"\x00" * 2048
-)
+FAKE_SCREENSHOT = png_screenshot()
 
 
 def load_report_module():
