@@ -95,6 +95,23 @@ def test_final_artifact_scan_rejects_realistic_token_values(tmp_path):
     assert "api_token query value" in findings[0].message
 
 
+def test_final_artifact_scan_rejects_json_authorization_bearer_without_leaking_value(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "leaky_headers.json"
+    token = "real-production-token-123456"
+    artifact.write_text(
+        '{"headers": {"Authorization": "Bearer ' + token + '"}}',
+        encoding="utf-8",
+    )
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert len(findings) == 1
+    assert "possible bearer token leak" in rendered
+    assert token not in rendered
+
+
 def test_final_artifact_scan_rejects_sensitive_artifact_filename_without_echoing_value(tmp_path):
     verify = load_verify_module()
     token = "real-production-token-123456"

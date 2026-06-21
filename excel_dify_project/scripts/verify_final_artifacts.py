@@ -66,7 +66,10 @@ ALLOWED_TEST_TOKEN_PREFIXES = (
     "secret-token",
 )
 
-BEARER_PATTERN = re.compile(r"Authorization\s*:\s*Bearer\s+(?P<value>[A-Za-z0-9._~+/=$\-\{\}<>]+)", re.IGNORECASE)
+BEARER_PATTERN = re.compile(
+    r"[\"']?Authorization[\"']?\s*:\s*[\"']?Bearer\s+(?P<value>[A-Za-z0-9._~+/=$\-\{\}<>]+)",
+    re.IGNORECASE,
+)
 API_TOKEN_QUERY_PATTERN = re.compile(r"(?<![A-Za-z0-9_])api_token=(?P<value>[^\s\"'<>`&]+)", re.IGNORECASE)
 IDENTITY_SIGNATURE_PATTERN = re.compile(
     r"X-Zhifutong-Identity-Signature\s*:\s*sha256=(?P<value>[a-f0-9]{32,})",
