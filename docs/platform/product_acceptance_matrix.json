@@ -378,6 +378,7 @@
         "远程 /app/ 工作台、引用资源、/api/status、审计明细、审计汇总、就业分析、通知生成和咨询问答均通过。",
         "远程冒烟报告证明三个插件、/files、/docs、/redoc、/openapi.json 以及实际生成文件 /download/{filename} 无 token 访问均返回 401/403。",
         "远程冒烟报告证明 /audit/events 非审计身份返回 401/403，签名审计员只能读取脱敏审计明细且敏感发现数为 0。",
+        "远程冒烟报告证明合成手机号/学号咨询会触发脱敏，响应敏感发现数为 0。",
         "platform_readiness.py 在 require 模式下 overall_status=ready。",
         "final_product_gate.py 只在真实证据和远程冒烟都通过时生成 release 包。"
       ],
@@ -386,6 +387,7 @@
         "远程冒烟报告不写入 Bearer token、身份密钥或签名 header。",
         "运维和接口文档入口不能匿名访问。",
         "审计明细只允许审计员读取脱敏字段，远程报告不归档事件正文且敏感发现数必须为 0。",
+        "咨询敏感输入只记录敏感类型和脱敏动作，不回显手机号或学号原值。",
         "审计汇总只记录聚合字段，非审计身份访问返回 401/403。",
         "最终 zip 经 verify_final_artifacts.py 扫描。"
       ],
@@ -400,6 +402,7 @@
         "remote_platform_smoke.py.operational_surfaces_require_token",
         "remote_platform_smoke.py.download_endpoint_requires_token",
         "remote_platform_smoke.py.audit_events_requires_auditor",
+        "remote_platform_smoke.py.consult_sensitive_redaction",
         "record_remote_smoke_evidence.py",
         "platform_readiness.py --require-evidence --require-remote-smoke --require-clean",
         "final_product_gate.py"

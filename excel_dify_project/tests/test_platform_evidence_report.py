@@ -98,6 +98,18 @@ def remote_smoke_payload() -> dict:
             {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
             {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
             {
+                "id": "consult_sensitive_redaction",
+                "label": "/consult/ask 咨询敏感输入脱敏",
+                "status": "pass",
+                "details": {
+                    "status_code": 200,
+                    "contains_sensitive_data": True,
+                    "redacted_fields": ["phone", "student_id"],
+                    "sensitive_finding_count": 0,
+                    "sensitive_finding_types": [],
+                },
+            },
+            {
                 "id": "protected_endpoints_require_token",
                 "label": "受保护插件拒绝无 token 请求",
                 "status": "pass",

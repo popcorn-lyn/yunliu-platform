@@ -46,7 +46,7 @@ docs/platform/code_blocks/decide_consult_handoff.php
 8. 按 `workflow.intent_prompt` 建意图判断节点，按 `workflow.intents` 连接插件、代码块、人工复核和结束节点。
 9. 将 `code_blocks` 对应 PHP 内容复制到平台代码块。若平台变量入口不是 `$inputs`，只需要把第一行 `$payload = $inputs ?? [];` 改成平台实际变量名。
 10. 若平台或网关需要注入角色、学院范围和资源范围，按 `docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json` 配置签名身份上下文。
-11. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`，报告必须包含 `operational_surfaces_require_token`、`download_endpoint_requires_token` 和 `audit_events_requires_auditor`，证明 `/files`、`/docs`、`/redoc`、`/openapi.json`、实际生成文件 `/download/{filename}` 无 token 访问返回 `401/403`，并证明 `/audit/events` 非审计身份返回 `401/403`、签名审计员只能读取脱敏明细。
+11. 后端部署到平台可访问地址后，先运行 `remote_platform_smoke.py` 验证真实 `base_url`，报告必须包含 `operational_surfaces_require_token`、`download_endpoint_requires_token`、`audit_events_requires_auditor` 和 `consult_sensitive_redaction`，证明 `/files`、`/docs`、`/redoc`、`/openapi.json`、实际生成文件 `/download/{filename}` 无 token 访问返回 `401/403`，并证明 `/audit/events` 非审计身份返回 `401/403`、签名审计员只能读取脱敏明细、咨询敏感输入响应不含敏感原值。
 12. 运行 `init_platform_evidence.py` 生成本地证据包和截图清单。
 13. 运行 `platform_evidence_report.py` 生成缺口报告，确认截图、验收用例和安全确认没有漏项。
 14. 完成后运行 `excel_dify_project/scripts/validate_platform_setup.py`、`validate_identity_gateway_contract.py` 和 `platform_readiness.py` 做仓库侧校验。
@@ -102,6 +102,6 @@ cd excel_dify_project
 - `app_config.json` 只保存占位配置，不保存真实 API token。
 - 插件鉴权必须使用平台 Secret。
 - 远程冒烟命令通过环境变量传入 token，不把 token 写入 URL、文档或截图。
-- 远程冒烟报告必须证明业务插件、运维入口、接口文档入口和生成文件下载入口都拒绝无 token 访问，并证明 `/audit/events` 需要审计身份且报告不归档审计事件正文。
+- 远程冒烟报告必须证明业务插件、运维入口、接口文档入口和生成文件下载入口都拒绝无 token 访问，并证明 `/audit/events` 需要审计身份且报告不归档审计事件正文，咨询敏感输入响应不含敏感原值。
 - 代码块只处理插件返回的汇总字段，不处理原始学生明细。
 - 敏感信息、知识库未命中、质量风险和简报审核失败都必须进入人工复核或转人工节点。

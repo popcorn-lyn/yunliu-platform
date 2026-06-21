@@ -73,6 +73,7 @@ REMOTE_OPERATIONAL_SURFACE_CHECK_ID = "operational_surfaces_require_token"
 REMOTE_OPERATIONAL_SURFACE_PATHS = ("/files", "/docs", "/redoc", "/openapi.json")
 REMOTE_DOWNLOAD_CHECK_ID = "download_endpoint_requires_token"
 REMOTE_AUDIT_EVENTS_CHECK_ID = "audit_events_requires_auditor"
+REMOTE_CONSULT_SENSITIVE_CHECK_ID = "consult_sensitive_redaction"
 REQUIRED_OPERATOR_TASK_IDS = [
     "copy_platform_app_profile",
     "configure_knowledge_base",
@@ -395,7 +396,8 @@ def render_operator_task_checklist(
                 f"并通过 {REMOTE_OPERATIONAL_SURFACE_CHECK_ID}："
                 + "、".join(REMOTE_OPERATIONAL_SURFACE_PATHS)
                 + f" 无 token 访问返回 401/403，通过 {REMOTE_DOWNLOAD_CHECK_ID} 证明实际生成文件 /download/{{filename}} 无 token 访问返回 401/403，"
-                + f"并通过 {REMOTE_AUDIT_EVENTS_CHECK_ID} 证明 /audit/events 非审计身份返回 401/403、签名审计员仅读取脱敏明细。"
+                + f"通过 {REMOTE_AUDIT_EVENTS_CHECK_ID} 证明 /audit/events 非审计身份返回 401/403、签名审计员仅读取脱敏明细，"
+                + f"并通过 {REMOTE_CONSULT_SENSITIVE_CHECK_ID} 证明咨询敏感输入已脱敏且响应中无敏感原值。"
             ),
         },
         {

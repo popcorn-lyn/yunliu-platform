@@ -61,6 +61,7 @@ OPERATIONAL_SURFACE_PATHS = {
     "redoc": "/redoc",
     "openapi_json": "/openapi.json",
 }
+CONSULT_SENSITIVE_EXPECTED_TYPES = {"phone", "student_id"}
 
 
 class FrontendReferenceParser(HTMLParser):
@@ -347,6 +348,24 @@ def audit_events_sensitive_finding_types(payload: dict[str, Any]) -> list[str]:
     return detect_sensitive_text(serialized)
 
 
+def payload_sensitive_finding_types(payload: dict[str, Any]) -> list[str]:
+    serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    return detect_sensitive_text(serialized)
+
+
+def consult_sensitive_redaction_ok(payload: dict[str, Any], sensitive_types: list[str]) -> bool:
+    redaction = payload.get("redaction")
+    redacted_fields = redaction.get("redacted_fields") if isinstance(redaction, dict) else []
+    return (
+        payload.get("status") in {"success", "not_found"}
+        and payload.get("retrieval_status") in {"hit", "partial", "not_found", "blocked"}
+        and isinstance(redaction, dict)
+        and redaction.get("contains_sensitive_data") is True
+        and CONSULT_SENSITIVE_EXPECTED_TYPES <= set(redacted_fields if isinstance(redacted_fields, list) else [])
+        and not sensitive_types
+    )
+
+
 def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
     return (
         payload.get("status") == "ok"
@@ -606,6 +625,46 @@ def run_remote_smoke(
                 "retrieval_status": consult_payload.get("retrieval_status"),
                 "handoff_required": consult_payload.get("handoff_required"),
                 "citation_count": len(consult_payload.get("citations", [])),
+            },
+        )
+    )
+
+    consult_sensitive_body = json.dumps(
+        {"question": "我是测试学生，手机号13800138000，学号202612345678，想咨询推荐表补办。"},
+        ensure_ascii=False,
+    ).encode("utf-8")
+    consult_sensitive = send_request(
+        f"{normalized_base}/consult/ask",
+        method="POST",
+        token=token,
+        headers={"Content-Type": "application/json"},
+        body=consult_sensitive_body,
+        timeout=timeout,
+        opener=opener,
+    )
+    consult_sensitive_payload = consult_sensitive.get("json", {})
+    consult_sensitive_types = payload_sensitive_finding_types(consult_sensitive_payload)
+    checks.append(
+        check_result(
+            "consult_sensitive_redaction",
+            "/consult/ask 咨询敏感输入脱敏",
+            consult_sensitive,
+            lambda payload: consult_sensitive_redaction_ok(payload, consult_sensitive_types),
+            {
+                "retrieval_status": consult_sensitive_payload.get("retrieval_status"),
+                "handoff_required": consult_sensitive_payload.get("handoff_required"),
+                "contains_sensitive_data": (
+                    consult_sensitive_payload.get("redaction", {}).get("contains_sensitive_data")
+                    if isinstance(consult_sensitive_payload.get("redaction"), dict)
+                    else None
+                ),
+                "redacted_fields": (
+                    consult_sensitive_payload.get("redaction", {}).get("redacted_fields")
+                    if isinstance(consult_sensitive_payload.get("redaction"), dict)
+                    else []
+                ),
+                "sensitive_finding_count": len(consult_sensitive_types),
+                "sensitive_finding_types": consult_sensitive_types,
             },
         )
     )

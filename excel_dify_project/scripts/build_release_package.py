@@ -35,6 +35,7 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "employment_analyze",
     "notice_generate",
     "consult_ask",
+    "consult_sensitive_redaction",
     "protected_endpoints_require_token",
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
@@ -160,6 +161,27 @@ def remote_smoke_audit_events_errors(audit_check: dict) -> list[str]:
     sensitive_finding_types = details.get("sensitive_finding_types")
     if not isinstance(sensitive_finding_types, list) or sensitive_finding_types:
         errors.append("remote smoke audit events must include an empty sensitive finding type list")
+    return errors
+
+
+def remote_smoke_consult_sensitive_redaction_errors(consult_check: dict) -> list[str]:
+    details = consult_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke consult sensitive redaction check must include details"]
+
+    errors: list[str] = []
+    if details.get("status_code") != 200:
+        errors.append("remote smoke consult sensitive redaction must return HTTP 200")
+    if details.get("contains_sensitive_data") is not True:
+        errors.append("remote smoke consult sensitive redaction must detect sensitive input")
+    redacted_fields = details.get("redacted_fields")
+    if not isinstance(redacted_fields, list) or not {"phone", "student_id"} <= set(redacted_fields):
+        errors.append("remote smoke consult sensitive redaction must include phone and student_id redaction fields")
+    if details.get("sensitive_finding_count") != 0:
+        errors.append("remote smoke consult sensitive redaction must not return sensitive values")
+    sensitive_finding_types = details.get("sensitive_finding_types")
+    if not isinstance(sensitive_finding_types, list) or sensitive_finding_types:
+        errors.append("remote smoke consult sensitive redaction must include an empty sensitive finding type list")
     return errors
 
 
@@ -428,6 +450,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if audit_events_errors:
         raise RuntimeError("; ".join(audit_events_errors))
+    consult_sensitive_errors = remote_smoke_consult_sensitive_redaction_errors(
+        check_by_id.get("consult_sensitive_redaction", {})
+    )
+    if consult_sensitive_errors:
+        raise RuntimeError("; ".join(consult_sensitive_errors))
 
     serialized = json.dumps(data, ensure_ascii=False)
     try:

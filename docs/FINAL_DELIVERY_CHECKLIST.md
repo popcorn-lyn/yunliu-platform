@@ -22,7 +22,7 @@
 - 执行 `./scripts/validate_knowledge_base_manifest.py`，确认知识库目录、检索参数、资料治理和证据映射与平台配置一致。
 - 执行 `./scripts/validate_dify_workflow_blueprint.py`，确认工作流蓝图的 HTTP 节点、LLM 脱敏守卫、发布审批和人工复核分支一致。
 - 执行 `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json`，确认仓库侧材料、插件、工作流、API 冒烟和发布安全通过。
-- 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json`，确认远程 Vue 工作台、引用资源、审计明细、审计汇总和插件链路可用，且报告必须为 `overall_status=ready`，并证明 API token 与签名身份已启用、三个插件无 token 访问返回 401/403，`/files`、`/docs`、`/redoc`、`/openapi.json` 和实际生成文件 `/download/{filename}` 无 token 访问返回 401/403，非审计身份不能读取 `/audit/events` 和 `/audit/summary`，签名审计员只能读取脱敏明细和聚合统计，历史输出已隐藏、输出和审计留存配置有效、原始明细导出已关闭。
+- 后端部署到平台可访问地址后，执行 `./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json`，确认远程 Vue 工作台、引用资源、审计明细、审计汇总和插件链路可用，且报告必须为 `overall_status=ready`，并证明 API token 与签名身份已启用、三个插件无 token 访问返回 401/403，`/files`、`/docs`、`/redoc`、`/openapi.json` 和实际生成文件 `/download/{filename}` 无 token 访问返回 401/403，非审计身份不能读取 `/audit/events` 和 `/audit/summary`，签名审计员只能读取脱敏明细和聚合统计，咨询敏感输入响应不含敏感原值，历史输出已隐藏、输出和审计留存配置有效、原始明细导出已关闭。
 - 平台配置前执行 `./scripts/init_platform_evidence.py`，生成被忽略的本地证据包目录和截图清单。
 - 真实证据包中 `agent.platform_url` 指向 `https://chat.dlut.edu.cn` 域名，`agent.platform_app_id` 已填写真实智能体 ID，`agent.configured_at` 使用带时区 ISO-8601 时间。
 - 每次最终提交变更后，确认 `platform_evidence/evidence.json` 中的 `agent.repo_commit` 与当前 Git HEAD 一致。

@@ -35,12 +35,14 @@ REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
     "audit_events_requires_auditor",
+    "consult_sensitive_redaction",
     "/files",
     "/docs",
     "/redoc",
     "/openapi.json",
     "/download/",
     "/audit/events",
+    "敏感",
     "401/403",
 )
 SENSITIVE_VALUE_PATTERNS = [

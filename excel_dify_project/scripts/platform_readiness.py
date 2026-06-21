@@ -716,6 +716,7 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         remote_smoke_audit_events_errors,
         remote_smoke_audit_summary_errors,
         remote_smoke_api_status_errors,
+        remote_smoke_consult_sensitive_redaction_errors,
         remote_smoke_download_endpoint_errors,
         remote_smoke_operational_surface_errors,
         remote_smoke_protected_endpoint_errors,
@@ -787,6 +788,8 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.extend(remote_smoke_audit_events_errors(check_by_id["audit_events_requires_auditor"]))
     if "audit_summary_requires_auditor" in check_by_id:
         errors.extend(remote_smoke_audit_summary_errors(check_by_id["audit_summary_requires_auditor"]))
+    if "consult_sensitive_redaction" in check_by_id:
+        errors.extend(remote_smoke_consult_sensitive_redaction_errors(check_by_id["consult_sensitive_redaction"]))
     if warning_ids:
         warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
     if report:
