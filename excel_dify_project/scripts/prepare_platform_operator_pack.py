@@ -30,6 +30,8 @@ from scripts.validate_training_alignment import validate_training_alignment  # n
 
 
 CORE_DOCS = [
+    "docs/PROJECT_BRIEF.md",
+    "docs/ARCHITECTURE.md",
     "docs/PLATFORM_AGENT_BUILD_GUIDE.md",
     "docs/PLATFORM_CONFIGURATION_CHECKLIST.md",
     "docs/PLATFORM_SETUP_PACKAGE.md",
@@ -42,9 +44,16 @@ CORE_DOCS = [
     "docs/PRODUCT_ACCEPTANCE_MATRIX.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
     "docs/API_CONTRACT.md",
+    "docs/SECURITY_AUDIT.md",
     "docs/FINAL_DELIVERY_CHECKLIST.md",
     "docs/FINAL_PRODUCT_GATE.md",
+    "docs/COMPETITION_PACKAGE.md",
+    "docs/HANDOVER.md",
     "docs/ERROR_CODES.md",
+    "docs/release_manifest.json",
+    "docs/policy_sources.template.json",
+    "docs/MATERIALS_REQUEST.md",
+    "docs/PITCH_DECK_OUTLINE.md",
     "docs/DEMO_SCRIPT.md",
     "docs/DEFENSE_SCRIPT.md",
     "docs/DEPLOYMENT.md",

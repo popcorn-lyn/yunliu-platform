@@ -18,6 +18,11 @@ MANIFEST_NAME = "OPERATOR_PACK_MANIFEST.json"
 SCHEMA_VERSION = "zhifutong.platform_operator_pack.v1"
 TASK_CHECKLIST_SCHEMA_VERSION = "zhifutong.platform_operator_task_checklist.v1"
 DEPLOYMENT_PROFILE_MATRIX_SCHEMA_VERSION = "zhifutong.deployment_profile_matrix.v1"
+TEXT_FILE_SUFFIXES = {".json", ".md", ".txt", ".yaml", ".yml"}
+DOC_REFERENCE_PATTERN = re.compile(r"(?<![A-Za-z0-9_./-])(docs/[A-Za-z0-9_./-]+)")
+OPTIONAL_DOC_REFERENCES = {
+    "docs/policy_sources.json",
+}
 REQUIRED_TASK_IDS = {
     "copy_platform_app_profile",
     "configure_knowledge_base",
@@ -32,8 +37,14 @@ TASK_STATUSES = {"pending", "passed", "blocked"}
 REQUIRED_DEPLOYMENT_PROFILE_IDS = {"local", "public", "platform"}
 REQUIRED_COPIED_FILES = {
     "docs/API_CONTRACT.md",
+    "docs/ARCHITECTURE.md",
+    "docs/COMPETITION_PACKAGE.md",
     "docs/ERROR_CODES.md",
+    "docs/HANDOVER.md",
     "docs/PLATFORM_PLUGIN_SPEC.md",
+    "docs/SECURITY_AUDIT.md",
+    "docs/policy_sources.template.json",
+    "docs/release_manifest.json",
     "docs/platform/openapi.json",
     "docs/platform/plugin_manifest.json",
 }
@@ -358,6 +369,29 @@ def contains_sensitive_value(text: str) -> bool:
     return any(pattern.search(text) for pattern in SENSITIVE_VALUE_PATTERNS)
 
 
+def normalize_doc_reference(reference: str) -> str:
+    return reference.rstrip(".,，。；;:：)）]】'\"`")
+
+
+def validate_pack_doc_references(operator_pack: Path, findings: list[Finding]) -> None:
+    for path in sorted(operator_pack.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in TEXT_FILE_SUFFIXES:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        source = str(path.relative_to(operator_pack))
+        for match in DOC_REFERENCE_PATTERN.finditer(text):
+            reference = normalize_doc_reference(match.group(1))
+            if not Path(reference).suffix:
+                continue
+            if reference in OPTIONAL_DOC_REFERENCES:
+                continue
+            if not (operator_pack / reference).exists():
+                findings.append(Finding(source, f"doc reference missing from operator pack: {reference}"))
+
+
 def validate_deployment_profile_matrix(
     operator_pack: Path,
     manifest: dict[str, Any],
@@ -482,6 +516,7 @@ def validate_operator_pack(operator_pack: Path = DEFAULT_OPERATOR_PACK) -> list[
     validate_task_checklist(operator_pack, manifest, findings)
     validate_evidence_starter(operator_pack, manifest, findings)
     validate_deployment_profile_matrix(operator_pack, manifest, findings)
+    validate_pack_doc_references(operator_pack, findings)
 
     actual_files = actual_pack_files(operator_pack)
     missing = sorted(expected_files - actual_files)
