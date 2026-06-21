@@ -10,7 +10,7 @@ import json
 import subprocess
 import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 from urllib.parse import urlparse
@@ -23,6 +23,7 @@ DEFAULT_RELEASE_DIR = REPO_ROOT / "release"
 EVIDENCE_VALIDATOR = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
 REMOTE_SMOKE_SCHEMA = "zhifutong.remote_platform_smoke.v1"
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
+FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "healthz",
     "readyz",
@@ -77,6 +78,8 @@ def validate_remote_smoke_generated_at(value: object) -> None:
         raise RuntimeError("remote smoke report generated_at must be an ISO timestamp with timezone") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise RuntimeError("remote smoke report generated_at must include timezone")
+    if parsed > datetime.now(timezone.utc) + FUTURE_TIMESTAMP_SKEW:
+        raise RuntimeError("remote smoke report generated_at must not be in the future")
 
 
 def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:

@@ -11,7 +11,7 @@ import struct
 import subprocess
 import sys
 import zlib
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import urlparse
@@ -97,6 +97,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 REQUIRED_PLATFORM_HOST = "chat.dlut.edu.cn"
+FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 PLACEHOLDER_MARKERS = ("todo", "pending", "replace", "placeholder", "example")
 
 if str(PROJECT_ROOT) not in sys.path:
@@ -208,6 +209,9 @@ def validate_configured_at(value: Any, allow_pending: bool, errors: list[str]) -
         return
     if configured_at.tzinfo is None or configured_at.utcoffset() is None:
         errors.append("agent.configured_at must include a timezone offset")
+        return
+    if not allow_pending and configured_at > datetime.now(timezone.utc) + FUTURE_TIMESTAMP_SKEW:
+        errors.append("agent.configured_at must not be in the future")
 
 
 def should_scan_evidence_text(path: Path) -> bool:

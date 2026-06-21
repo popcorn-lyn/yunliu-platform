@@ -683,6 +683,22 @@ def test_platform_readiness_rejects_remote_smoke_without_timezone_generated_at(t
     assert "remote smoke report generated_at must include timezone" in details["errors"]
 
 
+def test_platform_readiness_rejects_remote_smoke_future_generated_at(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["generated_at"] = "2999-01-01T00:00:00+00:00"
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke report generated_at must not be in the future" in details["errors"]
+
+
 def test_platform_readiness_cli_writes_json_report(tmp_path):
     report_path = tmp_path / "readiness.json"
 

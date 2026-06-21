@@ -846,3 +846,18 @@ def test_release_package_rejects_remote_smoke_without_generated_at(tmp_path):
         assert "generated_at must be an ISO timestamp with timezone" in str(exc)
     else:
         raise AssertionError("remote smoke reports must include generated_at")
+
+
+def test_release_package_rejects_remote_smoke_future_generated_at(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["generated_at"] = "2999-01-01T00:00:00+00:00"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "generated_at must not be in the future" in str(exc)
+    else:
+        raise AssertionError("remote smoke reports must not use future generated_at values")

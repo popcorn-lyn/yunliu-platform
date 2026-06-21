@@ -383,6 +383,18 @@ def test_platform_evidence_rejects_configured_at_without_timezone(tmp_path):
     assert "agent.configured_at must include a timezone offset" in errors
 
 
+def test_platform_evidence_rejects_future_configured_at(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["configured_at"] = "2999-01-01T00:00:00+08:00"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.configured_at must not be in the future" in errors
+
+
 def test_platform_evidence_rejects_placeholder_screenshot(tmp_path):
     evidence = complete_evidence(tmp_path)
     screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
