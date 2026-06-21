@@ -20,6 +20,16 @@ repo_ready_platform_pending
 
 若后端已经部署到平台可访问的 HTTPS 地址，先按 `docs/PLATFORM_REMOTE_SMOKE.md` 运行远程冒烟，确认平台将要调用的真实 `base_url` 可访问，再进入平台插件配置和截图留证。
 
+报告会同时输出 `next_actions` 数组，作为当前状态下的可执行行动清单。每个动作包含：
+
+- `id`：稳定动作 ID，例如 `deploy_backend_https`、`run_remote_smoke`、`complete_platform_evidence`、`archive_remote_smoke`、`run_final_readiness_and_gate`。
+- `status`：`manual_required` 表示需要人工执行，`blocked` 表示依赖前置动作，`ready` 表示可以直接执行，`required` 表示必须先修复阻断项。
+- `owner`：建议负责人。
+- `commands`：可复制的本地命令，只引用环境变量名，不写入真实 token。
+- `evidence_outputs`：该动作完成后应留下的报告、截图或证据文件。
+
+`repo_ready_platform_pending` 时，应先部署平台可访问 HTTPS 后端，再跑真实远程冒烟，随后补齐平台截图证据、归档同一份远程冒烟报告，最后运行最终自检和产品闸门。若报告为 `failed`，`next_actions` 会优先给出 `repair_failed_checks`，不要跳过阻断项直接进入最终打包。
+
 ## 2. 平台证据完成后的最终自检
 
 平台配置完成并按 `docs/PLATFORM_ACCEPTANCE_EVIDENCE.md` 填写 `platform_evidence/evidence.json` 后，运行：

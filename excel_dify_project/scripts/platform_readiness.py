@@ -959,6 +959,227 @@ def overall_status(sections: list[dict[str, Any]]) -> str:
     return "ready"
 
 
+def check_ids_by_status(sections: list[dict[str, Any]], statuses: set[str]) -> list[str]:
+    ids: list[str] = []
+    for item in sections:
+        for check in item.get("checks", []):
+            if check.get("status") in statuses:
+                ids.append(f"{item.get('id')}:{check.get('id')}")
+    return ids
+
+
+def has_section_status(sections: list[dict[str, Any]], section_id: str, statuses: set[str]) -> bool:
+    return any(item.get("id") == section_id and item.get("status") in statuses for item in sections)
+
+
+def action_item(
+    action_id: str,
+    title: str,
+    status: str,
+    owner: str,
+    summary: str,
+    *,
+    commands: list[str] | None = None,
+    evidence_outputs: list[str] | None = None,
+    blocked_by: list[str] | None = None,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": action_id,
+        "title": title,
+        "status": status,
+        "owner": owner,
+        "summary": summary,
+        "commands": commands or [],
+        "evidence_outputs": evidence_outputs or [],
+        "blocked_by": blocked_by or [],
+        "details": details or {},
+    }
+
+
+def build_next_actions(
+    sections: list[dict[str, Any]],
+    status: str,
+    *,
+    evidence: Path | None = None,
+    remote_smoke: Path | None = None,
+) -> list[dict[str, Any]]:
+    evidence_arg = str(evidence or Path("../platform_evidence/evidence.json"))
+    remote_smoke_arg = str(remote_smoke or Path("../platform_evidence/reports/remote_smoke.json"))
+    failed_checks = check_ids_by_status(sections, {"fail"})
+    warning_checks = check_ids_by_status(sections, {"warn"})
+    manual_checks = check_ids_by_status(sections, {"manual_required"})
+    remote_pending = has_section_status(sections, "remote_platform_smoke", {"manual_required"})
+    evidence_pending = has_section_status(sections, "platform_evidence", {"manual_required"})
+    remote_ready = has_section_status(sections, "remote_platform_smoke", {"pass"})
+    evidence_ready = has_section_status(sections, "platform_evidence", {"pass"})
+    consistency_ready = has_section_status(sections, "remote_smoke_consistency", {"pass"})
+
+    if status == "failed":
+        actions = [
+            action_item(
+                "repair_failed_checks",
+                "修复阻断检查",
+                "required",
+                "项目维护者",
+                "先修复 failed 检查项，再重新运行平台产品自检。",
+                commands=[
+                    "./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json",
+                ],
+                details={"failed_checks": failed_checks, "warning_checks": warning_checks},
+            )
+        ]
+        if manual_checks:
+            actions.append(
+                action_item(
+                    "complete_manual_evidence",
+                    "补齐人工证据",
+                    "blocked",
+                    "平台配置人员",
+                    "阻断项修复后，再补齐真实平台证据和远程冒烟。",
+                    blocked_by=failed_checks,
+                    details={"manual_checks": manual_checks},
+                )
+            )
+        return actions
+
+    if status == "ready_with_warnings":
+        return [
+            action_item(
+                "resolve_readiness_warnings",
+                "处理非阻断告警",
+                "recommended",
+                "项目维护者",
+                "处理 warn 检查项后再进入最终交付，避免把排查态报告作为正式证据。",
+                commands=[
+                    f"./scripts/platform_readiness.py --evidence {evidence_arg} --remote-smoke {remote_smoke_arg} --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json",
+                ],
+                details={"warning_checks": warning_checks},
+            )
+        ]
+
+    if status == "ready":
+        return [
+            action_item(
+                "run_final_product_gate",
+                "运行最终产品闸门",
+                "ready",
+                "项目维护者",
+                "readiness 已 ready，可以生成最终 release 包并归档闸门报告。",
+                commands=[
+                    f"./scripts/final_product_gate.py --evidence {evidence_arg} --remote-smoke {remote_smoke_arg}",
+                ],
+                evidence_outputs=[
+                    "/tmp/zhifutong_final_product_gate.json",
+                    "最终 release zip",
+                ],
+            )
+        ]
+
+    actions: list[dict[str, Any]] = []
+    if remote_pending:
+        actions.append(
+            action_item(
+                "deploy_backend_https",
+                "部署平台可访问 HTTPS 后端",
+                "manual_required",
+                "部署负责人",
+                "将 FastAPI 服务部署到真实 HTTPS 地址，并在部署平台配置 API token、签名身份密钥、CORS 和短期输出留存。",
+                commands=[
+                    "./scripts/audit_deployment_config.py --profile platform --env-file .env --output /tmp/zhifutong_deployment_config_audit_platform.json",
+                ],
+                evidence_outputs=[
+                    "ZHIFUTONG_BACKEND_BASE_URL=<https-backend-url>",
+                    "/tmp/zhifutong_deployment_config_audit_platform.json",
+                ],
+            )
+        )
+        actions.append(
+            action_item(
+                "run_remote_smoke",
+                "运行真实远程冒烟",
+                "manual_required",
+                "部署负责人",
+                "用平台实际调用的 base_url 运行远程冒烟，报告必须是 overall_status=ready。",
+                commands=[
+                    "./scripts/remote_platform_smoke.py --base-url \"$ZHIFUTONG_BACKEND_BASE_URL\" --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json",
+                ],
+                evidence_outputs=["/tmp/zhifutong_remote_smoke.json"],
+                blocked_by=["deploy_backend_https"],
+            )
+        )
+
+    if evidence_pending:
+        actions.append(
+            action_item(
+                "complete_platform_evidence",
+                "补齐平台配置和截图证据",
+                "manual_required",
+                "平台配置人员",
+                "在 https://chat.dlut.edu.cn/ 完成智能体、知识库、插件、工作流、推荐问题和团队权限配置，用脱敏样例跑端到端并补齐 evidence.json。",
+                commands=[
+                    "./scripts/init_platform_evidence.py --backend-base-url \"$ZHIFUTONG_BACKEND_BASE_URL\"",
+                    "./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md",
+                ],
+                evidence_outputs=[
+                    "../platform_evidence/evidence.json",
+                    "../platform_evidence/screenshots/",
+                    "/tmp/zhifutong_platform_evidence_gap_report.md",
+                ],
+                blocked_by=["deploy_backend_https"] if remote_pending else [],
+            )
+        )
+
+    archive_blockers: list[str] = []
+    if remote_pending:
+        archive_blockers.append("run_remote_smoke")
+    if evidence_pending:
+        archive_blockers.append("complete_platform_evidence")
+    if remote_pending or evidence_pending or not consistency_ready:
+        actions.append(
+            action_item(
+                "archive_remote_smoke",
+                "归档远程冒烟到证据包",
+                "blocked" if archive_blockers else "manual_required",
+                "平台配置人员",
+                "用 record_remote_smoke_evidence.py 把同一份 ready 远程冒烟报告归档进 platform_evidence/reports/remote_smoke.json。",
+                commands=[
+                    "./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force",
+                ],
+                evidence_outputs=["../platform_evidence/reports/remote_smoke.json"],
+                blocked_by=archive_blockers,
+            )
+        )
+
+    final_blockers: list[str] = []
+    if not remote_ready:
+        final_blockers.append("run_remote_smoke")
+    if not evidence_ready:
+        final_blockers.append("complete_platform_evidence")
+    if not consistency_ready:
+        final_blockers.append("archive_remote_smoke")
+    actions.append(
+        action_item(
+            "run_final_readiness_and_gate",
+            "运行最终自检和产品闸门",
+            "blocked" if final_blockers else "ready",
+            "项目维护者",
+            "证据、远程冒烟和归档一致性都通过后，运行最终 readiness 与 final_product_gate 生成可提交 release 包。",
+            commands=[
+                f"./scripts/platform_readiness.py --evidence {evidence_arg} --remote-smoke {remote_smoke_arg} --require-evidence --require-remote-smoke --require-clean --output /tmp/zhifutong_platform_readiness_final.json",
+                f"./scripts/final_product_gate.py --evidence {evidence_arg} --remote-smoke {remote_smoke_arg}",
+            ],
+            evidence_outputs=[
+                "/tmp/zhifutong_platform_readiness_final.json",
+                "/tmp/zhifutong_final_product_gate.json",
+                "最终 release zip",
+            ],
+            blocked_by=final_blockers,
+        )
+    )
+    return actions
+
+
 def build_readiness_report(
     evidence: Path | None = None,
     remote_smoke: Path | None = None,
@@ -978,6 +1199,12 @@ def build_readiness_report(
     if consistency_section is not None:
         sections.append(consistency_section)
     status = overall_status(sections)
+    next_actions = build_next_actions(
+        sections,
+        status,
+        evidence=evidence,
+        remote_smoke=remote_smoke,
+    )
     return {
         "schema_version": "zhifutong.platform_readiness.v1",
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -987,6 +1214,7 @@ def build_readiness_report(
             "commit": run_git(["rev-parse", "--short", "HEAD"]),
         },
         "sections": sections,
+        "next_actions": next_actions,
         "next_action": (
             "在大工平台完成真实配置、远程冒烟和 platform_evidence/evidence.json 校验。"
             if status == "repo_ready_platform_pending"
@@ -1005,6 +1233,11 @@ def print_summary(report: dict[str, Any]) -> None:
             if check["status"] != "pass":
                 print(f"  - {check['id']}: {check['status']}")
     print(f"Next action: {report['next_action']}")
+    next_actions = report.get("next_actions", [])
+    if next_actions:
+        print("Action plan:")
+        for action in next_actions[:5]:
+            print(f"- {action['id']}: {action['status']} -> {action['summary']}")
 
 
 def main() -> int:

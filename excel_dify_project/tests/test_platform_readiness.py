@@ -33,6 +33,10 @@ def check_by_id(section: dict, check_id: str) -> dict:
     return {check["id"]: check for check in section["checks"]}[check_id]
 
 
+def action_by_id(report: dict, action_id: str) -> dict:
+    return {action["id"]: action for action in report["next_actions"]}[action_id]
+
+
 def git_short_sha() -> str:
     result = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"],
@@ -268,6 +272,26 @@ def test_platform_readiness_report_marks_platform_evidence_pending():
     assert section_by_id(report, "api_smoke")["status"] == "pass"
     assert section_by_id(report, "remote_platform_smoke")["status"] == "manual_required"
     assert section_by_id(report, "platform_evidence")["status"] == "manual_required"
+    assert [action["id"] for action in report["next_actions"]] == [
+        "deploy_backend_https",
+        "run_remote_smoke",
+        "complete_platform_evidence",
+        "archive_remote_smoke",
+        "run_final_readiness_and_gate",
+    ]
+    assert action_by_id(report, "deploy_backend_https")["status"] == "manual_required"
+    assert "audit_deployment_config.py --profile platform" in action_by_id(report, "deploy_backend_https")["commands"][0]
+    assert "remote_platform_smoke.py" in action_by_id(report, "run_remote_smoke")["commands"][0]
+    assert action_by_id(report, "archive_remote_smoke")["blocked_by"] == [
+        "run_remote_smoke",
+        "complete_platform_evidence",
+    ]
+    assert action_by_id(report, "run_final_readiness_and_gate")["status"] == "blocked"
+    assert action_by_id(report, "run_final_readiness_and_gate")["blocked_by"] == [
+        "run_remote_smoke",
+        "complete_platform_evidence",
+        "archive_remote_smoke",
+    ]
     release_safety = section_by_id(report, "release_safety")
     assert check_by_id(release_safety, "env_template_valid")["status"] == "pass"
     assert check_by_id(release_safety, "deployment_config_audit")["status"] == "pass"
@@ -311,6 +335,10 @@ def test_platform_readiness_requires_final_evidence_when_requested():
 
     assert report["overall_status"] == "failed"
     assert section_by_id(report, "platform_evidence")["status"] == "fail"
+    repair_action = action_by_id(report, "repair_failed_checks")
+    assert repair_action["status"] == "required"
+    assert "platform_evidence:platform_evidence_pending" in repair_action["details"]["failed_checks"]
+    assert "final_product_gate.py" not in json.dumps(report["next_actions"], ensure_ascii=False)
 
 
 def test_platform_readiness_requires_remote_smoke_when_requested(tmp_path):
@@ -342,6 +370,12 @@ def test_platform_readiness_accepts_complete_evidence(tmp_path):
     assert consistency_section["status"] == "pass"
     assert check_by_id(consistency_section, "remote_smoke_attachment_match")["details"]["sha256_match"] is True
     assert report["overall_status"] in {"ready", "ready_with_warnings"}
+    if report["overall_status"] == "ready":
+        final_action = action_by_id(report, "run_final_product_gate")
+        assert final_action["status"] == "ready"
+        assert "final_product_gate.py" in final_action["commands"][0]
+        assert str(evidence) in final_action["commands"][0]
+        assert str(remote_report) in final_action["commands"][0]
 
 
 def test_platform_readiness_rejects_remote_smoke_warning_mismatch(tmp_path):
@@ -779,6 +813,8 @@ def test_platform_readiness_cli_writes_json_report(tmp_path):
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Platform readiness" in result.stdout
+    assert "Action plan:" in result.stdout
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["schema_version"] == "zhifutong.platform_readiness.v1"
     assert report["overall_status"] == "repo_ready_platform_pending"
+    assert report["next_actions"][0]["id"] == "deploy_backend_https"
