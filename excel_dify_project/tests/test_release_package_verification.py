@@ -7,6 +7,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import pytest
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
@@ -114,6 +116,21 @@ def test_release_package_verification_rejects_extra_zip_entries(tmp_path):
     findings = verifier.verify_release_package(release_zip)
 
     assert any(finding.source.endswith("extra.txt") and "not declared" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_duplicate_zip_entries(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(tmp_path, minimal_metadata())
+    with zipfile.ZipFile(release_zip, "a") as archive:
+        with pytest.warns(UserWarning, match="Duplicate name"):
+            archive.writestr("zhifutong-platform-agent/README.md", "shadow copy")
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        finding.source.endswith("README.md") and "duplicate entry path" in finding.message
+        for finding in findings
+    )
 
 
 def test_release_package_verification_rejects_hash_mismatch(tmp_path):

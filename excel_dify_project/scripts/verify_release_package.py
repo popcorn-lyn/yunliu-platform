@@ -320,7 +320,12 @@ def verify_release_package(path: Path) -> list[Finding]:
                 Finding(metadata_name, f"metadata path must be {expected_metadata_name}")
             )
 
-        archive_names = {name for name in archive.namelist() if not name.endswith("/")}
+        archive_entry_names = [name for name in archive.namelist() if not name.endswith("/")]
+        duplicate_archive_names = duplicate_values(archive_entry_names)
+        for name in duplicate_archive_names:
+            findings.append(Finding(name, "release zip contains duplicate entry path"))
+
+        archive_names = set(archive_entry_names)
         for name in sorted(archive_names):
             if not is_safe_relative_zip_path(name):
                 findings.append(Finding(name, "release entry path must be safe and relative"))
