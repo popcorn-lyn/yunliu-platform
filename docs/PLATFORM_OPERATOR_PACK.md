@@ -55,10 +55,11 @@ cd excel_dify_project
 
 1. 打开 `README.md`。
 2. 按 `generated/operator_task_checklist.md` 的 8 个任务逐项配置和留证；`generated/operator_task_checklist.json` 供脚本校验。
-3. 从 `generated/platform_setup_bundle.md` 复制智能体基础信息、系统提示词、推荐问题、知识库、插件字段、工作流路由和 PHP 代码块。
-4. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
-5. 把 `generated/platform_evidence_starter/evidence.json` 复制为 `platform_evidence/evidence.json`，再按 `generated/platform_evidence_starter/screenshot_manifest.md` 截图留证，并把 `agent.backend_base_url` 回填为平台插件/API 节点实际指向的 HTTPS 后端地址。
-6. 按 `generated/platform_evidence_gap_report.md` 检查真实平台截图、验收用例和安全确认缺口。
-7. 若要公开演示或部署，先阅读 `generated/deployment_profile_matrix.md`，再使用 `--deployment-profile public --env-file .env` 或 `--deployment-profile platform --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
-8. 后端部署并配置 `ZHIFUTONG_API_TOKEN`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 后运行 `remote_platform_smoke.py`，确认报告为 `overall_status=ready`，报告 `base_url` 必须等于证据包中的 `agent.backend_base_url`，不接受 `ready_with_warnings` 作为最终归档状态；报告还必须包含 `operational_surfaces_require_token`、`download_endpoint_requires_token`、`download_endpoint_allows_token`、`audit_events_requires_auditor`、`notice_sensitive_redaction` 和 `consult_sensitive_redaction`，且 `/files`、`/docs`、`/redoc`、`/openapi.json`、实际生成文件 `/download/{filename}` 无 token 访问返回 `401/403`，同一下载入口带 token 返回 `200` 和有效 `xlsx` 文件，`/audit/events` 非审计身份返回 `401/403`、签名审计员只能读取脱敏明细，通知和咨询敏感输入响应不含敏感原值，再用 `record_remote_smoke_evidence.py` 归档到证据包。
-9. 证据和远程冒烟都完成后，最终闸门任务会从 `blocked` 变为可执行状态，再运行 `final_product_gate.py`。
+3. 查看 `generated/readiness_action_plan.md`，确认当前上线阻塞点、负责人、命令和证据产物；`generated/readiness_action_plan.json` 供脚本校验。
+4. 从 `generated/platform_setup_bundle.md` 复制智能体基础信息、系统提示词、推荐问题、知识库、插件字段、工作流路由和 PHP 代码块。
+5. 按 `docs/PRODUCT_ACCEPTANCE_MATRIX.md` 明确每个端到端验收场景要证明的业务闭环。
+6. 把 `generated/platform_evidence_starter/evidence.json` 复制为 `platform_evidence/evidence.json`，再按 `generated/platform_evidence_starter/screenshot_manifest.md` 截图留证，并把 `agent.backend_base_url` 回填为平台插件/API 节点实际指向的 HTTPS 后端地址。
+7. 按 `generated/platform_evidence_gap_report.md` 检查真实平台截图、验收用例和安全确认缺口。
+8. 若要公开演示或部署，先阅读 `generated/deployment_profile_matrix.md`，再使用 `--deployment-profile public --env-file .env` 或 `--deployment-profile platform --env-file .env` 重新生成操作包，并确认 `generated/deployment_config_audit.json` 为 `ready`。
+9. 后端部署并配置 `ZHIFUTONG_API_TOKEN`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 后运行 `remote_platform_smoke.py`，确认报告为 `overall_status=ready`，报告 `base_url` 必须等于证据包中的 `agent.backend_base_url`，不接受 `ready_with_warnings` 作为最终归档状态；报告还必须包含 `operational_surfaces_require_token`、`download_endpoint_requires_token`、`download_endpoint_allows_token`、`audit_events_requires_auditor`、`notice_sensitive_redaction` 和 `consult_sensitive_redaction`，且 `/files`、`/docs`、`/redoc`、`/openapi.json`、实际生成文件 `/download/{filename}` 无 token 访问返回 `401/403`，同一下载入口带 token 返回 `200` 和有效 `xlsx` 文件，`/audit/events` 非审计身份返回 `401/403`、签名审计员只能读取脱敏明细，通知和咨询敏感输入响应不含敏感原值，再用 `record_remote_smoke_evidence.py` 归档到证据包。
+10. 证据和远程冒烟都完成后，最终闸门任务会从 `blocked` 变为可执行状态，再运行 `final_product_gate.py`。

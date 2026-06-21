@@ -270,6 +270,21 @@ def test_platform_setup_package_validator_and_doc_are_available():
     assert "validate_operator_pack" in operator_pack_validator_content
 
 
+def test_delivery_docs_include_operator_readiness_action_plan():
+    handover = (REPO_ROOT / "docs" / "HANDOVER.md").read_text(encoding="utf-8")
+    final_checklist = (REPO_ROOT / "docs" / "FINAL_DELIVERY_CHECKLIST.md").read_text(encoding="utf-8")
+    operator_pack = (REPO_ROOT / "docs" / "PLATFORM_OPERATOR_PACK.md").read_text(encoding="utf-8")
+
+    for content in (handover, final_checklist, operator_pack):
+        assert "generated/readiness_action_plan.md" in content
+        assert "generated/readiness_action_plan.json" in content
+
+    assert "上线行动清单" in handover
+    assert "readiness 上线行动清单" in handover
+    assert "平台操作包校验" in final_checklist
+    assert "当前上线阻塞点" in operator_pack
+
+
 def test_github_actions_uses_shared_check_script_and_dependency_cache():
     workflow = (REPO_ROOT / ".github" / "workflows" / "python-ci.yml").read_text(encoding="utf-8")
 

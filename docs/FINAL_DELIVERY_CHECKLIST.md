@@ -94,7 +94,7 @@ docker compose up --build
 - 平台身份网关契约：`docs/PLATFORM_IDENTITY_GATEWAY.md`、`docs/platform/identity_gateway_contract.json`、`excel_dify_project/scripts/validate_identity_gateway_contract.py`
 - 平台知识库 manifest：`docs/platform/knowledge_base_manifest.json`、`docs/KNOWLEDGE_BASE_SETUP.md`、`excel_dify_project/scripts/validate_knowledge_base_manifest.py`
 - 平台操作包：`docs/PLATFORM_OPERATOR_PACK.md`、`excel_dify_project/scripts/prepare_platform_operator_pack.py`
-- 平台操作包校验：`excel_dify_project/scripts/validate_platform_operator_pack.py`，包括 `generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json`
+- 平台操作包校验：`excel_dify_project/scripts/validate_platform_operator_pack.py`，包括 `generated/operator_task_checklist.md`、`generated/operator_task_checklist.json`、`generated/readiness_action_plan.md`、`generated/readiness_action_plan.json`、`generated/deployment_profile_matrix.md`、`generated/deployment_profile_matrix.json` 和 `generated/platform_evidence_starter/evidence.json`
 - 平台验收证据包：`docs/PLATFORM_ACCEPTANCE_EVIDENCE.md`、`docs/platform/evidence_template.json`、`excel_dify_project/scripts/platform_evidence_report.py`
 - 平台产品自检：`docs/PLATFORM_READINESS.md`
 - 产品验收矩阵：`docs/PRODUCT_ACCEPTANCE_MATRIX.md`、`docs/platform/product_acceptance_matrix.json`、`excel_dify_project/scripts/validate_product_acceptance_matrix.py`
