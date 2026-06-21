@@ -18,6 +18,8 @@ from typing import Any
 RELEASE_SCHEMA = "zhifutong.release_contents.v1"
 METADATA_NAME = "RELEASE_CONTENTS.json"
 GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
+PACKAGE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z._-]{0,63}$")
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 
 
@@ -151,8 +153,26 @@ def release_generated_at_findings(metadata_name: str, value: Any) -> list[Findin
     return []
 
 
+def release_identity_findings(metadata_name: str, metadata: dict[str, Any]) -> list[Finding]:
+    findings: list[Finding] = []
+    package_name = str(metadata.get("package_name", "")).strip()
+    version = str(metadata.get("version", "")).strip()
+    if not PACKAGE_NAME_PATTERN.fullmatch(package_name):
+        findings.append(Finding(metadata_name, "package_name must be a safe package identifier"))
+    try:
+        package_root = safe_relative_zip_path(metadata.get("package_root", ""), "RELEASE_CONTENTS.package_root")
+    except RuntimeError:
+        package_root = ""
+    if package_name and package_root and package_root != package_name:
+        findings.append(Finding(metadata_name, "package_root must match package_name"))
+    if not VERSION_PATTERN.fullmatch(version):
+        findings.append(Finding(metadata_name, "version must be a non-empty safe version string"))
+    return findings
+
+
 def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
+    findings.extend(release_identity_findings(metadata_name, metadata))
     git_commit = str(metadata.get("git_commit", "")).strip()
     if not GIT_COMMIT_PATTERN.fullmatch(git_commit):
         findings.append(Finding(metadata_name, "git_commit must be a 7..40 character lowercase hex commit"))

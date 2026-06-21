@@ -153,6 +153,40 @@ def test_release_package_verification_rejects_invalid_git_commit(tmp_path):
     assert any("git_commit must be" in finding.message for finding in findings)
 
 
+def test_release_package_verification_rejects_invalid_package_name(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(package_name="../unsafe"),
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("package_name must be a safe package identifier" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_package_root_mismatch(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(package_name="different-package")
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("package_root must match package_name" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_invalid_version(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(version="../2026.06"),
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("version must be a non-empty safe version string" in finding.message for finding in findings)
+
+
 def test_release_package_verification_rejects_missing_generated_at(tmp_path):
     verifier = load_verify_module()
     metadata = minimal_metadata()
