@@ -158,6 +158,18 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
                 "status_code": 401,
             },
         },
+        {
+            "id": "download_endpoint_allows_token",
+            "label": "生成文件下载入口允许 token 请求",
+            "status": "pass",
+            "details": {
+                "download_path": "/download/safe.xlsx",
+                "status_code": 200,
+                "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "byte_count": 8,
+                "xlsx_zip_header": True,
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
@@ -472,6 +484,25 @@ def test_platform_readiness_rejects_remote_smoke_with_unprotected_download_endpo
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "remote smoke download endpoint must reject missing token" in details["errors"]
+
+
+def test_platform_readiness_rejects_remote_smoke_with_invalid_token_download(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    download = next(item for item in data["checks"] if item["id"] == "download_endpoint_allows_token")
+    download["details"]["byte_count"] = 0
+    download["details"]["xlsx_zip_header"] = False
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke download access must prove a non-empty generated file" in details["errors"]
+    assert "remote smoke download access must return a valid xlsx zip payload" in details["errors"]
 
 
 def test_platform_readiness_rejects_remote_smoke_with_unprotected_audit_summary(tmp_path):

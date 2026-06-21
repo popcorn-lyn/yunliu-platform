@@ -40,6 +40,7 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "protected_endpoints_require_token",
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
+    "download_endpoint_allows_token",
 }
 PROTECTED_REMOTE_ENDPOINT_IDS = {
     "employment_analyze",
@@ -265,6 +266,29 @@ def remote_smoke_download_endpoint_errors(download_check: dict) -> list[str]:
     return errors
 
 
+def remote_smoke_download_access_errors(download_check: dict) -> list[str]:
+    details = download_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke download access check must include details"]
+
+    errors: list[str] = []
+    download_path = details.get("download_path")
+    if not isinstance(download_path, str) or not download_path.startswith("/download/"):
+        errors.append("remote smoke download access must include a /download/ path")
+    if details.get("status_code") != 200:
+        errors.append("remote smoke download access must return HTTP 200 with token")
+    byte_count = details.get("byte_count")
+    if (
+        not isinstance(byte_count, int)
+        or isinstance(byte_count, bool)
+        or byte_count <= 0
+    ):
+        errors.append("remote smoke download access must prove a non-empty generated file")
+    if details.get("xlsx_zip_header") is not True:
+        errors.append("remote smoke download access must return a valid xlsx zip payload")
+    return errors
+
+
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
@@ -462,6 +486,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if download_endpoint_errors:
         raise RuntimeError("; ".join(download_endpoint_errors))
+    download_access_errors = remote_smoke_download_access_errors(
+        check_by_id.get("download_endpoint_allows_token", {})
+    )
+    if download_access_errors:
+        raise RuntimeError("; ".join(download_access_errors))
     audit_summary_errors = remote_smoke_audit_summary_errors(
         check_by_id.get("audit_summary_requires_auditor", {})
     )

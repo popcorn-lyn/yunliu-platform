@@ -34,6 +34,7 @@ REMOTE_SMOKE_TASK_ID = "run_remote_smoke"
 REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "operational_surfaces_require_token",
     "download_endpoint_requires_token",
+    "download_endpoint_allows_token",
     "audit_events_requires_auditor",
     "notice_sensitive_redaction",
     "consult_sensitive_redaction",
@@ -46,6 +47,7 @@ REMOTE_SMOKE_REQUIRED_SECURITY_MARKERS = (
     "通知",
     "敏感",
     "401/403",
+    "xlsx",
 )
 SENSITIVE_VALUE_PATTERNS = [
     re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{12,}", re.IGNORECASE),

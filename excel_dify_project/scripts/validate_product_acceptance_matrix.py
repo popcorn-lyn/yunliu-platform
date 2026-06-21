@@ -81,10 +81,12 @@ REMOTE_FINAL_REQUIRED_SURFACE_TERMS = {
     "/download/",
     "/audit/events",
     "401/403",
+    "xlsx",
 }
 REMOTE_FINAL_REQUIRED_AUTOMATED_CHECKS = {
     "remote_platform_smoke.py.operational_surfaces_require_token",
     "remote_platform_smoke.py.download_endpoint_requires_token",
+    "remote_platform_smoke.py.download_endpoint_allows_token",
     "remote_platform_smoke.py.audit_events_requires_auditor",
     "remote_platform_smoke.py.notice_sensitive_redaction",
     "remote_platform_smoke.py.consult_sensitive_redaction",

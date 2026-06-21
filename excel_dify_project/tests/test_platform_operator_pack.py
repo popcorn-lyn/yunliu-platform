@@ -99,10 +99,12 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     remote_task = next(task for task in checklist["tasks"] if task["id"] == "run_remote_smoke")
     assert "operational_surfaces_require_token" in remote_task["next_action"]
     assert "download_endpoint_requires_token" in remote_task["next_action"]
+    assert "download_endpoint_allows_token" in remote_task["next_action"]
     assert "audit_events_requires_auditor" in remote_task["next_action"]
     assert "notice_sensitive_redaction" in remote_task["next_action"]
     assert "consult_sensitive_redaction" in remote_task["next_action"]
     assert "/download/{filename}" in remote_task["next_action"]
+    assert "xlsx" in remote_task["next_action"]
     assert "/audit/events" in remote_task["next_action"]
     assert "通知" in remote_task["next_action"]
     assert "敏感" in remote_task["next_action"]
@@ -142,11 +144,13 @@ def test_prepare_platform_operator_pack_generates_core_files(tmp_path):
     assert "run_final_product_gate" in checklist_md
     assert "operational_surfaces_require_token" in checklist_md
     assert "download_endpoint_requires_token" in checklist_md
+    assert "download_endpoint_allows_token" in checklist_md
     assert "audit_events_requires_auditor" in checklist_md
     assert "notice_sensitive_redaction" in checklist_md
     assert "consult_sensitive_redaction" in checklist_md
     assert "/openapi.json" in checklist_md
     assert "/download/{filename}" in checklist_md
+    assert "xlsx" in checklist_md
     assert "/audit/events" in checklist_md
     assert "通知" in checklist_md
     assert "敏感" in checklist_md

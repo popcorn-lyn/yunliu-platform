@@ -396,6 +396,17 @@ def unauthorized_response(response: dict[str, Any]) -> bool:
     return response.get("transport_error") == "" and response.get("status_code") in {401, 403}
 
 
+def downloaded_xlsx_is_valid(response: dict[str, Any]) -> bool:
+    body = response.get("body", b"")
+    return (
+        response.get("transport_error") == ""
+        and response.get("status_code") == 200
+        and isinstance(body, bytes)
+        and bool(body)
+        and body.startswith(b"PK")
+    )
+
+
 def safe_same_origin_download_path(download_url: Any, base_url: str) -> str:
     if not isinstance(download_url, str) or not download_url.strip():
         return ""
@@ -828,6 +839,38 @@ def run_remote_smoke(
             "details": {
                 "download_path": download_path,
                 "status_code": download_without_token.get("status_code"),
+            },
+        }
+    )
+
+    download_with_token = (
+        send_request(
+            f"{normalized_base}{download_path}",
+            token=token,
+            timeout=timeout,
+            opener=opener,
+        )
+        if download_path
+        else {
+            "status_code": 0,
+            "content_type": "",
+            "body": b"",
+            "json": {},
+            "transport_error": "missing or unsafe download_url",
+        }
+    )
+    download_body = download_with_token.get("body", b"")
+    checks.append(
+        {
+            "id": "download_endpoint_allows_token",
+            "label": "生成文件下载入口允许 token 请求",
+            "status": "pass" if downloaded_xlsx_is_valid(download_with_token) else "fail",
+            "details": {
+                "download_path": download_path,
+                "status_code": download_with_token.get("status_code"),
+                "content_type": download_with_token.get("content_type"),
+                "byte_count": len(download_body) if isinstance(download_body, bytes) else 0,
+                "xlsx_zip_header": isinstance(download_body, bytes) and download_body.startswith(b"PK"),
             },
         }
     )

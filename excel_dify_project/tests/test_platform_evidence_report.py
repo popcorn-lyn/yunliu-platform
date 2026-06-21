@@ -155,6 +155,18 @@ def remote_smoke_payload() -> dict:
                     "status_code": 401,
                 },
             },
+            {
+                "id": "download_endpoint_allows_token",
+                "label": "生成文件下载入口允许 token 请求",
+                "status": "pass",
+                "details": {
+                    "download_path": "/download/safe.xlsx",
+                    "status_code": 200,
+                    "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "byte_count": 8,
+                    "xlsx_zip_header": True,
+                },
+            },
         ],
     }
 

@@ -178,6 +178,11 @@ def fake_opener(request, timeout=20):
                 "output_filename": "safe.xlsx",
             }
         )
+    if path == "/download/safe.xlsx":
+        return FakeResponse(
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            body=b"PK\x03\x04xlsx",
+        )
     if path == "/notice/generate":
         body_text = request.data.decode("utf-8") if isinstance(request.data, bytes) else ""
         if "13800138000" in body_text or "202612345678" in body_text:
@@ -246,6 +251,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "protected_endpoints_require_token",
         "operational_surfaces_require_token",
         "download_endpoint_requires_token",
+        "download_endpoint_allows_token",
     }
     assert "expected-token" not in serialized
 
@@ -271,6 +277,16 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     assert download["details"] == {
         "download_path": "/download/safe.xlsx",
         "status_code": 401,
+    }
+
+    download_allowed = next(check for check in report["checks"] if check["id"] == "download_endpoint_allows_token")
+    assert download_allowed["status"] == "pass"
+    assert download_allowed["details"] == {
+        "download_path": "/download/safe.xlsx",
+        "status_code": 200,
+        "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "byte_count": 8,
+        "xlsx_zip_header": True,
     }
 
     audit_events = next(check for check in report["checks"] if check["id"] == "audit_events_requires_auditor")
@@ -791,6 +807,34 @@ def test_remote_platform_smoke_fails_when_download_allows_missing_token():
     assert download["status"] == "fail"
     assert download["details"]["download_path"] == "/download/safe.xlsx"
     assert download["details"]["status_code"] == 200
+
+
+def test_remote_platform_smoke_fails_when_token_download_is_not_xlsx():
+    smoke = load_smoke_module()
+
+    def invalid_download_opener(request, timeout=20):
+        if (
+            urlparse(request.full_url).path == "/download/safe.xlsx"
+            and request.headers.get("Authorization") == "Bearer expected-token"
+        ):
+            return FakeResponse(content_type="application/octet-stream", body=b"not-an-xlsx")
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=invalid_download_opener,
+    )
+
+    download = next(check for check in report["checks"] if check["id"] == "download_endpoint_allows_token")
+    assert report["overall_status"] == "failed"
+    assert download["status"] == "fail"
+    assert download["details"]["download_path"] == "/download/safe.xlsx"
+    assert download["details"]["status_code"] == 200
+    assert download["details"]["byte_count"] == 11
+    assert download["details"]["xlsx_zip_header"] is False
 
 
 def test_remote_platform_smoke_fails_on_plugin_error():

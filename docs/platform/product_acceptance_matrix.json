@@ -377,6 +377,7 @@
       "expected_user_outcome": [
         "远程 /app/ 工作台、引用资源、/api/status、审计明细、审计汇总、就业分析、通知生成和咨询问答均通过。",
         "远程冒烟报告证明三个插件、/files、/docs、/redoc、/openapi.json 以及实际生成文件 /download/{filename} 无 token 访问均返回 401/403。",
+        "远程冒烟报告证明同一 /download/{filename} 带 token 下载返回 200 和有效 xlsx 文件。",
         "远程冒烟报告证明 /audit/events 非审计身份返回 401/403，签名审计员只能读取脱敏审计明细且敏感发现数为 0。",
         "远程冒烟报告证明合成手机号/学号通知和咨询都会触发脱敏，响应敏感发现数为 0。",
         "platform_readiness.py 在 require 模式下 overall_status=ready。",
@@ -401,6 +402,7 @@
         "remote_platform_smoke.py",
         "remote_platform_smoke.py.operational_surfaces_require_token",
         "remote_platform_smoke.py.download_endpoint_requires_token",
+        "remote_platform_smoke.py.download_endpoint_allows_token",
         "remote_platform_smoke.py.audit_events_requires_auditor",
         "remote_platform_smoke.py.notice_sensitive_redaction",
         "remote_platform_smoke.py.consult_sensitive_redaction",

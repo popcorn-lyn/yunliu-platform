@@ -151,17 +151,19 @@ def test_remote_platform_smoke_script_and_doc_are_available():
     assert "record_remote_smoke_evidence.py" in doc_content
     assert "operational_surfaces_require_token" in content
     assert "download_endpoint_requires_token" in content
+    assert "download_endpoint_allows_token" in content
     assert "audit_events_requires_auditor" in content
     assert "notice_sensitive_redaction" in content
     assert "consult_sensitive_redaction" in content
     assert "audit_events_requires_auditor" in doc_content
+    assert "download_endpoint_allows_token" in doc_content
     assert "notice_sensitive_redaction" in doc_content
     assert "consult_sensitive_redaction" in doc_content
     for protected_path in ("/files", "/docs", "/redoc", "/openapi.json", "/download/", "/audit/events"):
         assert protected_path in content
         assert protected_path in doc_content
         assert protected_path in readiness_content
-    assert "运维/接口文档入口和生成文件下载入口鉴权" in competition_content
+    assert "带 token xlsx 下载可用性" in competition_content
     assert "platform token" not in content.lower()
 
 
