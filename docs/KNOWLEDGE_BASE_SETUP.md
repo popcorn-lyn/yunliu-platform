@@ -40,7 +40,7 @@
 定期从指定官网检查并下载**新政策文件**，自动解析→分块→向量化→并入本地知识库，使咨询问答始终基于最新政策。
 
 ### 运行方式（计划）
-1. **可配置来源表** `docs/policy_sources.json`：每条含 `名称 / 列表页URL / 文件链接匹配规则(扩展名或CSS选择器) / 是否启用`。
+1. **可配置来源表** `docs/policy_sources.json`：每条含 `名称 / 列表页URL / 文件类型 / 是否启用 / 更新频率 / 访问要求 / 个人信息规则`。
 2. **抓取器** `scripts/sync_policies.py`：逐个来源抓列表页 → 提取 pdf/docx/html 政策链接 → 按 URL+内容哈希**去重**，只下载新文件到 `policies/`（不入库）。
 3. **增量向量化**：对新文件解析→分块→embed→并入本地向量索引（按哈希跳过已处理）。
 4. **定时**：①生产用 cron 跑 `sync_policies.py`（如每日）②演示用「知识库管理」页一个「立即更新」按钮，现场点一下就拉取+入库。
@@ -53,6 +53,20 @@
 
 ### 需要你提供
 - **官网来源清单**：网址 + 大致说明（哪个栏目、什么类型文件）。我据此写每个来源的抓取规则。
+
+### 提交流程与校验
+
+1. 复制 `docs/policy_sources.template.json` 为 `docs/policy_sources.json`。
+2. 将示例来源替换为真实官网栏目，必须使用 HTTPS 列表页 URL。
+3. 只启用公开来源或已经授权的受控来源；不要抓需要个人账号登录、含真实学生个人信息或来源不明的页面。
+4. 填写 `文件类型`、`更新频率`、`访问要求` 和 `个人信息规则`。
+5. 提交前运行：
+
+```bash
+python scripts/validate_policy_sources.py --sources ../docs/policy_sources.json
+```
+
+`scripts/check.sh` 会校验模板和已存在的 `docs/policy_sources.json`，防止把占位域名、HTTP URL、未授权来源或不受支持的文件类型带入知识库更新流程。
 
 ---
 
@@ -84,6 +98,6 @@ ZHIFUTONG_RAG_ENABLED=1
 - [ ] Embedding：选千问还是 OpenAI + 对应 API Key
 - [ ] 初始补充语料（可选）：上述 B 节里你能提供的办事指南文档
 - [ ] 是否同意：删除重复旧版值班 docx 与冗余 PDF、细化网签说明分块
-- [ ] **官网政策来源清单**：网址 + 栏目/文件类型说明（用于自动更新）
+- [ ] **官网政策来源清单**：网址 + 栏目/文件类型说明（用于自动更新）；填好后先运行 `scripts/validate_policy_sources.py --sources ../docs/policy_sources.json`
 
 > 你给齐后：我让 Codex 做后端（LLM 客户端 / 向量 RAG / 政策抓取增量入库，全部带降级与脱敏护栏），我做前端（AI 润色稿 + 审核校验 + 带引用答案 + 知识库管理页），并全程把关验证。

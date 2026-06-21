@@ -87,6 +87,7 @@
 - `docs/KNOWLEDGE_BASE_SETUP.md`
 - `docs/MATERIALS_REQUEST.md`
 - `docs/policy_sources.template.json`
+- `excel_dify_project/scripts/validate_policy_sources.py`
 - `excel_dify_project/咨询/`
 
 ## 5. 插件/API 映射
