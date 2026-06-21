@@ -133,7 +133,7 @@ Dify/LLM 节点必须遵守：
 - [x] `/files` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
 - [x] `/download/{filename}` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
 - [x] `/docs`、`/redoc`、`/openapi.json` 在配置 `ZHIFUTONG_API_TOKEN` 后需要认证。
-- [ ] 公开演示或部署环境必须配置 `ZHIFUTONG_API_TOKEN`。
+- [x] 公开演示或部署环境必须配置 `ZHIFUTONG_API_TOKEN`，`audit_deployment_config.py --profile public` 会阻断缺失或占位 token。
 - [x] 支持 `admin`、`employment_admin`、`college_operator`、`consult_admin`、`auditor` 等基础角色枚举。
 - [x] `/excel/analyze` 配置 token 后允许 `admin` 和 `employment_admin` 全量分析，允许 `college_operator` 仅分析授权学院行。
 - [x] `/files` 和 `/download/{filename}` 对 `college_operator` 执行 `X-Zhifutong-Resource-Scope` 文件级范围匹配。
@@ -147,8 +147,8 @@ Dify/LLM 节点必须遵守：
 - [x] 如需导出原始明细，必须显式开启 `ZHIFUTONG_EXPORT_RAW_DETAIL=1`。
 - [x] 数据质量报告只记录行号、字段、问题类型、汇总指标和处理建议，不记录姓名、学号、身份证号、手机号等可识别个人信息。
 - [x] 异常检测和图表数据只使用聚合结果，不返回原始学生行。
-- [ ] 明细导出前进行姓名、学号、手机号、身份证号等字段脱敏。
-- [ ] API 响应默认只返回汇总数据和必要 Top N，不返回原始行。
+- [x] 明细导出前进行姓名、学号、手机号、身份证号等字段脱敏，默认导出的 `脱敏明细_含分类` 只包含最小字段。
+- [x] API 响应默认只返回汇总数据和必要 Top N，不返回原始学生行，并用含敏感列的端到端测试防回归。
 
 ### Excel 导出安全
 
@@ -168,7 +168,7 @@ Dify/LLM 节点必须遵守：
 
 - [x] 当前简报、通知和咨询 Prompt 进入外部 LLM 前经过脱敏扫描。
 - [x] 咨询问答进入外部 LLM 前经过脱敏扫描，命中手机号、学号、身份证号或邮箱时只输出脱敏文本。
-- [ ] 简报审核节点校验数字与 `/excel/analyze` 返回字段一致。
+- [x] 简报审核节点校验数字与 `/excel/analyze` 返回字段一致，`/brief/review` 和 `/brief/polish` 均有篡改数字回归测试。
 - [x] 咨询回答必须带来源文件、章节标题和引用片段。
 - [x] 咨询未命中必须返回 `retrieval_status=not_found`、空引用和 `handoff_required=true`。
 - [x] 咨询引用片段经过敏感信息扫描，不向前端或 Dify 暴露原始学生个人信息。
@@ -192,9 +192,9 @@ Dify/LLM 节点必须遵守：
 ### 依赖与部署
 
 - [x] Python 与前端直接依赖固定版本，并通过 `validate_dependency_pins.py` 纳入提交前门禁。
-- [ ] 演示环境使用本地回环地址或受控内网。
-- [ ] 生产环境不得使用宽泛 CORS。
-- [ ] `.env` 不进入 Git，真实 secret 只存本地或部署平台密钥管理。
+- [x] 演示环境使用本地回环地址或受控内网，`.env.example` 校验会阻断非 localhost 模板来源。
+- [x] 生产环境不得使用宽泛 CORS，公开 profile 审计会阻断 `*`、localhost 和非 HTTPS 来源。
+- [x] `.env` 不进入 Git，真实 secret 只存本地或部署平台密钥管理；`.gitignore` 与 `preflight_release.py` 会阻断 `.env`、日志、运行产物和明显 secret 入库。
 - [x] 已提供 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 和 `start.sh`，支撑容器化部署和 macOS/Linux 一键启动。
 - [x] Compose 启动要求设置 `ZHIFUTONG_API_TOKEN`，避免公开容器默认无鉴权。
 - [x] 部署说明集中记录在 `docs/DEPLOYMENT.md`。

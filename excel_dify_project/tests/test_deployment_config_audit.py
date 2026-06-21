@@ -118,6 +118,29 @@ def test_deployment_config_audit_rejects_public_wildcard_and_debug(tmp_path):
     assert check_by_id(report, "zhifutong_allow_historical_outputs")["status"] == "fail"
 
 
+def test_deployment_config_audit_rejects_public_localhost_origins(tmp_path):
+    audit = load_audit_module()
+    env_file = write_env(
+        tmp_path,
+        "\n".join(
+            [
+                token_env_line(),
+                "ZHIFUTONG_ALLOWED_ORIGINS=http://127.0.0.1:8010,http://localhost:8010",
+                "ZHIFUTONG_DEBUG_ERRORS=0",
+                "ZHIFUTONG_EXPORT_RAW_DETAIL=0",
+                "ZHIFUTONG_ALLOW_HISTORICAL_OUTPUTS=0",
+            ]
+        ),
+    )
+
+    report = audit.build_audit_report(profile="public", env_file=env_file)
+
+    assert report["overall_status"] == "failed"
+    allowed_origins = check_by_id(report, "allowed_origins")
+    assert allowed_origins["status"] == "fail"
+    assert allowed_origins["details"]["reason"] == "localhost_not_allowed_for_public_profile"
+
+
 def test_deployment_config_audit_cli_writes_json_report(tmp_path):
     env_file = write_env(
         tmp_path,

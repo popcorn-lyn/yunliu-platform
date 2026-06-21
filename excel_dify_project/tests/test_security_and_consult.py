@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 import pandas as pd
 import pytest
 
@@ -74,6 +75,21 @@ def assert_prompt_redacted(prompt: str, redaction: dict):
     assert redaction["action"] == "redacted"
     assert expected_fields <= set(redaction["redacted_fields"])
     assert expected_fields <= set(redaction["types"])
+
+
+def workbook_text(path: Path) -> str:
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    values: list[str] = []
+    try:
+        for worksheet in workbook.worksheets:
+            values.append(worksheet.title)
+            for row in worksheet.iter_rows(values_only=True):
+                for value in row:
+                    if value is not None:
+                        values.append(str(value))
+    finally:
+        workbook.close()
+    return "\n".join(values)
 
 
 def test_resolve_output_file_rejects_historical_download_by_default(tmp_path, monkeypatch):
@@ -209,6 +225,69 @@ def test_brief_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatc
         audit_record = latest_audit_event(settings.audit_log_file, "excel.analyze.success")
         audit_types = set(audit_record["metadata"]["llm_prompt_redaction"]["types"])
         assert set(SENSITIVE_VALUES) <= audit_types
+    finally:
+        if output_path.exists():
+            output_path.unlink()
+        if brief_path.exists():
+            brief_path.unlink()
+        app_module.GENERATED_FILES.clear()
+
+
+def test_excel_analyze_response_and_default_workbook_do_not_expose_raw_student_rows(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    workbook = pd.DataFrame(
+        [
+            {
+                "学院": "合成学院",
+                "培养层次": "本科生毕业",
+                "就业去向": "签劳动合同形式就业",
+                "姓名": "测试学生",
+                "学号": SENSITIVE_VALUES["student_id"],
+                "手机号": SENSITIVE_VALUES["phone"],
+                "身份证号": SENSITIVE_VALUES["id_card"],
+                "邮箱": SENSITIVE_VALUES["email"],
+                "家庭住址": "大连市凌工路2号测试楼",
+            }
+        ]
+    )
+    buffer = BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        workbook.to_excel(writer, index=False)
+    buffer.seek(0)
+
+    client = TestClient(app)
+    response = client.post(
+        "/excel/analyze",
+        files={
+            "excel_file": (
+                "employment-sensitive-extra-columns.xlsx",
+                buffer,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    output_path = settings.output_dir / payload["output_filename"]
+    brief_path = settings.output_dir / payload["brief_filename"]
+    try:
+        assert payload["raw_detail_exported"] is False
+        assert "脱敏明细_含分类" in payload["sheets"]
+        assert "原始明细_含分类" not in payload["sheets"]
+        serialized_payload = json.dumps(payload, ensure_ascii=False)
+        exported_text = workbook_text(output_path)
+
+        for raw_value in [
+            "测试学生",
+            *SENSITIVE_VALUES.values(),
+            "大连市凌工路2号测试楼",
+        ]:
+            assert raw_value not in serialized_payload
+            assert raw_value not in exported_text
     finally:
         if output_path.exists():
             output_path.unlink()
