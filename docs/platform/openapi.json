@@ -8,10 +8,10 @@
   "servers": [
     {
       "url": "{baseUrl}",
-      "description": "替换为 ZHIFUTONG_API_BASE_URL，例如受控内网地址或公开演示地址。",
+      "description": "平台导入后必须替换为 agent.backend_base_url，也就是平台插件实际调用的真实 HTTPS 后端地址。",
       "variables": {
         "baseUrl": {
-          "default": "http://127.0.0.1:8010"
+          "default": "https://your-demo-domain.example"
         }
       }
     }

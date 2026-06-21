@@ -6,7 +6,7 @@
 
 - [ ] 确认平台账号可以进入智能体搭建页面。
 - [ ] 确认本团队成员名单，参赛期间模块权限只开放给团队成员。
-- [ ] 准备后端 API 地址，例如 `http://127.0.0.1:8010` 或受控内网地址。
+- [ ] 准备平台可访问的 HTTPS 后端 API 地址，例如 `https://your-demo-domain.example`；该地址后续必须写入 `agent.backend_base_url`，并与远程冒烟报告 `base_url` 一致。
 - [ ] 准备 API token，真实 token 不写入仓库、不写入截图。
 - [ ] 确认是否接入平台/学校身份网关；如需按角色、学院或资源范围授权，先阅读 `docs/PLATFORM_IDENTITY_GATEWAY.md` 并校验 `docs/platform/identity_gateway_contract.json`。
 - [ ] 准备脱敏就业 Excel 样例。
@@ -77,7 +77,7 @@
 
 ## 4. 插件/API 配置
 
-插件字段以 `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准；若平台支持 OpenAPI 导入，可先导入 `docs/platform/openapi.json`，再按清单核对变量名、分支和安全约束。平台配置时不要手工改字段名，避免工作流变量和后端响应脱节。
+插件字段以 `docs/PLATFORM_PLUGIN_SPEC.md`、`docs/platform/plugin_manifest.json` 和 `docs/platform/openapi.json` 为准；若平台支持 OpenAPI 导入，可先导入 `docs/platform/openapi.json`，再把 `baseUrl` 替换为平台插件实际调用的 `agent.backend_base_url`，并按清单核对变量名、分支和安全约束。平台配置时不要手工改字段名，避免工作流变量和后端响应脱节。
 
 ### 4.1 就业数据分析插件
 

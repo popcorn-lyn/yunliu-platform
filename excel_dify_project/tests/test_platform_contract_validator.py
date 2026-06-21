@@ -99,6 +99,22 @@ def test_platform_contract_validator_rejects_public_error_enum_missing_documente
     )
 
 
+def test_platform_contract_validator_rejects_localhost_openapi_server_default(tmp_path):
+    validator = load_contract_module()
+    openapi = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+    openapi["servers"][0]["variables"]["baseUrl"]["default"] = "http://127.0.0.1:8010"
+    openapi_path = write_json(tmp_path, "openapi.json", openapi)
+
+    errors = validator.validate_platform_contract(
+        MANIFEST_PATH,
+        openapi_path,
+        run_live_smoke=False,
+    )
+
+    assert any("openapi server baseUrl.default must be an HTTPS URL" in error for error in errors)
+    assert any("openapi server baseUrl.default must not point to localhost" in error for error in errors)
+
+
 def test_platform_contract_validator_rejects_manifest_path_missing_from_live_app(tmp_path):
     validator = load_contract_module()
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))

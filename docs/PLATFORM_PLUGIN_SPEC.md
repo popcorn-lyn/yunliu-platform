@@ -10,6 +10,8 @@
 ${ZHIFUTONG_API_BASE_URL}
 ```
 
+平台导入 `docs/platform/openapi.json` 后，必须把 `baseUrl` 替换为证据包中的 `agent.backend_base_url`，也就是平台插件实际调用的 HTTPS 后端地址；不得保留本地 `localhost`、`127.0.0.1` 或占位域名作为最终配置。
+
 公开或团队共享演示时，必须使用平台 Secret 保存 API token：
 
 ```http

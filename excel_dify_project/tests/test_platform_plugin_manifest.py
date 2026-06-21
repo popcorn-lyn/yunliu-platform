@@ -81,6 +81,10 @@ def test_platform_plugin_manifest_is_linked_from_delivery_docs():
         assert "docs/platform/plugin_manifest.json" in doc
         assert "docs/platform/openapi.json" in doc
 
+    assert "agent.backend_base_url" in config_doc
+    assert "https://your-demo-domain.example" in config_doc
+    assert "http://127.0.0.1:8010" not in config_doc
+
 
 def test_platform_plugin_openapi_file_is_valid_json_and_present():
     openapi = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))

@@ -10,6 +10,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,7 @@ PUBLIC_ERROR_RESPONSE_REF = "#/components/responses/PublicError"
 PUBLIC_ERROR_SCHEMA_REF = "#/components/schemas/PublicError"
 COMMON_PUBLIC_ERROR_STATUSES = {"400", "401", "403"}
 ERROR_CODE_TABLE_PATTERN = re.compile(r"^\| `([A-Z0-9_]+)` \|", re.MULTILINE)
+LOCALHOST_NAMES = {"127.0.0.1", "localhost", "::1"}
 OPENAPI_TYPE_BY_MANIFEST_TYPE = {
     "array": "array",
     "boolean": "boolean",
@@ -103,6 +105,7 @@ def validate_openapi_contract(
     security = openapi.get("components", {}).get("securitySchemes", {}).get("ZhifutongBearer", {})
     if security.get("type") != "http" or security.get("scheme") != "bearer":
         errors.append("openapi must declare ZhifutongBearer bearer auth")
+    validate_openapi_server(openapi, errors)
     validate_public_error_contract(openapi, expected_error_codes, errors)
 
     paths = openapi.get("paths", {})
@@ -121,6 +124,38 @@ def validate_openapi_contract(
         validate_operation_public_errors(plugin, operation, errors)
         validate_openapi_inputs(plugin, operation, openapi, errors)
         validate_openapi_outputs(plugin, operation, openapi, errors)
+
+
+def validate_openapi_server(openapi: dict[str, Any], errors: list[str]) -> None:
+    servers = openapi.get("servers")
+    if not isinstance(servers, list) or not servers:
+        errors.append("openapi must declare a server using the baseUrl variable")
+        return
+    server = servers[0]
+    if not isinstance(server, dict):
+        errors.append("openapi servers[0] must be an object")
+        return
+    if server.get("url") != "{baseUrl}":
+        errors.append("openapi server url must use the {baseUrl} variable")
+    description = str(server.get("description", ""))
+    if "agent.backend_base_url" not in description:
+        errors.append("openapi server description must mention agent.backend_base_url")
+
+    base_url = server.get("variables", {}).get("baseUrl", {})
+    if not isinstance(base_url, dict):
+        errors.append("openapi server baseUrl variable must be an object")
+        return
+    default = str(base_url.get("default", "")).strip()
+    if not default:
+        errors.append("openapi server baseUrl.default is required")
+        return
+    parsed = urlparse(default)
+    if parsed.scheme != "https" or not parsed.netloc:
+        errors.append("openapi server baseUrl.default must be an HTTPS URL")
+    if parsed.hostname in LOCALHOST_NAMES:
+        errors.append("openapi server baseUrl.default must not point to localhost")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        errors.append("openapi server baseUrl.default must not contain credentials, query strings, or fragments")
 
 
 def validate_public_error_contract(

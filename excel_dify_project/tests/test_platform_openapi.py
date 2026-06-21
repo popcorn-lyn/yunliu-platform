@@ -45,6 +45,13 @@ def test_platform_openapi_declares_security_and_importable_paths():
     assert openapi["info"]["title"] == "智服通平台插件 API"
     assert openapi["components"]["securitySchemes"]["ZhifutongBearer"]["type"] == "http"
     assert openapi["components"]["securitySchemes"]["ZhifutongBearer"]["scheme"] == "bearer"
+    server = openapi["servers"][0]
+    assert server["url"] == "{baseUrl}"
+    assert "agent.backend_base_url" in server["description"]
+    default_base_url = server["variables"]["baseUrl"]["default"]
+    assert default_base_url.startswith("https://")
+    assert "127.0.0.1" not in default_base_url
+    assert "localhost" not in default_base_url
 
     paths = openapi["paths"]
     for plugin in manifest["plugins"]:
