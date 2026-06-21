@@ -72,6 +72,17 @@ REQUIRED_EVIDENCE_REFS = {
     "security_confirmations.no_sensitive_logs",
     "security_confirmations.knowledge_base_desensitized",
 }
+REMOTE_FINAL_GATE_CASE_ID = "remote_plugin_chain_and_final_gate"
+REMOTE_FINAL_REQUIRED_SURFACE_TERMS = {
+    "/files",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "401/403",
+}
+REMOTE_FINAL_REQUIRED_AUTOMATED_CHECKS = {
+    "remote_platform_smoke.py.operational_surfaces_require_token",
+}
 
 
 def load_json(path: Path) -> dict[str, Any]:
@@ -200,7 +211,28 @@ def validate_case(
 
     validate_non_empty_string_list(case_id, "expected_user_outcome", case.get("expected_user_outcome"), errors)
     validate_non_empty_string_list(case_id, "risk_controls", case.get("risk_controls"), errors)
-    validate_non_empty_string_list(case_id, "automated_checks", case.get("automated_checks"), errors)
+    automated_checks = validate_non_empty_string_list(case_id, "automated_checks", case.get("automated_checks"), errors)
+    if case_id == REMOTE_FINAL_GATE_CASE_ID:
+        expected_and_risks = "\n".join(
+            string_list(case.get("expected_user_outcome", []))
+            + string_list(case.get("risk_controls", []))
+        )
+        missing_surface_terms = sorted(
+            term for term in REMOTE_FINAL_REQUIRED_SURFACE_TERMS if term not in expected_and_risks
+        )
+        if missing_surface_terms:
+            errors.append(
+                f"{case_id} must document remote operational surface auth controls: "
+                + ", ".join(missing_surface_terms)
+            )
+        missing_automated_checks = sorted(
+            check for check in REMOTE_FINAL_REQUIRED_AUTOMATED_CHECKS if check not in automated_checks
+        )
+        if missing_automated_checks:
+            errors.append(
+                f"{case_id}.automated_checks missing required checks: "
+                + ", ".join(missing_automated_checks)
+            )
     return coverage
 
 

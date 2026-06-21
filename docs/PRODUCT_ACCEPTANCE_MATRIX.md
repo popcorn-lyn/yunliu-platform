@@ -65,4 +65,5 @@ cd excel_dify_project
 - 矩阵只记录用例和证明路径，不记录真实 token、学生个人信息或平台成员明细。
 - 截图必须先脱敏，再进入 `platform_evidence/`。
 - 远程冒烟报告只保存 `base_url`、状态和检查结果，不保存 Bearer token。
+- 远程冒烟必须证明三个插件和 `/files`、`/docs`、`/redoc`、`/openapi.json` 无 token 访问返回 401/403。
 - 最终 zip 仍由 `verify_final_artifacts.py` 做 token/secret 泄露扫描。

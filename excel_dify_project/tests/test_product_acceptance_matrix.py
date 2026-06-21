@@ -81,3 +81,30 @@ def test_product_acceptance_matrix_requires_matching_evidence_case_ref(tmp_path)
     errors = validator.validate_product_acceptance_matrix(matrix)
 
     assert any(f"acceptance_cases.{case['id']}" in error for error in errors)
+
+
+def test_product_acceptance_matrix_requires_operational_surface_controls(tmp_path):
+    data = json.loads(MATRIX_PATH.read_text(encoding="utf-8"))
+    case = next(
+        item
+        for item in data["acceptance_cases"]
+        if item["id"] == "remote_plugin_chain_and_final_gate"
+    )
+    case["expected_user_outcome"] = [
+        item
+        for item in case["expected_user_outcome"]
+        if "/openapi.json" not in item
+    ]
+    case["automated_checks"] = [
+        item
+        for item in case["automated_checks"]
+        if item != "remote_platform_smoke.py.operational_surfaces_require_token"
+    ]
+    matrix = tmp_path / "product_acceptance_matrix.json"
+    matrix.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_matrix_module()
+    errors = validator.validate_product_acceptance_matrix(matrix)
+
+    assert any("remote operational surface auth controls" in error for error in errors)
+    assert any("operational_surfaces_require_token" in error for error in errors)
