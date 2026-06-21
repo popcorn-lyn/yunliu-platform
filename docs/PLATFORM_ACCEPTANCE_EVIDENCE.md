@@ -83,7 +83,7 @@ cd excel_dify_project
 
 - 所有必填配置项和验收用例状态为 `passed`。
 - `security_confirmations` 全部为 `true`。
-- 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录；截图放在 `screenshots/`，必须是实际 PNG/JPEG/WebP 截图，且图片元数据不能含 token、手机号、邮箱等敏感字符串；远程冒烟等机器证据可放在 `reports/`。
+- 每个证据文件路径为相对路径，文件真实存在，且不能逃逸证据包目录；截图放在 `screenshots/`，必须是实际 PNG/JPEG/WebP 截图，且图片元数据不能含 token、手机号、邮箱等敏感字符串；远程冒烟等机器证据可放在 `reports/`。最终证据附件只允许文本/JSON/YAML/CSV/Markdown 或 PNG/JPEG/WebP，不能引用 `.zip`、`.xlsx` 等不可直接扫描的二进制附件。
 - `remote_plugin_chain_and_final_gate` 验收用例必须引用 `reports/remote_smoke.json`；该归档报告必须满足远程冒烟报告契约，且 `overall_status=ready`、必需检查项全部通过。
 - JSON 备注、证据文件路径和文本证据内容中不能出现明显 token、API key、手机号、身份证号、邮箱等敏感内容。
 

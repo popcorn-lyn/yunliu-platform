@@ -239,6 +239,22 @@ def test_platform_evidence_rejects_sensitive_referenced_text_file(tmp_path):
     assert sensitive_phone not in rendered
 
 
+def test_platform_evidence_rejects_unsupported_binary_evidence_file(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    archive = evidence.parent / "reports" / "operator-export.zip"
+    archive.write_bytes(b"PK\x03\x04binary evidence")
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["configuration_evidence"][0]["evidence_files"].append("reports/operator-export.zip")
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "evidence file reports/operator-export.zip uses unsupported file type" in rendered
+    assert "PNG/JPEG/WebP" in rendered
+
+
 def test_platform_evidence_rejects_invalid_archived_remote_smoke(tmp_path):
     evidence = complete_evidence(tmp_path)
     remote_report = evidence.parent / "reports" / "remote_smoke.json"

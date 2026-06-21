@@ -75,6 +75,7 @@ TEXT_EVIDENCE_SUFFIXES = {
     ".log",
 }
 SCREENSHOT_EVIDENCE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
+ALLOWED_EVIDENCE_SUFFIXES = TEXT_EVIDENCE_SUFFIXES | SCREENSHOT_EVIDENCE_SUFFIXES
 MIN_SCREENSHOT_BYTES = 1024
 MIN_SCREENSHOT_WIDTH = 640
 MIN_SCREENSHOT_HEIGHT = 360
@@ -144,6 +145,22 @@ def should_scan_evidence_text(path: Path) -> bool:
 
 def is_screenshot_evidence(relative_path: str, resolved: Path) -> bool:
     return relative_path.startswith("screenshots/") or resolved.suffix.lower() in SCREENSHOT_EVIDENCE_SUFFIXES
+
+
+def validate_supported_evidence_file_type(
+    relative_path: str,
+    resolved: Path,
+    errors: list[str],
+    require_final_file: bool,
+) -> None:
+    if not require_final_file:
+        return
+    if resolved.suffix.lower() in ALLOWED_EVIDENCE_SUFFIXES:
+        return
+    errors.append(
+        f"evidence file {relative_path} uses unsupported file type; "
+        "use PNG/JPEG/WebP screenshots or text/JSON/YAML/CSV/Markdown evidence"
+    )
 
 
 def has_supported_image_header(content: bytes) -> bool:
@@ -403,6 +420,7 @@ def validate_evidence_file_content(
     if not resolved.is_file():
         return
 
+    validate_supported_evidence_file_type(relative_path, resolved, errors, require_final_file)
     validate_archived_remote_smoke_report(relative_path, resolved, errors, require_final_file)
 
     if is_screenshot_evidence(relative_path, resolved) and require_final_file:
