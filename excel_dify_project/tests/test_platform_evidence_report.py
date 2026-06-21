@@ -94,6 +94,19 @@ def remote_smoke_payload() -> dict:
                     }
                 },
             },
+            {
+                "id": "operational_surfaces_require_token",
+                "label": "运维和接口文档入口拒绝无 token 请求",
+                "status": "pass",
+                "details": {
+                    "status_codes": {
+                        "files": 401,
+                        "docs": 401,
+                        "redoc": 401,
+                        "openapi_json": 401,
+                    }
+                },
+            },
         ],
     }
 

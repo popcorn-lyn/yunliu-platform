@@ -112,6 +112,19 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
                 }
             },
         },
+        {
+            "id": "operational_surfaces_require_token",
+            "label": "运维和接口文档入口拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "status_codes": {
+                    "files": 401,
+                    "docs": 401,
+                    "redoc": 401,
+                    "openapi_json": 401,
+                }
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})

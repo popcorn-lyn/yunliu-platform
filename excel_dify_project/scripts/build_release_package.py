@@ -35,11 +35,18 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "notice_generate",
     "consult_ask",
     "protected_endpoints_require_token",
+    "operational_surfaces_require_token",
 }
 PROTECTED_REMOTE_ENDPOINT_IDS = {
     "employment_analyze",
     "notice_generate",
     "consult_ask",
+}
+OPERATIONAL_SURFACE_IDS = {
+    "files",
+    "docs",
+    "redoc",
+    "openapi_json",
 }
 
 
@@ -139,6 +146,28 @@ def remote_smoke_protected_endpoint_errors(protected_check: dict) -> list[str]:
     )
     if invalid:
         errors.append("remote smoke protected endpoints must reject missing token: " + ", ".join(invalid))
+    return errors
+
+
+def remote_smoke_operational_surface_errors(surface_check: dict) -> list[str]:
+    details = surface_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke operational surface check must include details"]
+    status_codes = details.get("status_codes")
+    if not isinstance(status_codes, dict):
+        return ["remote smoke operational surface check must include status_codes"]
+
+    errors: list[str] = []
+    missing = sorted(OPERATIONAL_SURFACE_IDS - set(status_codes))
+    if missing:
+        errors.append("remote smoke operational surface status_codes missing: " + ", ".join(missing))
+    invalid = sorted(
+        surface_id
+        for surface_id in OPERATIONAL_SURFACE_IDS
+        if surface_id in status_codes and status_codes.get(surface_id) not in {401, 403}
+    )
+    if invalid:
+        errors.append("remote smoke operational surfaces must reject missing token: " + ", ".join(invalid))
     return errors
 
 
@@ -329,6 +358,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if protected_errors:
         raise RuntimeError("; ".join(protected_errors))
+    operational_surface_errors = remote_smoke_operational_surface_errors(
+        check_by_id.get("operational_surfaces_require_token", {})
+    )
+    if operational_surface_errors:
+        raise RuntimeError("; ".join(operational_surface_errors))
     audit_summary_errors = remote_smoke_audit_summary_errors(
         check_by_id.get("audit_summary_requires_auditor", {})
     )

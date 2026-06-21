@@ -49,6 +49,7 @@ cd excel_dify_project
 - 如果远程冒烟报告的 `api_status` 未证明 API token 和签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效，未证明审计汇总拒绝非审计身份且签名审计员只能读取聚合统计，或未证明原始学生明细导出已关闭，闸门不会生成 release 包。
 - 如果远程冒烟报告缺少 `frontend_app`、`frontend_assets`、三个插件或任一其他必需检查项，闸门不会生成 release 包。
 - 如果远程冒烟报告未证明三个插件无 token 访问会返回 401/403，闸门不会生成 release 包。
+- 如果远程冒烟报告未证明 `/files`、`/docs`、`/redoc`、`/openapi.json` 无 token 访问会返回 401/403，闸门不会生成 release 包。
 - 如果证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入的报告不一致，闸门不会生成 release 包。
 - 如果最终 zip 缺失清单内文件、包含未声明文件或包内文件 sha256 与 `RELEASE_CONTENTS.json` 不一致，闸门会失败。
 - 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=<real-value>`、`ZHIFUTONG_API_TOKEN=<real-value>`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET=<real-value>`、`X-Zhifutong-Identity-Signature: sha256=<hex>`、LLM/Dify/Embedding API key、私钥或常见云/代码平台 key，闸门会失败。

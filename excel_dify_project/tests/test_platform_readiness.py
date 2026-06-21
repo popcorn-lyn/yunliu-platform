@@ -97,6 +97,19 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
                 }
             },
         },
+        {
+            "id": "operational_surfaces_require_token",
+            "label": "运维和接口文档入口拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "status_codes": {
+                    "files": 401,
+                    "docs": 401,
+                    "redoc": 401,
+                    "openapi_json": 401,
+                }
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
@@ -377,6 +390,23 @@ def test_platform_readiness_rejects_remote_smoke_with_unprotected_plugin(tmp_pat
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "remote smoke protected endpoints must reject missing token: consult_ask" in details["errors"]
+
+
+def test_platform_readiness_rejects_remote_smoke_with_unprotected_operational_surface(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    operational = next(item for item in data["checks"] if item["id"] == "operational_surfaces_require_token")
+    operational["details"]["status_codes"]["openapi_json"] = 200
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke operational surfaces must reject missing token: openapi_json" in details["errors"]
 
 
 def test_platform_readiness_rejects_remote_smoke_with_unprotected_audit_summary(tmp_path):

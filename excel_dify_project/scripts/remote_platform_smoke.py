@@ -44,6 +44,12 @@ AUDIT_SUMMARY_ALLOWED_FIELDS = {
     "latest_timestamp",
     *AUDIT_SUMMARY_COUNTER_FIELDS,
 }
+OPERATIONAL_SURFACE_PATHS = {
+    "files": "/files",
+    "docs": "/docs",
+    "redoc": "/redoc",
+    "openapi_json": "/openapi.json",
+}
 
 
 class FrontendReferenceParser(HTMLParser):
@@ -599,6 +605,34 @@ def run_remote_smoke(
                 else "fail"
             ),
             "details": {"status_codes": protected_statuses},
+        }
+    )
+
+    operational_surface_responses = {
+        surface_id: send_request(
+            f"{normalized_base}{path}",
+            token="",
+            timeout=timeout,
+            opener=opener,
+        )
+        for surface_id, path in OPERATIONAL_SURFACE_PATHS.items()
+    }
+    checks.append(
+        {
+            "id": "operational_surfaces_require_token",
+            "label": "运维和接口文档入口拒绝无 token 请求",
+            "status": (
+                "pass"
+                if all(unauthorized_response(response) for response in operational_surface_responses.values())
+                else "fail"
+            ),
+            "details": {
+                "paths": OPERATIONAL_SURFACE_PATHS,
+                "status_codes": {
+                    surface_id: response.get("status_code")
+                    for surface_id, response in operational_surface_responses.items()
+                },
+            },
         }
     )
 

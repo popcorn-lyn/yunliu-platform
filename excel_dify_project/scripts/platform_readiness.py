@@ -715,6 +715,7 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         REQUIRED_REMOTE_SMOKE_CHECK_IDS,
         remote_smoke_audit_summary_errors,
         remote_smoke_api_status_errors,
+        remote_smoke_operational_surface_errors,
         remote_smoke_protected_endpoint_errors,
         validate_remote_smoke_base_url,
     )
@@ -776,6 +777,8 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.extend(remote_smoke_api_status_errors(check_by_id["api_status"]))
     if "protected_endpoints_require_token" in check_by_id:
         errors.extend(remote_smoke_protected_endpoint_errors(check_by_id["protected_endpoints_require_token"]))
+    if "operational_surfaces_require_token" in check_by_id:
+        errors.extend(remote_smoke_operational_surface_errors(check_by_id["operational_surfaces_require_token"]))
     if "audit_summary_requires_auditor" in check_by_id:
         errors.extend(remote_smoke_audit_summary_errors(check_by_id["audit_summary_requires_auditor"]))
     if warning_ids:

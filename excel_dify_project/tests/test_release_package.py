@@ -217,6 +217,19 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
                 }
             },
         },
+        {
+            "id": "operational_surfaces_require_token",
+            "label": "运维和接口文档入口拒绝无 token 请求",
+            "status": "pass",
+            "details": {
+                "status_codes": {
+                    "files": 401,
+                    "docs": 401,
+                    "redoc": 401,
+                    "openapi_json": 401,
+                }
+            },
+        },
     ]
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
@@ -518,6 +531,23 @@ def test_release_package_rejects_remote_smoke_with_unprotected_plugin(tmp_path):
         assert "notice_generate" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove protected plugins reject missing tokens")
+
+
+def test_release_package_rejects_remote_smoke_with_unprotected_operational_surface(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    operational = next(item for item in data["checks"] if item["id"] == "operational_surfaces_require_token")
+    operational["details"]["status_codes"]["docs"] = 200
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "operational surfaces must reject missing token" in str(exc)
+        assert "docs" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove operational surfaces reject missing tokens")
 
 
 def test_release_package_rejects_remote_smoke_with_unprotected_audit_summary(tmp_path):

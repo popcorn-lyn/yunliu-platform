@@ -63,7 +63,16 @@ def api_status_payload(**overrides):
 
 def fake_opener(request, timeout=20):
     path = urlparse(request.full_url).path
-    protected_paths = {"/excel/analyze", "/notice/generate", "/consult/ask", "/audit/summary"}
+    protected_paths = {
+        "/excel/analyze",
+        "/notice/generate",
+        "/consult/ask",
+        "/audit/summary",
+        "/files",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+    }
     if request.headers.get("Authorization") != "Bearer expected-token":
         if path in protected_paths:
             return FakeResponse({"detail": "Not authenticated"}, status=401)
@@ -171,6 +180,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "notice_generate",
         "consult_ask",
         "protected_endpoints_require_token",
+        "operational_surfaces_require_token",
     }
     assert "expected-token" not in serialized
 
@@ -180,6 +190,15 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "employment_analyze": 401,
         "notice_generate": 401,
         "consult_ask": 401,
+    }
+
+    operational = next(check for check in report["checks"] if check["id"] == "operational_surfaces_require_token")
+    assert operational["status"] == "pass"
+    assert operational["details"]["status_codes"] == {
+        "files": 401,
+        "docs": 401,
+        "redoc": 401,
+        "openapi_json": 401,
     }
 
     audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
@@ -412,6 +431,31 @@ def test_remote_platform_smoke_fails_when_plugin_allows_missing_token():
     assert report["overall_status"] == "failed"
     assert protected["status"] == "fail"
     assert protected["details"]["status_codes"]["notice_generate"] == 200
+
+
+def test_remote_platform_smoke_fails_when_operational_surface_allows_missing_token():
+    smoke = load_smoke_module()
+
+    def unprotected_docs_opener(request, timeout=20):
+        if (
+            urlparse(request.full_url).path == "/docs"
+            and request.headers.get("Authorization") != "Bearer expected-token"
+        ):
+            return FakeResponse(content_type="text/html; charset=utf-8", body="<html>docs</html>")
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=unprotected_docs_opener,
+    )
+
+    operational = next(check for check in report["checks"] if check["id"] == "operational_surfaces_require_token")
+    assert report["overall_status"] == "failed"
+    assert operational["status"] == "fail"
+    assert operational["details"]["status_codes"]["docs"] == 200
 
 
 def test_remote_platform_smoke_fails_on_plugin_error():

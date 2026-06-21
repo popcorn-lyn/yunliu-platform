@@ -27,6 +27,7 @@ cd excel_dify_project
 - `/notice/generate`
 - `/consult/ask`
 - `/excel/analyze`、`/notice/generate`、`/consult/ask` 无 token 访问应返回 401/403
+- `/files`、`/docs`、`/redoc`、`/openapi.json` 无 token 访问应返回 401/403
 
 其中 `/readyz` 会确认样例数据、工作台构建、输出目录和审计日志目录就绪；`/app/` 会确认远程 Vue 工作台首页和 JS/CSS/favicon 等引用资源可访问；`/excel/analyze` 会上传仓库内置脱敏样例 `sample_data/employment_sample_anonymized.xlsx`。
 
@@ -40,7 +41,7 @@ cd excel_dify_project
 
 报告不会输出 API token，也不会保存原始敏感输入。
 
-归档到平台证据包或最终 release 包前，报告必须是 `overall_status=ready`，`base_url` 必须是绝对 HTTPS 地址且不能包含用户名、密码、查询参数、fragment 或 token，并包含且通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`audit_summary_requires_auditor`、`employment_analyze`、`notice_generate`、`consult_ask`、`protected_endpoints_require_token`。其中 `api_status.details.api_auth_enabled` 和 `api_status.details.signed_identity_context_enabled` 必须为 `true`，`api_status.details.historical_outputs_exposed` 必须为 `false`，`api_status.details.output_ttl_hours` 必须在 `1..168`，`api_status.details.audit_retention_days` 必须在 `1..365`，`api_status.details.raw_detail_export_enabled` 必须为 `false`；`audit_summary_requires_auditor.details` 必须证明身份密钥已配置、非审计身份访问 `/audit/summary` 返回 `401/403`、签名审计员访问返回 `200`，且报告只记录聚合字段；`protected_endpoints_require_token.details.status_codes` 中三个插件的无 token 响应必须都是 `401` 或 `403`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查、存在 warning 检查、使用非 HTTPS 地址、未证明 API token 和签名身份已启用、未证明受保护插件拒绝无 token 访问、未证明审计汇总需要审计身份、未证明历史输出隐藏、未证明输出和审计留存配置有效或未证明原始明细导出已关闭，也会被最终闸门拒绝；`ready_with_warnings` 只能用于排查，修复后需重新冒烟。`platform_readiness.py` 和 `build_release_package.py` 会按最终产物扫描规则拒绝报告中的真实-looking token、API key 或私钥形态。
+归档到平台证据包或最终 release 包前，报告必须是 `overall_status=ready`，`base_url` 必须是绝对 HTTPS 地址且不能包含用户名、密码、查询参数、fragment 或 token，并包含且通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`audit_summary_requires_auditor`、`employment_analyze`、`notice_generate`、`consult_ask`、`protected_endpoints_require_token`、`operational_surfaces_require_token`。其中 `api_status.details.api_auth_enabled` 和 `api_status.details.signed_identity_context_enabled` 必须为 `true`，`api_status.details.historical_outputs_exposed` 必须为 `false`，`api_status.details.output_ttl_hours` 必须在 `1..168`，`api_status.details.audit_retention_days` 必须在 `1..365`，`api_status.details.raw_detail_export_enabled` 必须为 `false`；`audit_summary_requires_auditor.details` 必须证明身份密钥已配置、非审计身份访问 `/audit/summary` 返回 `401/403`、签名审计员访问返回 `200`，且报告只记录聚合字段；`protected_endpoints_require_token.details.status_codes` 中三个插件的无 token 响应必须都是 `401` 或 `403`；`operational_surfaces_require_token.details.status_codes` 中 `/files`、`/docs`、`/redoc`、`/openapi.json` 的无 token 响应必须都是 `401` 或 `403`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查、存在 warning 检查、使用非 HTTPS 地址、未证明 API token 和签名身份已启用、未证明受保护插件或运维/接口文档入口拒绝无 token 访问、未证明审计汇总需要审计身份、未证明历史输出隐藏、未证明输出和审计留存配置有效或未证明原始明细导出已关闭，也会被最终闸门拒绝；`ready_with_warnings` 只能用于排查，修复后需重新冒烟。`platform_readiness.py` 和 `build_release_package.py` 会按最终产物扫描规则拒绝报告中的真实-looking token、API key 或私钥形态。
 
 ## 3. 与平台配置的关系
 
