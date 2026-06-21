@@ -39,6 +39,7 @@
 | `UPLOAD_FILE_MISSING` | 400 | 未收到上传文件 | 请使用 `multipart/form-data` 并传入 `excel_file` |
 | `UPLOAD_EMPTY_FILE` | 400 | 上传文件为空 | 请重新选择 Excel 文件 |
 | `UPLOAD_UNSUPPORTED_FILE_TYPE` | 400 | 文件扩展名不是 `.xlsx` 或 `.xls` | 请上传 Excel 文件 |
+| `UPLOAD_INVALID_EXCEL_CONTENT` | 400 | 文件扩展名正确但内容不是有效 Excel | 请重新导出或上传未损坏的 Excel 文件 |
 | `UPLOAD_FILE_TOO_LARGE` | 413 | 文件超过 `ZHIFUTONG_MAX_UPLOAD_MB` | 请压缩或拆分文件 |
 | `EXCEL_READ_FAILED` | 400 | Pandas 无法读取 Excel | 请确认文件未损坏且格式正确 |
 | `EXCEL_REQUIRED_COLUMNS_MISSING` | 422 | 缺少学院、学历、去向等必要字段 | 请检查表头或使用样例模板 |
@@ -85,6 +86,7 @@
 | --- | --- | --- |
 | `未收到上传文件` | `UPLOAD_FILE_MISSING` | 400 |
 | `文件格式不支持` | `UPLOAD_UNSUPPORTED_FILE_TYPE` | 400 |
+| `文件内容不是有效 Excel` | `UPLOAD_INVALID_EXCEL_CONTENT` | 400 |
 | `上传文件为空` | `UPLOAD_EMPTY_FILE` | 400 |
 | `上传文件过大` | `UPLOAD_FILE_TOO_LARGE` | 413 |
 | `服务处理失败` | `INTERNAL_ERROR` 或更细分业务错误 | 400/500 |
@@ -129,6 +131,7 @@
 
 - `UPLOAD_FILE_MISSING`：提示“请重新上传 Excel 文件”。
 - `UPLOAD_UNSUPPORTED_FILE_TYPE`：提示“仅支持 .xlsx 或 .xls”。
+- `UPLOAD_INVALID_EXCEL_CONTENT`：提示“请确认文件未损坏，且不是伪装成 Excel 的普通文本或脚本文件”。
 - `UPLOAD_FILE_TOO_LARGE`：提示当前大小限制，建议拆分。
 - `EXCEL_REQUIRED_COLUMNS_MISSING`：提示下载或查看样例模板。
 - `DATA_QUALITY_REQUIRED_FIELD_MISSING`：提示表头或必需字段缺失，停止生成简报。

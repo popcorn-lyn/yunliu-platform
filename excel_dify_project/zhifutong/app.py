@@ -77,6 +77,7 @@ from .security import (
     sanitize_dataframe_for_excel,
     summarize_audit_events,
     safe_error_response,
+    validate_excel_file_content,
     validate_upload_filename,
     validate_upload_size,
 )
@@ -608,6 +609,7 @@ async def analyze_excel(
         file_bytes = await upload_file.read()
         audit_metadata["size_bytes"] = len(file_bytes)
         validate_upload_size(file_bytes)
+        validate_excel_file_content(filename, file_bytes)
 
         suffix = Path(filename).suffix.lower()
         engine = "xlrd" if suffix == ".xls" else "openpyxl"

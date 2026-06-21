@@ -7,9 +7,11 @@ import json
 import re
 import secrets
 import mimetypes
+import zipfile
 from collections import Counter
 from hashlib import sha256
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -778,6 +780,27 @@ def validate_upload_size(file_bytes: bytes) -> None:
         raise PublicError(
             f"上传文件过大，当前限制为 {settings.max_upload_size_mb} MB。"
         )
+
+
+def validate_excel_file_content(filename: str, file_bytes: bytes) -> None:
+    suffix = Path(filename).suffix.lower()
+    if suffix == ".xlsx":
+        try:
+            with zipfile.ZipFile(BytesIO(file_bytes)) as workbook:
+                names = set(workbook.namelist())
+        except zipfile.BadZipFile as exc:
+            raise PublicError("文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。") from exc
+        if "[Content_Types].xml" not in names or "xl/workbook.xml" not in names:
+            raise PublicError("文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。")
+        return
+
+    if suffix == ".xls":
+        ole2_header = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+        if not file_bytes.startswith(ole2_header):
+            raise PublicError("文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。")
+        return
+
+    raise PublicError(f"文件格式不支持：{filename}。请上传 .xlsx 或 .xls 文件。")
 
 
 def resolve_output_file(

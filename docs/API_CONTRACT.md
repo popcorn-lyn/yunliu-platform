@@ -612,6 +612,15 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 }
 ```
 
+文件内容不是有效 Excel：
+
+```json
+{
+  "status": "error",
+  "message": "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。"
+}
+```
+
 文件过大：
 
 ```json
@@ -621,7 +630,7 @@ Content-Disposition: attachment; filename="employment_sample_anonymized.xlsx"
 }
 ```
 
-后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_FILE_TOO_LARGE`。
+后续稳定错误码建议分别映射为 `UPLOAD_FILE_MISSING`、`UPLOAD_UNSUPPORTED_FILE_TYPE`、`UPLOAD_INVALID_EXCEL_CONTENT`、`UPLOAD_FILE_TOO_LARGE`。
 
 ## 9. POST /consult/ask
 

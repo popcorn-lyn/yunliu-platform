@@ -233,6 +233,34 @@ def test_brief_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatc
         app_module.GENERATED_FILES.clear()
 
 
+def test_excel_analyze_rejects_disguised_non_excel_upload(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    client = TestClient(app)
+
+    response = client.post(
+        "/excel/analyze",
+        files={
+            "excel_file": (
+                "fake.xlsx",
+                BytesIO(b"not a real workbook"),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 400
+    payload = response.json()
+    assert payload == {
+        "status": "error",
+        "message": "文件内容不是有效 Excel，请上传未损坏的 .xlsx 或 .xls 文件。",
+    }
+    audit_record = latest_audit_event(settings.audit_log_file, "excel.analyze.error")
+    assert audit_record["metadata"]["error_type"] == "PublicError"
+    assert "not a real workbook" not in json.dumps(audit_record, ensure_ascii=False)
+
+
 def test_excel_analyze_response_and_default_workbook_do_not_expose_raw_student_rows(tmp_path, monkeypatch):
     settings = DummySettings(tmp_path)
     monkeypatch.setattr(security, "settings", settings)
