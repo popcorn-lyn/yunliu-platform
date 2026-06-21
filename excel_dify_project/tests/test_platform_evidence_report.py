@@ -29,6 +29,17 @@ def load_report_module():
     return module
 
 
+def git_short_sha() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    return result.stdout.strip()
+
+
 def remote_smoke_payload() -> dict:
     return {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
@@ -57,7 +68,7 @@ def complete_evidence(tmp_path: Path) -> Path:
             "platform_app_id": "app-demo",
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
-            "repo_commit": "abc1234",
+            "repo_commit": git_short_sha(),
         }
     )
     data["security_confirmations"] = {

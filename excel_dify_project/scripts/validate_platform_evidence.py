@@ -7,6 +7,7 @@ import argparse
 import json
 import re
 import struct
+import subprocess
 import sys
 import zlib
 from pathlib import Path
@@ -85,6 +86,7 @@ SCREENSHOT_PLACEHOLDER_MARKERS = (
     b"todo",
 )
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PROJECT_ROOT.parent
 ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 
 if str(PROJECT_ROOT) not in sys.path:
@@ -122,6 +124,18 @@ def resolve_inside_base(base_dir: Path, relative_path: str) -> Path:
     if not resolved_candidate.is_relative_to(resolved_base):
         raise RuntimeError(f"evidence path escapes evidence directory: {relative_path}")
     return resolved_candidate
+
+
+def git_head_commit() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=REPO_ROOT,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def validate_no_sensitive_strings(data: dict[str, Any], errors: list[str]) -> None:
@@ -556,6 +570,11 @@ def validate_agent(data: dict[str, Any], allow_pending: bool, errors: list[str])
     for field in ["configured_by", "configured_at", "repo_commit"]:
         if not allow_pending and not str(agent.get(field, "")).strip():
             errors.append(f"agent.{field} is required for final evidence")
+    repo_commit = str(agent.get("repo_commit", "")).strip()
+    current_commit = git_head_commit()
+    if not allow_pending and repo_commit and current_commit:
+        if len(repo_commit) < 7 or not current_commit.startswith(repo_commit):
+            errors.append("agent.repo_commit must match the current Git HEAD")
 
 
 def validate_security_confirmations(

@@ -58,6 +58,17 @@ def load_evidence_module():
     return module
 
 
+def git_short_sha() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    return result.stdout.strip()
+
+
 def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
     checks = [
         {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
@@ -94,7 +105,7 @@ def complete_evidence(tmp_path: Path) -> Path:
             "platform_app_id": "app-demo",
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
-            "repo_commit": "abc1234",
+            "repo_commit": git_short_sha(),
         }
     )
     data["security_confirmations"] = {
@@ -177,6 +188,18 @@ def test_platform_evidence_rejects_sensitive_notes(tmp_path):
     _, _, errors = validator.validate_platform_evidence(evidence)
 
     assert any("bearer_token" in error for error in errors)
+
+
+def test_platform_evidence_rejects_stale_repo_commit(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    data = json.loads(evidence.read_text(encoding="utf-8"))
+    data["agent"]["repo_commit"] = "0000000"
+    evidence.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+
+    assert "agent.repo_commit must match the current Git HEAD" in errors
 
 
 def test_platform_evidence_rejects_placeholder_screenshot(tmp_path):

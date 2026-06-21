@@ -213,7 +213,7 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
                     "platform_app_id": "app-demo",
                     "configured_by": "team",
                     "configured_at": "2026-06-20T20:00:00+08:00",
-                    "repo_commit": "abc1234",
+                    "repo_commit": release.git_short_sha(),
                 },
                 "configuration_evidence": [
                     {

@@ -37,6 +37,17 @@ def check_by_id(section: dict, check_id: str) -> dict:
     return {check["id"]: check for check in section["checks"]}[check_id]
 
 
+def git_short_sha() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    return result.stdout.strip()
+
+
 def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
     checks = [
         {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
@@ -70,7 +81,7 @@ def complete_evidence(tmp_path: Path) -> Path:
             "platform_app_id": "app-demo",
             "configured_by": "team",
             "configured_at": "2026-06-20T20:00:00+08:00",
-            "repo_commit": "abc1234",
+            "repo_commit": git_short_sha(),
         }
     )
     data["security_confirmations"] = {
