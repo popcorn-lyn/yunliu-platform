@@ -32,6 +32,7 @@ REQUIRED_ACCEPTANCE_CASE_IDS = [
     "team_permission_boundary",
     "remote_plugin_chain_and_final_gate",
 ]
+FAKE_SCREENSHOT = b"\x89PNG\r\n\x1a\n" + b"\x00" * 2048
 
 
 def load_release_module():
@@ -188,7 +189,7 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
     screenshot_dir.mkdir(parents=True)
     evidence_path = evidence_dir / "evidence.json"
     screenshot_path = screenshot_dir / "01_agent_home.png"
-    screenshot_path.write_bytes(b"redacted screenshot placeholder")
+    screenshot_path.write_bytes(FAKE_SCREENSHOT)
     evidence_path.write_text(
         json.dumps(
             {

@@ -71,6 +71,13 @@ TEXT_EVIDENCE_SUFFIXES = {
     ".yml",
     ".log",
 }
+SCREENSHOT_EVIDENCE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
+MIN_SCREENSHOT_BYTES = 1024
+SCREENSHOT_PLACEHOLDER_MARKERS = (
+    b"placeholder",
+    b"redacted screenshot",
+    b"todo",
+)
 
 
 def load_evidence(path: Path) -> dict[str, Any]:
@@ -125,12 +132,52 @@ def should_scan_evidence_text(path: Path) -> bool:
     return path.suffix.lower() in TEXT_EVIDENCE_SUFFIXES
 
 
+def is_screenshot_evidence(relative_path: str, resolved: Path) -> bool:
+    return relative_path.startswith("screenshots/") or resolved.suffix.lower() in SCREENSHOT_EVIDENCE_SUFFIXES
+
+
+def has_supported_image_header(content: bytes) -> bool:
+    return (
+        content.startswith(b"\x89PNG\r\n\x1a\n")
+        or content.startswith(b"\xff\xd8\xff")
+        or (len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP")
+    )
+
+
+def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors: list[str]) -> None:
+    if resolved.suffix.lower() not in SCREENSHOT_EVIDENCE_SUFFIXES:
+        errors.append(f"screenshot evidence file {relative_path} must use PNG, JPEG, or WebP format")
+        return
+
+    try:
+        size = resolved.stat().st_size
+        head = resolved.read_bytes()[:2048]
+    except OSError as exc:
+        errors.append(f"screenshot evidence file {relative_path} cannot be read: {exc}")
+        return
+
+    if size < MIN_SCREENSHOT_BYTES:
+        errors.append(f"screenshot evidence file {relative_path} is too small to prove a real platform screenshot")
+    if not has_supported_image_header(head):
+        errors.append(f"screenshot evidence file {relative_path} does not look like a PNG, JPEG, or WebP image")
+    lowered_head = head.lower()
+    if any(marker in lowered_head for marker in SCREENSHOT_PLACEHOLDER_MARKERS):
+        errors.append(f"screenshot evidence file {relative_path} still looks like a placeholder")
+
+
 def validate_evidence_file_content(
     relative_path: str,
     resolved: Path,
     errors: list[str],
+    require_final_file: bool,
 ) -> None:
-    if not resolved.is_file() or not should_scan_evidence_text(resolved):
+    if not resolved.is_file():
+        return
+
+    if is_screenshot_evidence(relative_path, resolved) and require_final_file:
+        validate_screenshot_evidence_file(relative_path, resolved, errors)
+
+    if not should_scan_evidence_text(resolved):
         return
     try:
         content = resolved.read_text(encoding="utf-8")
@@ -196,7 +243,12 @@ def validate_evidence_files(
         normalized.append(relative_path)
         if (status == "passed" or not allow_pending) and not resolved.is_file():
             errors.append(f"missing evidence file: {relative_path}")
-        validate_evidence_file_content(relative_path, resolved, errors)
+        validate_evidence_file_content(
+            relative_path,
+            resolved,
+            errors,
+            require_final_file=(status == "passed" or not allow_pending),
+        )
     return normalized
 
 

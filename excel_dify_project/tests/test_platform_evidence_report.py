@@ -9,6 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "platform_evidence_report.py"
 TEMPLATE_PATH = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
+FAKE_SCREENSHOT = b"\x89PNG\r\n\x1a\n" + b"\x00" * 2048
 
 
 def load_report_module():
@@ -41,7 +42,10 @@ def complete_evidence(tmp_path: Path) -> Path:
             for relative_path in item["evidence_files"]:
                 path = evidence_dir / relative_path
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(b"redacted screenshot placeholder")
+                if relative_path.startswith("screenshots/"):
+                    path.write_bytes(FAKE_SCREENSHOT)
+                else:
+                    path.write_text('{"status":"ready"}\n', encoding="utf-8")
 
     evidence_path = evidence_dir / "evidence.json"
     evidence_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
