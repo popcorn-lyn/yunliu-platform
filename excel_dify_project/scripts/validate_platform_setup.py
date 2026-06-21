@@ -31,7 +31,7 @@ REQUIRED_ACCEPTANCE_COMMAND_MARKERS = {
     ],
     "evidence_init_command": [
         "init_platform_evidence.py",
-        "--backend-base-url https://your-demo-domain.example",
+        '--backend-base-url "$ZHIFUTONG_BACKEND_BASE_URL"',
     ],
     "evidence_report_command": [
         "platform_evidence_report.py",
@@ -44,7 +44,7 @@ REQUIRED_ACCEPTANCE_COMMAND_MARKERS = {
     ],
     "remote_smoke_command": [
         "remote_platform_smoke.py",
-        "--base-url https://your-demo-domain.example",
+        '--base-url "$ZHIFUTONG_BACKEND_BASE_URL"',
         "--token-env ZHIFUTONG_API_TOKEN",
         "--identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET",
         "--output /tmp/zhifutong_remote_smoke.json",

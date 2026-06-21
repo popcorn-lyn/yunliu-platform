@@ -132,14 +132,15 @@ GitHub Actions 的 `Zhifutong CI` 会调用同一脚本，避免本地和 CI 检
 
 ```bash
 cd excel_dify_project
+export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
 ./scripts/remote_platform_smoke.py \
-  --base-url https://your-demo-domain.example \
+  --base-url "$ZHIFUTONG_BACKEND_BASE_URL" \
   --token-env ZHIFUTONG_API_TOKEN \
   --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET \
   --output /tmp/zhifutong_remote_smoke.json
 ```
 
-上面的 `https://your-demo-domain.example` 只是占位，执行远程冒烟前必须替换为真实 HTTPS 后端地址；占位 `base_url` 会被脚本、证据归档和最终打包拒绝。
+上面的 `ZHIFUTONG_BACKEND_BASE_URL` 必须设置为真实 HTTPS 后端地址；占位 `base_url` 会被脚本、证据归档和最终打包拒绝。
 
 该命令会上传内置脱敏样例并验证 `/api/status`、`/demo/status`、`/audit/events`、`/audit/summary`、`/excel/analyze`、`/notice/generate`、`/consult/ask`、`/files`、`/docs`、`/redoc`、`/openapi.json` 和实际生成文件 `/download/{filename}`；其中 `/api/status` 必须证明 API token 与签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，三个插件、运维/接口文档入口以及生成文件下载入口无 token 访问必须返回 401/403，审计明细必须拒绝非审计身份且允许签名审计员读取脱敏明细，审计汇总必须拒绝非审计身份且允许签名审计员读取聚合统计。报告不会输出 API token、身份密钥、签名 header 或审计事件正文。
 

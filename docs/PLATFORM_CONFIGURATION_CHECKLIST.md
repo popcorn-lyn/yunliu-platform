@@ -6,7 +6,7 @@
 
 - [ ] 确认平台账号可以进入智能体搭建页面。
 - [ ] 确认本团队成员名单，参赛期间模块权限只开放给团队成员。
-- [ ] 准备平台可访问的 HTTPS 后端 API 地址，例如 `https://your-demo-domain.example`；该地址后续必须写入 `agent.backend_base_url`，并与远程冒烟报告 `base_url` 一致。
+- [ ] 准备平台可访问的真实 HTTPS 后端 API 地址，并在运行证据初始化和远程冒烟前导出为 `ZHIFUTONG_BACKEND_BASE_URL`；该地址后续必须写入 `agent.backend_base_url`，并与远程冒烟报告 `base_url` 一致。
 - [ ] 准备 API token，真实 token 不写入仓库、不写入截图。
 - [ ] 确认是否接入平台/学校身份网关；如需按角色、学院或资源范围授权，先阅读 `docs/PLATFORM_IDENTITY_GATEWAY.md` 并校验 `docs/platform/identity_gateway_contract.json`。
 - [ ] 准备脱敏就业 Excel 样例。

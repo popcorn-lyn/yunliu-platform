@@ -136,6 +136,24 @@ def test_init_platform_evidence_rejects_unsafe_backend_base_url(tmp_path):
     assert not output.exists()
 
 
+def test_init_platform_evidence_rejects_placeholder_backend_base_url(tmp_path):
+    init = load_init_module()
+    output = tmp_path / "platform_evidence" / "evidence.json"
+
+    try:
+        init.init_evidence_package(
+            output,
+            backend_base_url="https://your-demo-domain.example",
+            repo_commit="abc1234",
+        )
+    except ValueError as exc:
+        assert "real backend URL, not a placeholder" in str(exc)
+    else:
+        raise AssertionError("backend_base_url must not be a placeholder")
+
+    assert not output.exists()
+
+
 def test_init_platform_evidence_rejects_future_configured_at(tmp_path):
     init = load_init_module()
     output = tmp_path / "platform_evidence" / "evidence.json"

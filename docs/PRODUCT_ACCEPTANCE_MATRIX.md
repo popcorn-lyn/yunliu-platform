@@ -52,9 +52,10 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
+export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
 ./scripts/validate_product_acceptance_matrix.py
-./scripts/init_platform_evidence.py --backend-base-url https://your-demo-domain.example
-./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json
+./scripts/init_platform_evidence.py --backend-base-url "$ZHIFUTONG_BACKEND_BASE_URL"
+./scripts/remote_platform_smoke.py --base-url "$ZHIFUTONG_BACKEND_BASE_URL" --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json
 ./scripts/record_remote_smoke_evidence.py --evidence ../platform_evidence/evidence.json --remote-smoke /tmp/zhifutong_remote_smoke.json --force
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md --fail-on-incomplete
 ./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json

@@ -67,7 +67,8 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
-./scripts/init_platform_evidence.py --backend-base-url https://your-demo-domain.example
+export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
+./scripts/init_platform_evidence.py --backend-base-url "$ZHIFUTONG_BACKEND_BASE_URL"
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ```
 
@@ -75,7 +76,7 @@ cd excel_dify_project
 
 ```bash
 ./scripts/remote_platform_smoke.py \
-  --base-url https://your-demo-domain.example \
+  --base-url "$ZHIFUTONG_BACKEND_BASE_URL" \
   --token-env ZHIFUTONG_API_TOKEN \
   --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET \
   --output /tmp/zhifutong_remote_smoke.json

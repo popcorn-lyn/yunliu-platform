@@ -18,6 +18,7 @@ REPO_ROOT = PROJECT_ROOT.parent
 DEFAULT_TEMPLATE = REPO_ROOT / "docs" / "platform" / "evidence_template.json"
 DEFAULT_OUTPUT = REPO_ROOT / "platform_evidence" / "evidence.json"
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
+PLACEHOLDER_BACKEND_BASE_URL_MARKERS = ("example", "placeholder", "replace")
 
 
 def git_short_sha() -> str:
@@ -68,6 +69,12 @@ def validate_backend_base_url(value: str) -> None:
         raise ValueError("backend_base_url must be an absolute HTTPS URL")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("backend_base_url must not contain credentials, query strings, or fragments")
+    host = (parsed.hostname or "").lower()
+    placeholder_scope = f"{host}{parsed.path}".lower()
+    if host.startswith("your-") or any(
+        marker in placeholder_scope for marker in PLACEHOLDER_BACKEND_BASE_URL_MARKERS
+    ):
+        raise ValueError("backend_base_url must be a real backend URL, not a placeholder")
 
 
 def build_screenshot_manifest(data: dict[str, Any], evidence_path: Path) -> str:

@@ -82,7 +82,7 @@ def test_platform_plugin_manifest_is_linked_from_delivery_docs():
         assert "docs/platform/openapi.json" in doc
 
     assert "agent.backend_base_url" in config_doc
-    assert "https://your-demo-domain.example" in config_doc
+    assert "ZHIFUTONG_BACKEND_BASE_URL" in config_doc
     assert "http://127.0.0.1:8010" not in config_doc
 
 

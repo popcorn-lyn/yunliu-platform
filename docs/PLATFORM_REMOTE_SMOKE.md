@@ -6,14 +6,15 @@
 
 ```bash
 cd excel_dify_project
+export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
 ./scripts/remote_platform_smoke.py \
-  --base-url https://your-demo-domain.example \
+  --base-url "$ZHIFUTONG_BACKEND_BASE_URL" \
   --token-env ZHIFUTONG_API_TOKEN \
   --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET \
   --output /tmp/zhifutong_remote_smoke.json
 ```
 
-`https://your-demo-domain.example` 只是模板占位，运行前必须替换为平台可访问的真实 HTTPS 后端地址；脚本、证据归档和最终打包都会拒绝 `example`、`placeholder`、`replace`、`your-*` 这类占位 `base_url`。
+`ZHIFUTONG_BACKEND_BASE_URL` 必须设置为平台可访问的真实 HTTPS 后端地址；脚本、证据归档和最终打包都会拒绝 `example`、`placeholder`、`replace`、`your-*` 这类占位 `base_url`。
 
 脚本默认从 `ZHIFUTONG_API_TOKEN` 环境变量读取 API token，并从 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 读取签名身份密钥，用于生成一次短期审计员身份 header；如需使用其他环境变量，分别传入 `--token-env <ENV_NAME>` 和 `--identity-secret-env <ENV_NAME>`。不要把真实 token、身份密钥或签名 header 写进命令行参数、文档或截图。
 

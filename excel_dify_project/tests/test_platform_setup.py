@@ -45,8 +45,8 @@ def test_platform_setup_references_manifest_plugins_and_code_blocks():
     assert plugin_ids == {"employment_analyze", "notice_generate", "consult_ask"}
     assert intent_plugin_ids <= plugin_ids
     assert intent_code_blocks <= code_block_ids
-    assert "--backend-base-url https://your-demo-domain.example" in acceptance["evidence_init_command"]
-    assert "--base-url https://your-demo-domain.example" in acceptance["remote_smoke_command"]
+    assert '--backend-base-url "$ZHIFUTONG_BACKEND_BASE_URL"' in acceptance["evidence_init_command"]
+    assert '--base-url "$ZHIFUTONG_BACKEND_BASE_URL"' in acceptance["remote_smoke_command"]
     assert "record_remote_smoke_evidence.py" in acceptance["remote_smoke_evidence_command"]
     assert "--require-clean" in acceptance["final_readiness_command"]
     assert "final_product_gate.py" in acceptance["final_gate_command"]
@@ -87,7 +87,7 @@ def test_platform_setup_rejects_incomplete_acceptance_commands(tmp_path):
     setup = load_setup_module()
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     config["acceptance"]["remote_smoke_command"] = (
-        "cd excel_dify_project && ./scripts/remote_platform_smoke.py --base-url https://your-demo-domain.example"
+        'cd excel_dify_project && ./scripts/remote_platform_smoke.py --base-url "$ZHIFUTONG_BACKEND_BASE_URL"'
     )
     bad_config = tmp_path / "bad_app_config.json"
     bad_config.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
