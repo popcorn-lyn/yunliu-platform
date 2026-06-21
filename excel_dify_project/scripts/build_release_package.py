@@ -58,11 +58,18 @@ OPERATIONAL_SURFACE_IDS = {
 
 
 def is_placeholder_remote_base_url(base_url: str) -> bool:
-    parsed_url = urlparse(base_url.strip())
+    text = base_url.strip()
+    parsed_url = urlparse(text)
     host = (parsed_url.hostname or "").lower()
     placeholder_scope = f"{host}{parsed_url.path}".lower()
-    return host.startswith("your-") or any(
-        marker in placeholder_scope for marker in PLACEHOLDER_REMOTE_BASE_URL_MARKERS
+    return (
+        "<" in text
+        or ">" in text
+        or any(ord(char) > 127 for char in host)
+        or host.startswith("your-")
+        or any(
+            marker in placeholder_scope for marker in PLACEHOLDER_REMOTE_BASE_URL_MARKERS
+        )
     )
 
 

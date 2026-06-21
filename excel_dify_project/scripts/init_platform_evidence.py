@@ -71,8 +71,14 @@ def validate_backend_base_url(value: str) -> None:
         raise ValueError("backend_base_url must not contain credentials, query strings, or fragments")
     host = (parsed.hostname or "").lower()
     placeholder_scope = f"{host}{parsed.path}".lower()
-    if host.startswith("your-") or any(
-        marker in placeholder_scope for marker in PLACEHOLDER_BACKEND_BASE_URL_MARKERS
+    if (
+        "<" in text
+        or ">" in text
+        or any(ord(char) > 127 for char in host)
+        or host.startswith("your-")
+        or any(
+            marker in placeholder_scope for marker in PLACEHOLDER_BACKEND_BASE_URL_MARKERS
+        )
     ):
         raise ValueError("backend_base_url must be a real backend URL, not a placeholder")
 

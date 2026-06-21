@@ -215,7 +215,16 @@ def validate_backend_base_url(backend_base_url: Any, allow_pending: bool, errors
         errors.append("agent.backend_base_url must be an absolute HTTPS URL")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         errors.append("agent.backend_base_url must not contain credentials, query strings, or fragments")
-    if not allow_pending and is_placeholder_text(text):
+    host = (parsed.hostname or "").lower()
+    if (
+        not allow_pending
+        and (
+            is_placeholder_text(text)
+            or "<" in text
+            or ">" in text
+            or any(ord(char) > 127 for char in host)
+        )
+    ):
         errors.append("agent.backend_base_url must be a real backend URL, not a placeholder")
 
 

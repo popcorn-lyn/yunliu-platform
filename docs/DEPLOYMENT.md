@@ -132,7 +132,7 @@ GitHub Actions 的 `Zhifutong CI` 会调用同一脚本，避免本地和 CI 检
 
 ```bash
 cd excel_dify_project
-export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
+export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 ./scripts/remote_platform_smoke.py \
   --base-url "$ZHIFUTONG_BACKEND_BASE_URL" \
   --token-env ZHIFUTONG_API_TOKEN \

@@ -14,7 +14,7 @@ docs/platform/evidence_template.json
 
 ```bash
 cd excel_dify_project
-export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
+export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 ./scripts/init_platform_evidence.py \
   --backend-base-url "$ZHIFUTONG_BACKEND_BASE_URL"
 ```

@@ -67,7 +67,7 @@ cd excel_dify_project
 
 ```bash
 cd excel_dify_project
-export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
+export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 ./scripts/init_platform_evidence.py --backend-base-url "$ZHIFUTONG_BACKEND_BASE_URL"
 ./scripts/platform_evidence_report.py --evidence ../platform_evidence/evidence.json --output /tmp/zhifutong_platform_evidence_gap_report.md
 ```

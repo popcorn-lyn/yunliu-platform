@@ -96,8 +96,12 @@ def normalize_base_url(base_url: str) -> str:
         raise ValueError("base URL must not contain credentials, query strings, fragments, or tokens")
     host = (parsed.hostname or "").lower()
     placeholder_scope = f"{host}{parsed.path}".lower()
-    if host.startswith("your-") or any(
-        marker in placeholder_scope for marker in PLACEHOLDER_BASE_URL_MARKERS
+    if (
+        "<" in cleaned
+        or ">" in cleaned
+        or any(ord(char) > 127 for char in host)
+        or host.startswith("your-")
+        or any(marker in placeholder_scope for marker in PLACEHOLDER_BASE_URL_MARKERS)
     ):
         raise ValueError("base URL must be a real deployed backend URL, not a placeholder")
     return cleaned.rstrip("/")

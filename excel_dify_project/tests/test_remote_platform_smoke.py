@@ -984,6 +984,17 @@ def test_remote_platform_smoke_rejects_placeholder_base_url():
         raise AssertionError("placeholder base URLs must be rejected")
 
 
+def test_remote_platform_smoke_rejects_non_ascii_placeholder_base_url():
+    smoke = load_smoke_module()
+
+    try:
+        smoke.normalize_base_url("https://\u771f\u5b9e\u540e\u7aef\u57df\u540d")
+    except ValueError as exc:
+        assert "real deployed backend URL" in str(exc)
+    else:
+        raise AssertionError("non-ASCII template base URLs must be rejected")
+
+
 def test_remote_platform_smoke_normalizes_whitespace_and_trailing_slash():
     smoke = load_smoke_module()
 

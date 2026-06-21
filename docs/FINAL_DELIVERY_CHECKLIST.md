@@ -148,7 +148,7 @@ cd excel_dify_project
 ./scripts/validate_knowledge_base_manifest.py
 ./scripts/validate_dify_workflow_blueprint.py
 ./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
-export ZHIFUTONG_BACKEND_BASE_URL="https://真实后端域名"
+export ZHIFUTONG_BACKEND_BASE_URL="<https-backend-url>"
 ./scripts/remote_platform_smoke.py --base-url "$ZHIFUTONG_BACKEND_BASE_URL" --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json
 ./scripts/build_release_package.py
 docker compose config

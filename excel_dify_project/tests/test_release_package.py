@@ -526,6 +526,21 @@ def test_release_package_rejects_placeholder_remote_smoke_base_url(tmp_path):
         raise AssertionError("remote smoke reports must not package placeholder base_url values")
 
 
+def test_release_package_rejects_non_ascii_remote_smoke_base_url(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://\u771f\u5b9e\u540e\u7aef\u57df\u540d"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "real backend URL, not a placeholder" in str(exc)
+    else:
+        raise AssertionError("remote smoke reports must reject non-ASCII placeholder hosts")
+
+
 def test_release_package_rejects_remote_smoke_base_url_credentials(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path)
