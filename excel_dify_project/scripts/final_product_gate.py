@@ -152,6 +152,27 @@ def load_release_metadata(release_package: str) -> dict[str, Any]:
     return metadata
 
 
+def count_list(value: Any) -> int:
+    return len(value) if isinstance(value, list) else 0
+
+
+def release_metadata_summary(metadata: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "schema_version": str(metadata.get("schema_version", "")),
+        "package_name": str(metadata.get("package_name", "")),
+        "version": str(metadata.get("version", "")),
+        "git_commit": str(metadata.get("git_commit", "")),
+        "generated_at": str(metadata.get("generated_at", "")),
+        "file_count": metadata.get("file_count") if isinstance(metadata.get("file_count"), int) else None,
+        "file_hash_count": count_list(metadata.get("files")),
+        "platform_evidence_included": metadata.get("platform_evidence_included") is True,
+        "platform_evidence_file_count": count_list(metadata.get("platform_evidence_files")),
+        "remote_smoke_included": metadata.get("remote_smoke_included") is True,
+        "remote_smoke_file": str(metadata.get("remote_smoke_file", "")),
+        "remote_smoke_sha256": str(metadata.get("remote_smoke_sha256", "")),
+    }
+
+
 def release_commit_alignment_step(
     release_package: str,
     readiness_report: dict[str, Any] | None,
@@ -276,6 +297,7 @@ def finalize_report_for_output(
             "readiness_overall_status": report.get("readiness_overall_status", ""),
             "release_package": "",
             "release_package_sha256": "",
+            "release_metadata": {},
             "steps": safe_steps,
         }
     return report
@@ -295,6 +317,7 @@ def run_final_product_gate(
     readiness_report: dict[str, Any] | None = None
     release_package = ""
     release_package_sha256 = ""
+    release_metadata: dict[str, Any] = {}
 
     if not skip_check:
         steps.append(
@@ -371,10 +394,21 @@ def run_final_product_gate(
                 ).strip()
                 release_package = ""
             else:
-                package_step["details"] = {
-                    "release_package": release_package,
-                    "release_package_sha256": release_package_sha256,
-                }
+                try:
+                    release_metadata = release_metadata_summary(load_release_metadata(release_package))
+                except Exception as exc:
+                    package_step["status"] = "fail"
+                    package_step["stderr_tail"] = (
+                        package_step["stderr_tail"] + f"\nrelease metadata summary error: {exc}"
+                    ).strip()
+                    release_package = ""
+                    release_package_sha256 = ""
+                else:
+                    package_step["details"] = {
+                        "release_package": release_package,
+                        "release_package_sha256": release_package_sha256,
+                        "release_metadata": release_metadata,
+                    }
         elif package_step["status"] == "pass":
             package_step["status"] = "fail"
             package_step["stderr_tail"] = (
@@ -430,6 +464,7 @@ def run_final_product_gate(
         "readiness_overall_status": readiness_report.get("overall_status") if readiness_report else "",
         "release_package": release_package,
         "release_package_sha256": release_package_sha256,
+        "release_metadata": release_metadata,
         "steps": steps,
     }
     report = finalize_report_for_output(report, readiness_report)

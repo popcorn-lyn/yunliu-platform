@@ -82,7 +82,20 @@ class FakeRunner:
                     json.dumps(
                         {
                             "schema_version": "zhifutong.release_contents.v1",
+                            "package_name": "zhifutong-platform-agent",
+                            "version": "2026.06",
                             "git_commit": self.release_git_commit,
+                            "generated_at": "2026-06-21T00:00:00+00:00",
+                            "file_count": 131,
+                            "files": [{"path": "README.md", "sha256": "a" * 64}],
+                            "platform_evidence_included": True,
+                            "platform_evidence_files": [
+                                "evidence.json",
+                                "reports/remote_smoke.json",
+                            ],
+                            "remote_smoke_included": True,
+                            "remote_smoke_file": "remote_smoke.json",
+                            "remote_smoke_sha256": "b" * 64,
                         },
                         ensure_ascii=False,
                     ),
@@ -127,10 +140,26 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
     assert report["steps"][-1]["status"] == "pass"
     assert report["release_package"] == str(runner.release_path)
     expected_sha = hashlib.sha256(runner.release_path.read_bytes()).hexdigest()
+    expected_metadata = {
+        "schema_version": "zhifutong.release_contents.v1",
+        "package_name": "zhifutong-platform-agent",
+        "version": "2026.06",
+        "git_commit": "abc1234",
+        "generated_at": "2026-06-21T00:00:00+00:00",
+        "file_count": 131,
+        "file_hash_count": 1,
+        "platform_evidence_included": True,
+        "platform_evidence_file_count": 2,
+        "remote_smoke_included": True,
+        "remote_smoke_file": "remote_smoke.json",
+        "remote_smoke_sha256": "b" * 64,
+    }
     assert report["release_package_sha256"] == expected_sha
+    assert report["release_metadata"] == expected_metadata
     assert report["steps"][2]["details"] == {
         "release_package": str(runner.release_path),
         "release_package_sha256": expected_sha,
+        "release_metadata": expected_metadata,
     }
     assert gate_output.is_file()
     assert "--require-remote-smoke" in " ".join(runner.commands[1])
