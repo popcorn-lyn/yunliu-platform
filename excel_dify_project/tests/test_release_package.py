@@ -652,6 +652,39 @@ def test_release_package_rejects_remote_smoke_with_unprotected_download_endpoint
         raise AssertionError("final remote smoke reports must prove downloads reject missing tokens")
 
 
+def test_release_package_rejects_remote_smoke_with_unsafe_download_path(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    for check_id in ("download_endpoint_requires_token", "download_endpoint_allows_token"):
+        download = next(item for item in data["checks"] if item["id"] == check_id)
+        download["details"]["download_path"] = "/download/safe.xlsx?api_token=secret"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "must include a safe /download/ path" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must reject credential-bearing download paths")
+
+
+def test_release_package_rejects_remote_smoke_with_mismatched_download_paths(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    download = next(item for item in data["checks"] if item["id"] == "download_endpoint_allows_token")
+    download["details"]["download_path"] = "/download/other.xlsx"
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "download checks must use the same generated file path" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must use the same download path for both checks")
+
+
 def test_release_package_rejects_remote_smoke_with_invalid_token_download(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path)

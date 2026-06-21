@@ -271,11 +271,22 @@ def remote_smoke_download_endpoint_errors(download_check: dict) -> list[str]:
 
     errors: list[str] = []
     download_path = details.get("download_path")
-    if not isinstance(download_path, str) or not download_path.startswith("/download/"):
-        errors.append("remote smoke download endpoint must include a /download/ path")
+    if not safe_remote_smoke_download_path(download_path):
+        errors.append("remote smoke download endpoint must include a safe /download/ path")
     if details.get("status_code") not in {401, 403}:
         errors.append("remote smoke download endpoint must reject missing token")
     return errors
+
+
+def safe_remote_smoke_download_path(download_path: object) -> str:
+    if not isinstance(download_path, str) or not download_path.strip():
+        return ""
+    parsed = urlparse(download_path.strip())
+    if parsed.scheme or parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        return ""
+    if not parsed.path.startswith("/download/"):
+        return ""
+    return parsed.path
 
 
 def remote_smoke_download_access_errors(download_check: dict) -> list[str]:
@@ -285,8 +296,8 @@ def remote_smoke_download_access_errors(download_check: dict) -> list[str]:
 
     errors: list[str] = []
     download_path = details.get("download_path")
-    if not isinstance(download_path, str) or not download_path.startswith("/download/"):
-        errors.append("remote smoke download access must include a /download/ path")
+    if not safe_remote_smoke_download_path(download_path):
+        errors.append("remote smoke download access must include a safe /download/ path")
     if details.get("status_code") != 200:
         errors.append("remote smoke download access must return HTTP 200 with token")
     byte_count = details.get("byte_count")
@@ -299,6 +310,18 @@ def remote_smoke_download_access_errors(download_check: dict) -> list[str]:
     if details.get("xlsx_zip_header") is not True:
         errors.append("remote smoke download access must return a valid xlsx zip payload")
     return errors
+
+
+def remote_smoke_download_consistency_errors(endpoint_check: dict, access_check: dict) -> list[str]:
+    endpoint_details = endpoint_check.get("details")
+    access_details = access_check.get("details")
+    if not isinstance(endpoint_details, dict) or not isinstance(access_details, dict):
+        return []
+    endpoint_path = safe_remote_smoke_download_path(endpoint_details.get("download_path"))
+    access_path = safe_remote_smoke_download_path(access_details.get("download_path"))
+    if endpoint_path and access_path and endpoint_path != access_path:
+        return ["remote smoke download checks must use the same generated file path"]
+    return []
 
 
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -504,6 +527,12 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if download_access_errors:
         raise RuntimeError("; ".join(download_access_errors))
+    download_consistency_errors = remote_smoke_download_consistency_errors(
+        check_by_id.get("download_endpoint_requires_token", {}),
+        check_by_id.get("download_endpoint_allows_token", {}),
+    )
+    if download_consistency_errors:
+        raise RuntimeError("; ".join(download_consistency_errors))
     audit_summary_errors = remote_smoke_audit_summary_errors(
         check_by_id.get("audit_summary_requires_auditor", {})
     )

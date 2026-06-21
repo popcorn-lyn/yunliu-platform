@@ -718,6 +718,7 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         remote_smoke_api_status_errors,
         remote_smoke_consult_sensitive_redaction_errors,
         remote_smoke_download_access_errors,
+        remote_smoke_download_consistency_errors,
         remote_smoke_download_endpoint_errors,
         remote_smoke_notice_sensitive_redaction_errors,
         remote_smoke_operational_surface_errors,
@@ -794,6 +795,13 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.extend(remote_smoke_download_endpoint_errors(check_by_id["download_endpoint_requires_token"]))
     if "download_endpoint_allows_token" in check_by_id:
         errors.extend(remote_smoke_download_access_errors(check_by_id["download_endpoint_allows_token"]))
+    if "download_endpoint_requires_token" in check_by_id and "download_endpoint_allows_token" in check_by_id:
+        errors.extend(
+            remote_smoke_download_consistency_errors(
+                check_by_id["download_endpoint_requires_token"],
+                check_by_id["download_endpoint_allows_token"],
+            )
+        )
     if "audit_events_requires_auditor" in check_by_id:
         errors.extend(remote_smoke_audit_events_errors(check_by_id["audit_events_requires_auditor"]))
     if "audit_summary_requires_auditor" in check_by_id:
