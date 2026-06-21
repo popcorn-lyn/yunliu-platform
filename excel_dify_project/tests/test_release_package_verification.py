@@ -158,7 +158,35 @@ def test_release_package_verification_rejects_symlink_zip_entries(tmp_path):
     findings = verifier.verify_release_package(release_zip)
 
     assert any(
-        finding.source.endswith("README.md") and "must not be a symlink" in finding.message
+        finding.source.endswith("README.md") and "not a symlink" in finding.message
+        for finding in findings
+    )
+
+
+def test_release_package_verification_rejects_non_regular_zip_entries(tmp_path):
+    verifier = load_verify_module()
+    root = "zhifutong-platform-agent/"
+    payload = b"pipe placeholder"
+    release_zip = tmp_path / "fifo-release.zip"
+    metadata = minimal_metadata(
+        files=[
+            {
+                "path": "README.md",
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }
+        ]
+    )
+    fifo_info = zipfile.ZipInfo(root + "README.md")
+    fifo_info.external_attr = (stat.S_IFIFO | 0o644) << 16
+
+    with zipfile.ZipFile(release_zip, "w") as archive:
+        archive.writestr(fifo_info, payload)
+        archive.writestr(root + "RELEASE_CONTENTS.json", json.dumps(metadata, ensure_ascii=False, indent=2))
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        finding.source.endswith("README.md") and "regular file" in finding.message
         for finding in findings
     )
 

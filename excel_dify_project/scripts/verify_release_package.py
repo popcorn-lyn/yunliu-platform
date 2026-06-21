@@ -68,9 +68,14 @@ def is_safe_relative_zip_path(value: str) -> bool:
     return True
 
 
-def is_symlink_entry(info: zipfile.ZipInfo) -> bool:
+def release_entry_type_error(info: zipfile.ZipInfo) -> str:
     unix_mode = info.external_attr >> 16
-    return stat.S_ISLNK(unix_mode)
+    file_type = stat.S_IFMT(unix_mode)
+    if file_type == 0 or stat.S_ISREG(unix_mode):
+        return ""
+    if stat.S_ISLNK(unix_mode):
+        return "release entry must be a regular file, not a symlink"
+    return "release entry must be a regular file"
 
 
 def release_metadata_entries(names: list[str]) -> list[str]:
@@ -337,8 +342,9 @@ def verify_release_package(path: Path) -> list[Finding]:
             if not is_safe_relative_zip_path(name):
                 findings.append(Finding(name, "release entry path must be safe and relative"))
         for info in archive_entries:
-            if is_symlink_entry(info):
-                findings.append(Finding(info.filename, "release entry must not be a symlink"))
+            entry_type_error = release_entry_type_error(info)
+            if entry_type_error:
+                findings.append(Finding(info.filename, entry_type_error))
         expected_names = set(expected) | {metadata_name}
         missing = sorted(expected_names - archive_names)
         extra = sorted(archive_names - expected_names)
