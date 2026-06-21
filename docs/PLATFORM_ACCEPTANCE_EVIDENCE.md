@@ -96,6 +96,7 @@ cd excel_dify_project
 ```
 
 打包脚本只会收录 `evidence.json` 中引用的证据文件，不会把整个目录无差别塞进压缩包。
+如果 `evidence.json` 引用了 `reports/remote_smoke.json`，`--remote-smoke` 必须传入同一份报告；打包脚本会比对 sha256，防止证据包和最终归档的远程冒烟报告不一致。
 
 ## 5. 与培训材料的对应关系
 

@@ -272,6 +272,49 @@ def test_release_package_can_attach_validated_platform_evidence(tmp_path):
         assert all(item["sha256"] for item in metadata["platform_evidence_file_hashes"])
 
 
+def test_release_package_requires_remote_smoke_when_evidence_references_archived_report(tmp_path):
+    release = load_release_module()
+    archived_report = remote_smoke_report(tmp_path)
+    evidence_files = [
+        (tmp_path / "evidence.json", "evidence.json"),
+        (archived_report, "reports/remote_smoke.json"),
+    ]
+    (tmp_path / "evidence.json").write_text("{}", encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_attachment(evidence_files, None)
+    except RuntimeError as exc:
+        assert "pass the same report via --remote-smoke" in str(exc)
+    else:
+        raise AssertionError("archived remote smoke evidence must require --remote-smoke")
+
+
+def test_release_package_rejects_mismatched_archived_remote_smoke(tmp_path):
+    release = load_release_module()
+    archived_dir = tmp_path / "archived"
+    supplied_dir = tmp_path / "supplied"
+    archived_dir.mkdir()
+    supplied_dir.mkdir()
+    archived_report = remote_smoke_report(archived_dir)
+    supplied_report = remote_smoke_report(supplied_dir)
+    data = json.loads(supplied_report.read_text(encoding="utf-8"))
+    data["base_url"] = "https://different.example.edu"
+    supplied_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    evidence_files = [
+        (tmp_path / "evidence.json", "evidence.json"),
+        (archived_report, "reports/remote_smoke.json"),
+    ]
+    remote_smoke_file = release.validate_remote_smoke_report(supplied_report)
+
+    try:
+        release.validate_remote_smoke_attachment(evidence_files, remote_smoke_file)
+    except RuntimeError as exc:
+        assert "must match platform evidence reports/remote_smoke.json" in str(exc)
+    else:
+        raise AssertionError("mismatched archived and supplied remote smoke reports must not be packaged")
+
+
 def test_release_package_rejects_failed_remote_smoke(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path, overall_status="failed")

@@ -27,7 +27,7 @@
 - 最终闸门会自动运行 `verify_final_artifacts.py`，确认 zip、证据和远程冒烟报告中没有真实 token/secret 泄露。
 - 最终闸门会自动运行 `verify_release_package.py`，确认 zip 内文件清单和 sha256 与 `RELEASE_CONTENTS.json` 一致。
 - 如需要提交压缩包，执行 `./scripts/build_release_package.py`，并确认 `release/` 下生成的包不含原始 `咨询/`、`简报/` 或本地运行产物。
-- 如需要提交平台截图证据和远程冒烟报告，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，校验证据 JSON、文本证据内容、证据文件路径和截图文件形态，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json` 打包。
+- 如需要提交平台截图证据和远程冒烟报告，先执行 `./scripts/validate_platform_evidence.py ../platform_evidence/evidence.json`，校验证据 JSON、文本证据内容、证据文件路径和截图文件形态，再用 `./scripts/build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json` 打包；`--remote-smoke` 必须与证据包内 `reports/remote_smoke.json` 是同一份报告。
 - 如使用 GitHub Actions，确认 `Zhifutong CI` 在目标分支通过。
 - 保留 `main.py`、`mainback.py` 兼容入口，核心实现位于 `excel_dify_project/zhifutong/`。
 

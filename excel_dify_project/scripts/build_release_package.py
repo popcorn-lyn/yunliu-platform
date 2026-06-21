@@ -22,6 +22,7 @@ DEFAULT_MANIFEST = REPO_ROOT / "docs" / "release_manifest.json"
 DEFAULT_RELEASE_DIR = REPO_ROOT / "release"
 EVIDENCE_VALIDATOR = PROJECT_ROOT / "scripts" / "validate_platform_evidence.py"
 REMOTE_SMOKE_SCHEMA = "zhifutong.remote_platform_smoke.v1"
+ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
 REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "healthz",
     "readyz",
@@ -221,6 +222,33 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     return path, "remote_smoke.json"
 
 
+def archived_remote_smoke_file(evidence_files: list[tuple[Path, str]]) -> tuple[Path, str] | None:
+    for source_path, relative_path in evidence_files:
+        if relative_path == ARCHIVED_REMOTE_SMOKE:
+            return source_path, relative_path
+    return None
+
+
+def validate_remote_smoke_attachment(
+    evidence_files: list[tuple[Path, str]],
+    remote_smoke_file: tuple[Path, str] | None,
+) -> None:
+    archived = archived_remote_smoke_file(evidence_files)
+    if not archived:
+        return
+    if remote_smoke_file is None:
+        raise RuntimeError(
+            f"platform evidence references {ARCHIVED_REMOTE_SMOKE}; pass the same report via --remote-smoke"
+        )
+
+    archived_sha = file_sha256(archived[0])
+    remote_sha = file_sha256(remote_smoke_file[0])
+    if archived_sha != remote_sha:
+        raise RuntimeError(
+            f"--remote-smoke must match platform evidence {ARCHIVED_REMOTE_SMOKE}"
+        )
+
+
 def build_package_metadata(
     manifest: dict,
     files: list[str],
@@ -269,6 +297,7 @@ def build_release_zip(
 ) -> Path:
     package_root = f"{manifest['package_name']}/"
     evidence_files = evidence_files or []
+    validate_remote_smoke_attachment(evidence_files, remote_smoke_file)
     metadata = build_package_metadata(
         manifest,
         files,
@@ -338,6 +367,7 @@ def main() -> int:
             evidence_files = collect_platform_evidence_files(evidence_path)
         if args.remote_smoke:
             remote_smoke_file = validate_remote_smoke_report(args.remote_smoke)
+        validate_remote_smoke_attachment(evidence_files, remote_smoke_file)
         if args.dry_run:
             print(f"Release package dry run: {len(files)} files selected.")
             for path in files:
