@@ -180,6 +180,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
             "status": "pass",
             "details": {
                 "api_auth_enabled": True,
+                "signed_identity_context_enabled": True,
                 "historical_outputs_exposed": False,
                 "output_ttl_hours": 24,
                 "audit_retention_days": 30,
@@ -187,6 +188,26 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
             },
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {
+            "id": "audit_summary_requires_auditor",
+            "label": "/audit/summary 审计汇总需审计身份",
+            "status": "pass",
+            "details": {
+                "identity_secret_configured": True,
+                "non_auditor_status_code": 403,
+                "auditor_status_code": 200,
+                "window_days": 7,
+                "total_events": 3,
+                "aggregate_fields": [
+                    "by_event",
+                    "by_status_code",
+                    "by_actor",
+                    "by_role",
+                    "top_paths",
+                    "denied_events",
+                ],
+            },
+        },
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
@@ -206,7 +227,7 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
     if overall_status == "failed":
-        checks[6]["status"] = "fail"
+        next(item for item in checks if item["id"] == "employment_analyze")["status"] = "fail"
     report = {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
@@ -424,6 +445,22 @@ def test_release_package_rejects_remote_smoke_without_api_auth(tmp_path):
         raise AssertionError("final remote smoke reports must prove API token auth is enabled")
 
 
+def test_release_package_rejects_remote_smoke_without_signed_identity(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    api_status = next(item for item in data["checks"] if item["id"] == "api_status")
+    api_status["details"]["signed_identity_context_enabled"] = False
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "signed identity context is enabled" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove signed identity context is enabled")
+
+
 def test_release_package_rejects_remote_smoke_with_historical_outputs(tmp_path):
     release = load_release_module()
     report = remote_smoke_report(tmp_path)
@@ -487,6 +524,22 @@ def test_release_package_rejects_remote_smoke_with_unprotected_plugin(tmp_path):
         assert "notice_generate" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove protected plugins reject missing tokens")
+
+
+def test_release_package_rejects_remote_smoke_with_unprotected_audit_summary(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    audit = next(item for item in data["checks"] if item["id"] == "audit_summary_requires_auditor")
+    audit["details"]["non_auditor_status_code"] = 200
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "audit summary must reject non-auditor access" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove audit summary rejects non-auditors")
 
 
 def test_release_package_rejects_remote_smoke_with_raw_detail_export(tmp_path):

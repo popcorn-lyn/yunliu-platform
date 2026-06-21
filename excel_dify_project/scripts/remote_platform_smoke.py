@@ -9,7 +9,7 @@ import mimetypes
 import os
 import secrets
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable
@@ -19,10 +19,31 @@ from urllib.request import Request, urlopen
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from zhifutong.security import build_signed_identity_headers  # noqa: E402
+
 DEFAULT_SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
 IGNORED_FRONTEND_REFS = ("data:", "mailto:", "tel:", "#")
 SENSITIVE_FRONTEND_MARKERS = ("api_token=", "Authorization: Bearer", "Bearer ")
 DEFAULT_TOKEN_ENV = "ZHIFUTONG_API_TOKEN"
+DEFAULT_IDENTITY_SECRET_ENV = "ZHIFUTONG_IDENTITY_CONTEXT_SECRET"
+AUDIT_SUMMARY_COUNTER_FIELDS = (
+    "by_event",
+    "by_status_code",
+    "by_actor",
+    "by_role",
+    "top_paths",
+    "denied_events",
+)
+AUDIT_SUMMARY_ALLOWED_FIELDS = {
+    "status",
+    "window_days",
+    "total_events",
+    "earliest_timestamp",
+    "latest_timestamp",
+    *AUDIT_SUMMARY_COUNTER_FIELDS,
+}
 
 
 class FrontendReferenceParser(HTMLParser):
@@ -79,6 +100,28 @@ def resolve_cli_token(raw_token: str, token_env: str) -> str:
     if not env_name:
         return ""
     return os.environ.get(env_name, "").strip()
+
+
+def resolve_identity_context_secret(secret_env: str) -> str:
+    env_name = secret_env.strip()
+    if not env_name:
+        return ""
+    return os.environ.get(env_name, "").strip()
+
+
+def build_remote_smoke_auditor_headers(identity_context_secret: str) -> dict[str, str]:
+    secret = identity_context_secret.strip()
+    if not secret:
+        return {}
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+    payload = {
+        "role": "auditor",
+        "sub": "remote-platform-smoke",
+        "resource_scope": "",
+        "college_scope": [],
+        "exp": expires_at.isoformat(timespec="seconds").replace("+00:00", "Z"),
+    }
+    return build_signed_identity_headers(payload, secret)
 
 
 def read_response_body(response) -> tuple[int, str, bytes]:
@@ -241,10 +284,32 @@ def int_in_range(value: Any, minimum: int, maximum: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and minimum <= value <= maximum
 
 
+def counter_items_are_aggregate(items: Any) -> bool:
+    return isinstance(items, list) and all(
+        isinstance(item, dict)
+        and set(item) <= {"key", "count"}
+        and isinstance(item.get("key"), str)
+        and int_in_range(item.get("count"), 0, 10_000_000)
+        for item in items
+    )
+
+
+def audit_summary_is_aggregate(payload: dict[str, Any]) -> bool:
+    if set(payload) - AUDIT_SUMMARY_ALLOWED_FIELDS:
+        return False
+    return (
+        payload.get("status") == "success"
+        and int_in_range(payload.get("window_days"), 1, 365)
+        and int_in_range(payload.get("total_events"), 0, 10_000_000)
+        and all(counter_items_are_aggregate(payload.get(field)) for field in AUDIT_SUMMARY_COUNTER_FIELDS)
+    )
+
+
 def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
     return (
         payload.get("status") == "ok"
         and payload.get("api_auth_enabled") is True
+        and payload.get("signed_identity_context_enabled") is True
         and payload.get("historical_outputs_exposed") is False
         and int_in_range(payload.get("output_ttl_hours"), 1, 168)
         and int_in_range(payload.get("audit_retention_days"), 1, 365)
@@ -260,6 +325,7 @@ def run_remote_smoke(
     base_url: str,
     *,
     token: str = "",
+    identity_context_secret: str = "",
     sample_excel: Path = DEFAULT_SAMPLE_EXCEL,
     timeout: float = 20,
     opener: Callable[..., Any] = urlopen,
@@ -377,6 +443,7 @@ def run_remote_smoke(
             api_status_is_platform_ready,
             {
                 "api_auth_enabled": api_status.get("json", {}).get("api_auth_enabled"),
+                "signed_identity_context_enabled": api_status.get("json", {}).get("signed_identity_context_enabled"),
                 "historical_outputs_exposed": api_status.get("json", {}).get("historical_outputs_exposed"),
                 "output_ttl_hours": api_status.get("json", {}).get("output_ttl_hours"),
                 "audit_retention_days": api_status.get("json", {}).get("audit_retention_days"),
@@ -535,6 +602,48 @@ def run_remote_smoke(
         }
     )
 
+    audit_without_signed_identity = send_request(
+        f"{normalized_base}/audit/summary?window_days=7",
+        token=token,
+        timeout=timeout,
+        opener=opener,
+    )
+    audit_with_signed_identity = send_request(
+        f"{normalized_base}/audit/summary?window_days=7",
+        token=token,
+        headers=build_remote_smoke_auditor_headers(identity_context_secret),
+        timeout=timeout,
+        opener=opener,
+    )
+    audit_payload = audit_with_signed_identity.get("json", {})
+    checks.append(
+        {
+            "id": "audit_summary_requires_auditor",
+            "label": "/audit/summary 审计汇总需审计身份",
+            "status": (
+                "pass"
+                if identity_context_secret.strip()
+                and unauthorized_response(audit_without_signed_identity)
+                and audit_with_signed_identity.get("transport_error") == ""
+                and audit_with_signed_identity.get("status_code") == 200
+                and audit_summary_is_aggregate(audit_payload)
+                else "fail"
+            ),
+            "details": {
+                "identity_secret_configured": bool(identity_context_secret.strip()),
+                "non_auditor_status_code": audit_without_signed_identity.get("status_code"),
+                "auditor_status_code": audit_with_signed_identity.get("status_code"),
+                "window_days": audit_payload.get("window_days"),
+                "total_events": audit_payload.get("total_events"),
+                "aggregate_fields": [
+                    field
+                    for field in AUDIT_SUMMARY_COUNTER_FIELDS
+                    if field in audit_payload
+                ],
+            },
+        }
+    )
+
     statuses = {item["status"] for item in checks}
     overall = "failed" if "fail" in statuses else "ready_with_warnings" if "warn" in statuses else "ready"
     return {
@@ -555,6 +664,14 @@ def main() -> int:
         help=f"Environment variable containing the API token. Defaults to {DEFAULT_TOKEN_ENV}.",
     )
     parser.add_argument(
+        "--identity-secret-env",
+        default=DEFAULT_IDENTITY_SECRET_ENV,
+        help=(
+            "Environment variable containing the signed identity context secret. "
+            f"Defaults to {DEFAULT_IDENTITY_SECRET_ENV}."
+        ),
+    )
+    parser.add_argument(
         "--token",
         default="",
         help="API token literal. Prefer --token-env so secrets are not exposed in process arguments.",
@@ -568,6 +685,7 @@ def main() -> int:
         report = run_remote_smoke(
             args.base_url,
             token=resolve_cli_token(args.token, args.token_env),
+            identity_context_secret=resolve_identity_context_secret(args.identity_secret_env),
             sample_excel=args.sample_excel,
             timeout=args.timeout,
         )

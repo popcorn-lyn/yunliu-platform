@@ -60,6 +60,7 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             "status": "pass",
             "details": {
                 "api_auth_enabled": True,
+                "signed_identity_context_enabled": True,
                 "historical_outputs_exposed": False,
                 "output_ttl_hours": 24,
                 "audit_retention_days": 30,
@@ -67,6 +68,26 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             },
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {
+            "id": "audit_summary_requires_auditor",
+            "label": "/audit/summary 审计汇总需审计身份",
+            "status": "pass",
+            "details": {
+                "identity_secret_configured": True,
+                "non_auditor_status_code": 403,
+                "auditor_status_code": 200,
+                "window_days": 7,
+                "total_events": 3,
+                "aggregate_fields": [
+                    "by_event",
+                    "by_status_code",
+                    "by_actor",
+                    "by_role",
+                    "top_paths",
+                    "denied_events",
+                ],
+            },
+        },
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
@@ -86,7 +107,7 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
     if overall_status == "failed":
-        checks[6]["status"] = "fail"
+        next(item for item in checks if item["id"] == "employment_analyze")["status"] = "fail"
     return {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",
@@ -279,6 +300,23 @@ def test_platform_readiness_rejects_remote_smoke_without_api_auth(tmp_path):
     assert "remote smoke api_status must prove API token auth is enabled" in details["errors"]
 
 
+def test_platform_readiness_rejects_remote_smoke_without_signed_identity(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    api_status = next(item for item in data["checks"] if item["id"] == "api_status")
+    api_status["details"]["signed_identity_context_enabled"] = False
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke api_status must prove signed identity context is enabled" in details["errors"]
+
+
 def test_platform_readiness_rejects_remote_smoke_with_historical_outputs(tmp_path):
     readiness = load_readiness_module()
     remote_report = remote_smoke_report(tmp_path)
@@ -345,6 +383,23 @@ def test_platform_readiness_rejects_remote_smoke_with_unprotected_plugin(tmp_pat
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "remote smoke protected endpoints must reject missing token: consult_ask" in details["errors"]
+
+
+def test_platform_readiness_rejects_remote_smoke_with_unprotected_audit_summary(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    audit = next(item for item in data["checks"] if item["id"] == "audit_summary_requires_auditor")
+    audit["details"]["non_auditor_status_code"] = 200
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke audit summary must reject non-auditor access" in details["errors"]
 
 
 def test_platform_readiness_rejects_remote_smoke_with_raw_detail_export(tmp_path):

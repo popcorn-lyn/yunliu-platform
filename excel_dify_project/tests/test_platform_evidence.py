@@ -81,6 +81,7 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             "status": "pass",
             "details": {
                 "api_auth_enabled": True,
+                "signed_identity_context_enabled": True,
                 "historical_outputs_exposed": False,
                 "output_ttl_hours": 24,
                 "audit_retention_days": 30,
@@ -88,6 +89,26 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             },
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {
+            "id": "audit_summary_requires_auditor",
+            "label": "/audit/summary 审计汇总需审计身份",
+            "status": "pass",
+            "details": {
+                "identity_secret_configured": True,
+                "non_auditor_status_code": 403,
+                "auditor_status_code": 200,
+                "window_days": 7,
+                "total_events": 3,
+                "aggregate_fields": [
+                    "by_event",
+                    "by_status_code",
+                    "by_actor",
+                    "by_role",
+                    "top_paths",
+                    "denied_events",
+                ],
+            },
+        },
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
         {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
         {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
@@ -107,7 +128,7 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
     if overall_status == "ready_with_warnings":
         checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
     if overall_status == "failed":
-        checks[6]["status"] = "fail"
+        next(item for item in checks if item["id"] == "employment_analyze")["status"] = "fail"
     return {
         "schema_version": "zhifutong.remote_platform_smoke.v1",
         "generated_at": "2026-06-20T20:00:00+00:00",

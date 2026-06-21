@@ -9,6 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "remote_platform_smoke.py"
 SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
+IDENTITY_SECRET = "signed-identity-secret-for-tests-123456"
 
 
 class FakeHeaders(dict):
@@ -50,6 +51,7 @@ def api_status_payload(**overrides):
     payload = {
         "status": "ok",
         "api_auth_enabled": True,
+        "signed_identity_context_enabled": True,
         "historical_outputs_exposed": False,
         "output_ttl_hours": 24,
         "audit_retention_days": 30,
@@ -61,7 +63,7 @@ def api_status_payload(**overrides):
 
 def fake_opener(request, timeout=20):
     path = urlparse(request.full_url).path
-    protected_paths = {"/excel/analyze", "/notice/generate", "/consult/ask"}
+    protected_paths = {"/excel/analyze", "/notice/generate", "/consult/ask", "/audit/summary"}
     if request.headers.get("Authorization") != "Bearer expected-token":
         if path in protected_paths:
             return FakeResponse({"detail": "Not authenticated"}, status=401)
@@ -103,6 +105,27 @@ def fake_opener(request, timeout=20):
         return FakeResponse(api_status_payload())
     if path == "/demo/status":
         return FakeResponse({"status": "ready", "steps": [{"id": "analysis"}]})
+    if path == "/audit/summary":
+        if not (
+            request.headers.get("X-zhifutong-identity")
+            and request.headers.get("X-zhifutong-identity-signature")
+        ):
+            return FakeResponse({"detail": "Forbidden"}, status=403)
+        return FakeResponse(
+            {
+                "status": "success",
+                "window_days": 7,
+                "total_events": 3,
+                "earliest_timestamp": "2026-06-20T10:00:00",
+                "latest_timestamp": "2026-06-20T12:00:00",
+                "by_event": [{"key": "consult.ask", "count": 1}],
+                "by_status_code": [{"key": "200", "count": 2}, {"key": "403", "count": 1}],
+                "by_actor": [{"key": "authenticated", "count": 3}],
+                "by_role": [{"key": "auditor", "count": 1}],
+                "top_paths": [{"key": "/consult/ask", "count": 1}],
+                "denied_events": [{"key": "rbac.denied", "count": 1}],
+            }
+        )
     if path == "/excel/analyze":
         assert request.get_method() == "POST"
         content_type = request.headers.get("Content-type") or request.headers.get("Content-Type")
@@ -129,6 +152,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=fake_opener,
     )
@@ -142,6 +166,7 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "frontend_assets",
         "api_status",
         "demo_status",
+        "audit_summary_requires_auditor",
         "employment_analyze",
         "notice_generate",
         "consult_ask",
@@ -157,14 +182,22 @@ def test_remote_platform_smoke_report_passes_without_leaking_token():
         "consult_ask": 401,
     }
 
+    audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
+    assert audit["status"] == "pass"
+    assert audit["details"]["identity_secret_configured"] is True
+    assert audit["details"]["non_auditor_status_code"] == 403
+    assert audit["details"]["auditor_status_code"] == 200
+
 
 def test_remote_platform_smoke_uses_token_from_environment(monkeypatch):
     smoke = load_smoke_module()
     monkeypatch.setenv("ZHIFUTONG_API_TOKEN", "expected-token")
+    monkeypatch.setenv("ZHIFUTONG_IDENTITY_CONTEXT_SECRET", IDENTITY_SECRET)
 
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token=smoke.resolve_cli_token("", "ZHIFUTONG_API_TOKEN"),
+        identity_context_secret=smoke.resolve_identity_context_secret("ZHIFUTONG_IDENTITY_CONTEXT_SECRET"),
         sample_excel=SAMPLE_EXCEL,
         opener=fake_opener,
     )
@@ -179,12 +212,64 @@ def test_remote_platform_smoke_prefers_explicit_token(monkeypatch):
     assert smoke.resolve_cli_token(" expected-token ", "ZHIFUTONG_API_TOKEN") == "expected-token"
 
 
+def test_remote_platform_smoke_fails_without_identity_secret():
+    smoke = load_smoke_module()
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret="",
+        sample_excel=SAMPLE_EXCEL,
+        opener=fake_opener,
+    )
+
+    audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
+    assert report["overall_status"] == "failed"
+    assert audit["status"] == "fail"
+    assert audit["details"]["identity_secret_configured"] is False
+
+
+def test_remote_platform_smoke_fails_when_audit_summary_allows_business_role():
+    smoke = load_smoke_module()
+
+    def unprotected_audit_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/audit/summary":
+            return FakeResponse(
+                {
+                    "status": "success",
+                    "window_days": 7,
+                    "total_events": 1,
+                    "by_event": [],
+                    "by_status_code": [],
+                    "by_actor": [],
+                    "by_role": [],
+                    "top_paths": [],
+                    "denied_events": [],
+                }
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
+        sample_excel=SAMPLE_EXCEL,
+        opener=unprotected_audit_opener,
+    )
+
+    audit = next(check for check in report["checks"] if check["id"] == "audit_summary_requires_auditor")
+    assert report["overall_status"] == "failed"
+    assert audit["status"] == "fail"
+    assert audit["details"]["non_auditor_status_code"] == 200
+
+
 def test_remote_platform_smoke_warns_for_public_http():
     smoke = load_smoke_module()
 
     report = smoke.run_remote_smoke(
         "http://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=fake_opener,
     )
@@ -205,6 +290,7 @@ def test_remote_platform_smoke_fails_when_remote_auth_is_disabled():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=auth_disabled_opener,
     )
@@ -226,6 +312,7 @@ def test_remote_platform_smoke_fails_when_historical_outputs_are_exposed():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=historical_outputs_opener,
     )
@@ -247,6 +334,7 @@ def test_remote_platform_smoke_fails_when_output_ttl_is_too_long():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=ttl_opener,
     )
@@ -268,6 +356,7 @@ def test_remote_platform_smoke_fails_when_audit_retention_is_invalid():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=retention_opener,
     )
@@ -289,6 +378,7 @@ def test_remote_platform_smoke_fails_when_raw_detail_export_is_enabled():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=raw_export_opener,
     )
@@ -313,6 +403,7 @@ def test_remote_platform_smoke_fails_when_plugin_allows_missing_token():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=unprotected_notice_opener,
     )
@@ -334,6 +425,7 @@ def test_remote_platform_smoke_fails_on_plugin_error():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=failing_opener,
     )
@@ -354,6 +446,7 @@ def test_remote_platform_smoke_fails_when_frontend_asset_is_missing():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=missing_asset_opener,
     )
@@ -383,6 +476,7 @@ def test_remote_platform_smoke_fails_when_frontend_html_exposes_token_marker():
     report = smoke.run_remote_smoke(
         "https://example.edu",
         token="expected-token",
+        identity_context_secret=IDENTITY_SECRET,
         sample_excel=SAMPLE_EXCEL,
         opener=leaking_frontend_opener,
     )

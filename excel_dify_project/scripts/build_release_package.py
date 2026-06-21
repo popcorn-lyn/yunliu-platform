@@ -30,6 +30,7 @@ REQUIRED_REMOTE_SMOKE_CHECK_IDS = {
     "frontend_assets",
     "api_status",
     "demo_status",
+    "audit_summary_requires_auditor",
     "employment_analyze",
     "notice_generate",
     "consult_ask",
@@ -62,6 +63,8 @@ def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
     errors: list[str] = []
     if details.get("api_auth_enabled") is not True:
         errors.append("remote smoke api_status must prove API token auth is enabled")
+    if details.get("signed_identity_context_enabled") is not True:
+        errors.append("remote smoke api_status must prove signed identity context is enabled")
     if details.get("historical_outputs_exposed") is not False:
         errors.append("remote smoke api_status must prove historical outputs are hidden")
     output_ttl_hours = details.get("output_ttl_hours")
@@ -80,6 +83,40 @@ def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
         errors.append("remote smoke api_status must prove audit retention is 1..365 days")
     if details.get("raw_detail_export_enabled") is not False:
         errors.append("remote smoke api_status must prove raw detail export is disabled")
+    return errors
+
+
+def remote_smoke_audit_summary_errors(audit_check: dict) -> list[str]:
+    details = audit_check.get("details")
+    if not isinstance(details, dict):
+        return ["remote smoke audit summary check must include details"]
+
+    errors: list[str] = []
+    if details.get("identity_secret_configured") is not True:
+        errors.append("remote smoke audit summary must prove identity context secret is configured")
+    if details.get("non_auditor_status_code") not in {401, 403}:
+        errors.append("remote smoke audit summary must reject non-auditor access")
+    if details.get("auditor_status_code") != 200:
+        errors.append("remote smoke audit summary must allow signed auditor access")
+
+    window_days = details.get("window_days")
+    if not isinstance(window_days, int) or isinstance(window_days, bool) or not 1 <= window_days <= 365:
+        errors.append("remote smoke audit summary must prove a valid summary window")
+    total_events = details.get("total_events")
+    if not isinstance(total_events, int) or isinstance(total_events, bool) or total_events < 0:
+        errors.append("remote smoke audit summary must prove aggregate event counts")
+
+    aggregate_fields = details.get("aggregate_fields")
+    required_fields = {
+        "by_event",
+        "by_status_code",
+        "by_actor",
+        "by_role",
+        "top_paths",
+        "denied_events",
+    }
+    if not isinstance(aggregate_fields, list) or not required_fields <= set(aggregate_fields):
+        errors.append("remote smoke audit summary must prove aggregate-only audit fields")
     return errors
 
 
@@ -292,6 +329,11 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
     )
     if protected_errors:
         raise RuntimeError("; ".join(protected_errors))
+    audit_summary_errors = remote_smoke_audit_summary_errors(
+        check_by_id.get("audit_summary_requires_auditor", {})
+    )
+    if audit_summary_errors:
+        raise RuntimeError("; ".join(audit_summary_errors))
 
     serialized = json.dumps(data, ensure_ascii=False)
     try:

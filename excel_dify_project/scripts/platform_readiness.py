@@ -713,6 +713,7 @@ def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> di
 def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) -> dict[str, Any]:
     from scripts.build_release_package import (
         REQUIRED_REMOTE_SMOKE_CHECK_IDS,
+        remote_smoke_audit_summary_errors,
         remote_smoke_api_status_errors,
         remote_smoke_protected_endpoint_errors,
         validate_remote_smoke_base_url,
@@ -730,7 +731,7 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
                     "fail" if require_remote_smoke else "manual_required",
                     {
                         "suggested_report": "/tmp/zhifutong_remote_smoke.json",
-                        "command": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json",
+                        "command": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json",
                     },
                 )
             ],
@@ -775,6 +776,8 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         errors.extend(remote_smoke_api_status_errors(check_by_id["api_status"]))
     if "protected_endpoints_require_token" in check_by_id:
         errors.extend(remote_smoke_protected_endpoint_errors(check_by_id["protected_endpoints_require_token"]))
+    if "audit_summary_requires_auditor" in check_by_id:
+        errors.extend(remote_smoke_audit_summary_errors(check_by_id["audit_summary_requires_auditor"]))
     if warning_ids:
         warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
     if report:

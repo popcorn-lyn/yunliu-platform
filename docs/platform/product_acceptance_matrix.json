@@ -373,15 +373,16 @@
         "consult_qa",
         "handoff"
       ],
-      "input_fixture": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --output /tmp/zhifutong_remote_smoke.json",
+      "input_fixture": "./scripts/remote_platform_smoke.py --base-url <https-backend-url> --token-env ZHIFUTONG_API_TOKEN --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET --output /tmp/zhifutong_remote_smoke.json",
       "expected_user_outcome": [
-        "远程 /app/ 工作台、引用资源、/api/status、就业分析、通知生成和咨询问答均通过。",
+        "远程 /app/ 工作台、引用资源、/api/status、审计汇总、就业分析、通知生成和咨询问答均通过。",
         "platform_readiness.py 在 require 模式下 overall_status=ready。",
         "final_product_gate.py 只在真实证据和远程冒烟都通过时生成 release 包。"
       ],
       "risk_controls": [
         "base_url 不包含 query、fragment 或 token。",
-        "远程冒烟报告不写入 Bearer token。",
+        "远程冒烟报告不写入 Bearer token、身份密钥或签名 header。",
+        "审计汇总只记录聚合字段，非审计身份访问返回 401/403。",
         "最终 zip 经 verify_final_artifacts.py 扫描。"
       ],
       "evidence_refs": [

@@ -87,7 +87,7 @@ Compose 默认行为：
 - `/excel/analyze`、`/notice/generate`、`/consult/ask` 和 Prompt 处理端点在公开配置下必须要求 API token。
 - `/audit/events` 只允许 `admin` 或 `auditor` 角色访问。
 - 演示前先用脱敏样例跑通 `/healthz`、`/readyz`、`/api/status`、`/demo/status`、`/sample-data/employment.xlsx`、`/files`。
-- 后端放到平台可访问的域名后，运行 `scripts/remote_platform_smoke.py` 验证远程插件链路；公开地址应使用 HTTPS。
+- 后端放到平台可访问的域名后，运行 `scripts/remote_platform_smoke.py` 验证远程插件链路和审计汇总；公开地址应使用 HTTPS。
 
 ## 5. 验证命令
 
@@ -133,10 +133,11 @@ cd excel_dify_project
 ./scripts/remote_platform_smoke.py \
   --base-url https://your-demo-domain.example \
   --token-env ZHIFUTONG_API_TOKEN \
+  --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET \
   --output /tmp/zhifutong_remote_smoke.json
 ```
 
-该命令会上传内置脱敏样例并验证 `/api/status`、`/demo/status`、`/excel/analyze`、`/notice/generate` 和 `/consult/ask`；其中 `/api/status` 必须证明 API token 已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，三个插件无 token 访问必须返回 401/403。报告不会输出 API token。
+该命令会上传内置脱敏样例并验证 `/api/status`、`/demo/status`、`/audit/summary`、`/excel/analyze`、`/notice/generate` 和 `/consult/ask`；其中 `/api/status` 必须证明 API token 与签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效且原始明细导出已关闭，三个插件无 token 访问必须返回 401/403，审计汇总必须拒绝非审计身份且允许签名审计员读取聚合统计。报告不会输出 API token、身份密钥或签名 header。
 
 如果本机安装了 Docker，可额外执行：
 

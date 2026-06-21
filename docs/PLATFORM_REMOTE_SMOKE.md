@@ -9,10 +9,11 @@ cd excel_dify_project
 ./scripts/remote_platform_smoke.py \
   --base-url https://your-demo-domain.example \
   --token-env ZHIFUTONG_API_TOKEN \
+  --identity-secret-env ZHIFUTONG_IDENTITY_CONTEXT_SECRET \
   --output /tmp/zhifutong_remote_smoke.json
 ```
 
-脚本默认从 `ZHIFUTONG_API_TOKEN` 环境变量读取 API token；如需使用其他环境变量，传入 `--token-env <ENV_NAME>`。不要把真实 token 写进 `--token` 命令行参数、文档或截图。
+脚本默认从 `ZHIFUTONG_API_TOKEN` 环境变量读取 API token，并从 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 读取签名身份密钥，用于生成一次短期审计员身份 header；如需使用其他环境变量，分别传入 `--token-env <ENV_NAME>` 和 `--identity-secret-env <ENV_NAME>`。不要把真实 token、身份密钥或签名 header 写进命令行参数、文档或截图。
 
 脚本会检查：
 
@@ -21,6 +22,7 @@ cd excel_dify_project
 - `/app/` 和页面引用的前端资源
 - `/api/status`
 - `/demo/status`
+- `/audit/summary` 普通业务身份应返回 401/403，签名审计员身份应返回聚合汇总
 - `/excel/analyze`
 - `/notice/generate`
 - `/consult/ask`
@@ -38,11 +40,11 @@ cd excel_dify_project
 
 报告不会输出 API token，也不会保存原始敏感输入。
 
-归档到平台证据包或最终 release 包前，报告必须是 `overall_status=ready`，`base_url` 必须是绝对 HTTPS 地址且不能包含用户名、密码、查询参数、fragment 或 token，并包含且通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`employment_analyze`、`notice_generate`、`consult_ask`、`protected_endpoints_require_token`。其中 `api_status.details.api_auth_enabled` 必须为 `true`，`api_status.details.historical_outputs_exposed` 必须为 `false`，`api_status.details.output_ttl_hours` 必须在 `1..168`，`api_status.details.audit_retention_days` 必须在 `1..365`，`api_status.details.raw_detail_export_enabled` 必须为 `false`；`protected_endpoints_require_token.details.status_codes` 中三个插件的无 token 响应必须都是 `401` 或 `403`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查、存在 warning 检查、使用非 HTTPS 地址、未证明 API token 已启用、未证明受保护插件拒绝无 token 访问、未证明历史输出隐藏、未证明输出和审计留存配置有效或未证明原始明细导出已关闭，也会被最终闸门拒绝；`ready_with_warnings` 只能用于排查，修复后需重新冒烟。`platform_readiness.py` 和 `build_release_package.py` 会按最终产物扫描规则拒绝报告中的真实-looking token、API key 或私钥形态。
+归档到平台证据包或最终 release 包前，报告必须是 `overall_status=ready`，`base_url` 必须是绝对 HTTPS 地址且不能包含用户名、密码、查询参数、fragment 或 token，并包含且通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`audit_summary_requires_auditor`、`employment_analyze`、`notice_generate`、`consult_ask`、`protected_endpoints_require_token`。其中 `api_status.details.api_auth_enabled` 和 `api_status.details.signed_identity_context_enabled` 必须为 `true`，`api_status.details.historical_outputs_exposed` 必须为 `false`，`api_status.details.output_ttl_hours` 必须在 `1..168`，`api_status.details.audit_retention_days` 必须在 `1..365`，`api_status.details.raw_detail_export_enabled` 必须为 `false`；`audit_summary_requires_auditor.details` 必须证明身份密钥已配置、非审计身份访问 `/audit/summary` 返回 `401/403`、签名审计员访问返回 `200`，且报告只记录聚合字段；`protected_endpoints_require_token.details.status_codes` 中三个插件的无 token 响应必须都是 `401` 或 `403`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查、存在 warning 检查、使用非 HTTPS 地址、未证明 API token 和签名身份已启用、未证明受保护插件拒绝无 token 访问、未证明审计汇总需要审计身份、未证明历史输出隐藏、未证明输出和审计留存配置有效或未证明原始明细导出已关闭，也会被最终闸门拒绝；`ready_with_warnings` 只能用于排查，修复后需重新冒烟。`platform_readiness.py` 和 `build_release_package.py` 会按最终产物扫描规则拒绝报告中的真实-looking token、API key 或私钥形态。
 
 ## 3. 与平台配置的关系
 
-远程冒烟通过后，再把同一个 `base_url` 配入平台插件/API 节点，并在平台 Secret 中保存 `ZHIFUTONG_API_TOKEN`。随后把远程冒烟报告归档进平台证据包：
+远程冒烟通过后，再把同一个 `base_url` 配入平台插件/API 节点，并在平台 Secret 中保存 `ZHIFUTONG_API_TOKEN` 和 `ZHIFUTONG_IDENTITY_CONTEXT_SECRET`。随后把远程冒烟报告归档进平台证据包：
 
 ```bash
 ./scripts/record_remote_smoke_evidence.py \
