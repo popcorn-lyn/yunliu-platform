@@ -8,7 +8,7 @@
 
 后端公开或平台部署必须配置：
 
-- `ZHIFUTONG_API_TOKEN`：平台插件/API 节点调用后端时使用，放在 `Authorization: Bearer ...`。
+- `ZHIFUTONG_API_TOKEN`：平台插件/API 节点调用后端时使用，放在 `Authorization: Bearer <token>`。
 - `ZHIFUTONG_IDENTITY_CONTEXT_SECRET`：平台或可信网关签发身份上下文时使用，只保存在平台 Secret 或部署环境变量中。
 - `ZHIFUTONG_TRUST_PROXY_HEADERS=0`：公网默认保持关闭，优先使用签名身份上下文。
 

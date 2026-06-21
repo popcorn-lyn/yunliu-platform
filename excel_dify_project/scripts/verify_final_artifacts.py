@@ -50,14 +50,21 @@ ALLOWED_TOKEN_VALUES = {
     "{{ZHIFUTONG_LLM_API_KEY}}",
     "{{ZHIFUTONG_EMBED_API_KEY}}",
     "{{DIFY_API_KEY}}",
+    "secret",
     "expected-token",
     "wrong-token",
     "secret-token",
     "replace-with-a-real-secret",
+    "replace-with-a-real-32-char-plus-secret",
     "replace-me",
     "changeme",
     "change-me",
 }
+ALLOWED_TEST_TOKEN_PREFIXES = (
+    "expected-token",
+    "wrong-token",
+    "secret-token",
+)
 
 BEARER_PATTERN = re.compile(r"Authorization\s*:\s*Bearer\s+(?P<value>[A-Za-z0-9._~+/=$\-\{\}<>]+)", re.IGNORECASE)
 API_TOKEN_QUERY_PATTERN = re.compile(r"(?<![A-Za-z0-9_])api_token=(?P<value>[^\s\"'<>`&]+)", re.IGNORECASE)
@@ -96,8 +103,7 @@ def token_value_allowed(value: str) -> bool:
         return True
     if stripped.startswith("\\"):
         return True
-    lowered = stripped.lower()
-    if any(marker in lowered for marker in ("example", "placeholder", "replace", "changeme", "change-me", "your-")):
+    if stripped.startswith(ALLOWED_TEST_TOKEN_PREFIXES):
         return True
     return False
 

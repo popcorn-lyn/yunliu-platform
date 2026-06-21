@@ -28,6 +28,7 @@ def test_final_artifact_scan_allows_placeholders(tmp_path):
                 "Authorization: Bearer ${ZHIFUTONG_API_TOKEN}",
                 "GET /download?api_token=<token>",
                 "ZHIFUTONG_API_TOKEN=replace-with-a-real-secret",
+                "ZHIFUTONG_IDENTITY_CONTEXT_SECRET=replace-with-a-real-32-char-plus-secret",
                 "ZHIFUTONG_IDENTITY_CONTEXT_SECRET=${ZHIFUTONG_IDENTITY_CONTEXT_SECRET}",
                 "ZHIFUTONG_LLM_API_KEY=${ZHIFUTONG_LLM_API_KEY}",
                 "ZHIFUTONG_EMBED_API_KEY=<api-key>",
@@ -38,6 +39,45 @@ def test_final_artifact_scan_allows_placeholders(tmp_path):
     )
 
     assert verify.scan_artifacts([artifact]) == []
+
+
+def test_final_artifact_scan_allows_known_test_token_fixtures(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "fixtures.py"
+    artifact.write_text(
+        "\n".join(
+            [
+                'headers = {"Authorization": "Bearer wrong-token-13800138000"}',
+                'download_url = "/download/safe.xlsx?api_token=secret"',
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    assert verify.scan_artifacts([artifact]) == []
+
+
+def test_final_artifact_scan_rejects_realistic_values_with_placeholder_words(tmp_path):
+    verify = load_verify_module()
+    artifact = tmp_path / "leaky.env"
+    token_key = "ZHIFUTONG_" + "API_TOKEN"
+    query_key = "api_" + "token"
+    artifact.write_text(
+        "\n".join(
+            [
+                f"{token_key}=prod-example-token-1234567890",
+                f"https://example.edu/download?{query_key}=real-replace-token-123456",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(finding.message for finding in findings)
+
+    assert len(findings) == 2
+    assert "possible ZHIFUTONG_API_TOKEN assignment leak" in rendered
+    assert "possible api_token query value leak" in rendered
 
 
 def test_final_artifact_scan_rejects_realistic_token_values(tmp_path):
