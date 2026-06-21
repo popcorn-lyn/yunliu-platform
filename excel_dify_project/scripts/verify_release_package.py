@@ -22,6 +22,7 @@ REMOTE_SMOKE_FILE = "remote_smoke.json"
 GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 PACKAGE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 VERSION_PATTERN = re.compile(r"^[0-9][0-9A-Za-z._-]{0,63}$")
+SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 FUTURE_TIMESTAMP_SKEW = timedelta(minutes=5)
 
 
@@ -49,6 +50,13 @@ def safe_relative_zip_path(value: object, label: str) -> str:
     ):
         raise RuntimeError(f"{label} must be a safe relative path inside the release zip")
     return text
+
+
+def safe_sha256_digest(value: object, label: str) -> str:
+    digest = str(value or "").strip()
+    if not SHA256_PATTERN.fullmatch(digest):
+        raise RuntimeError(f"{label} must be a 64-character lowercase hex sha256")
+    return digest
 
 
 def is_safe_relative_zip_path(value: str) -> bool:
@@ -96,6 +104,7 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
         digest = str(item.get("sha256", "")).strip()
         if not digest:
             raise RuntimeError(f"RELEASE_CONTENTS.files[{index}] must include path and sha256")
+        digest = safe_sha256_digest(digest, f"RELEASE_CONTENTS.files[{index}].sha256")
         expected[root + path] = digest
 
     evidence_hashes = metadata.get("platform_evidence_file_hashes", [])
@@ -115,6 +124,10 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
             raise RuntimeError(
                 f"RELEASE_CONTENTS.platform_evidence_file_hashes[{index}] must include path and sha256"
             )
+        digest = safe_sha256_digest(
+            digest,
+            f"RELEASE_CONTENTS.platform_evidence_file_hashes[{index}].sha256",
+        )
         expected[root + "platform_evidence/" + path] = digest
 
     remote_smoke_file = str(metadata.get("remote_smoke_file", "")).strip()
@@ -125,6 +138,10 @@ def expected_file_hashes(metadata: dict[str, Any]) -> dict[str, str]:
         remote_smoke_file = safe_relative_zip_path(
             remote_smoke_file,
             "RELEASE_CONTENTS.remote_smoke_file",
+        )
+        remote_smoke_digest = safe_sha256_digest(
+            remote_smoke_digest,
+            "RELEASE_CONTENTS.remote_smoke_sha256",
         )
         expected[root + "platform_evidence/" + remote_smoke_file] = remote_smoke_digest
 

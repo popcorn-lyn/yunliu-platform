@@ -137,6 +137,18 @@ def test_release_package_verification_rejects_hash_mismatch(tmp_path):
     assert any(finding.source.endswith("README.md") and "sha256" in finding.message for finding in findings)
 
 
+def test_release_package_verification_rejects_invalid_release_file_sha(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(
+        tmp_path,
+        minimal_metadata(files=[{"path": "README.md", "sha256": "not-a-sha"}]),
+    )
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("RELEASE_CONTENTS.files[0].sha256 must be a 64-character lowercase hex sha256" in finding.message for finding in findings)
+
+
 def test_release_package_verification_rejects_file_count_mismatch(tmp_path):
     verifier = load_verify_module()
     release_zip = write_minimal_release_zip(tmp_path, minimal_metadata(file_count=2))
@@ -264,6 +276,28 @@ def test_release_package_verification_rejects_evidence_metadata_mismatch(tmp_pat
     findings = verifier.verify_release_package(release_zip)
 
     assert any("platform_evidence_files must match" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_invalid_evidence_sha(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        platform_evidence_included=True,
+        platform_evidence_files=["evidence.json"],
+        platform_evidence_file_hashes=[
+            {
+                "path": "evidence.json",
+                "sha256": "A" * 64,
+            }
+        ],
+    )
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any(
+        "platform_evidence_file_hashes[0].sha256 must be a 64-character lowercase hex sha256" in finding.message
+        for finding in findings
+    )
 
 
 def test_release_package_verification_rejects_unsafe_evidence_path(tmp_path):
@@ -417,6 +451,20 @@ def test_release_package_verification_rejects_unsafe_remote_smoke_path(tmp_path)
     findings = verifier.verify_release_package(release_zip)
 
     assert any("remote_smoke_file must be a safe relative path" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_invalid_remote_smoke_sha(tmp_path):
+    verifier = load_verify_module()
+    metadata = minimal_metadata(
+        remote_smoke_included=True,
+        remote_smoke_file="remote_smoke.json",
+        remote_smoke_sha256="not-a-sha",
+    )
+    release_zip = write_minimal_release_zip(tmp_path, metadata)
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("remote_smoke_sha256 must be a 64-character lowercase hex sha256" in finding.message for finding in findings)
 
 
 def test_release_package_verification_rejects_unsafe_archive_entry(tmp_path):

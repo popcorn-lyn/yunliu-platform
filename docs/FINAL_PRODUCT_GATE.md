@@ -58,6 +58,6 @@ cd excel_dify_project
 - 如果远程冒烟报告未证明同一 `/download/{filename}` 带 token 访问会返回 200、非空且有效 xlsx 文件，闸门不会生成 release 包。
 - 如果证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入的报告不一致，闸门不会生成 release 包。
 - 如果最终 zip 中 `platform_evidence/remote_smoke.json` 与 `platform_evidence/reports/remote_smoke.json` 的元数据或 sha256 不一致，闸门会失败。
-- 如果最终 zip 缺失清单内文件、包含未声明文件、包内文件 sha256 与 `RELEASE_CONTENTS.json` 不一致，清单或 zip entry 出现绝对路径、`..` 路径穿越、反斜杠等不安全路径，`package_name`、`package_root`、`version` 或 `generated_at` 不可信，或 `git_commit`、`file_count`、平台证据、远程冒烟元数据自相矛盾，闸门会失败。
+- 如果最终 zip 缺失清单内文件、包含未声明文件、包内文件 sha256 格式错误或与 `RELEASE_CONTENTS.json` 不一致，清单或 zip entry 出现绝对路径、`..` 路径穿越、反斜杠等不安全路径，`package_name`、`package_root`、`version` 或 `generated_at` 不可信，或 `git_commit`、`file_count`、平台证据、远程冒烟元数据自相矛盾，闸门会失败。
 - 如果最终包内 `git_commit` 与最终自检报告中的 `git.commit` 不一致，闸门会失败。
 - 如果最终 zip 或证据报告中出现真实-looking bearer token、`api_token=<real-value>`、`ZHIFUTONG_API_TOKEN=<real-value>`、`ZHIFUTONG_IDENTITY_CONTEXT_SECRET=<real-value>`、`X-Zhifutong-Identity-Signature: sha256=<hex>`、LLM/Dify/Embedding API key、私钥或常见云/代码平台 key，闸门会失败。
