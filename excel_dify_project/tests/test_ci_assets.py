@@ -1,8 +1,23 @@
+import re
 from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = PROJECT_ROOT.parent
+DOC_REFERENCE_PATTERN = re.compile(r"(?<![A-Za-z0-9_./-])(docs/[A-Za-z0-9_./-]+)")
+OPTIONAL_DOC_REFERENCES = {
+    "docs/policy_sources.json",
+}
+DOC_TEXT_SUFFIXES = {".json", ".md", ".txt", ".yaml", ".yml"}
+
+
+def normalized_doc_references(text: str) -> set[str]:
+    references: set[str] = set()
+    for match in DOC_REFERENCE_PATTERN.finditer(text):
+        reference = match.group(1).rstrip(".,，。；;:：)）]】'\"`")
+        if Path(reference).suffix:
+            references.add(reference)
+    return references
 
 
 def test_local_check_script_runs_all_quality_gates():
@@ -275,3 +290,19 @@ def test_dependabot_tracks_runtime_and_ci_dependencies():
     assert 'interval: "weekly"' in content
     assert 'timezone: "Asia/Shanghai"' in content
     assert '"security"' in content
+
+
+def test_delivery_docs_reference_existing_repo_docs():
+    missing: list[str] = []
+    for path in sorted((REPO_ROOT / "docs").rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in DOC_TEXT_SUFFIXES:
+            continue
+        text = path.read_text(encoding="utf-8")
+        source = str(path.relative_to(REPO_ROOT))
+        for reference in sorted(normalized_doc_references(text)):
+            if reference in OPTIONAL_DOC_REFERENCES:
+                continue
+            if not (REPO_ROOT / reference).exists():
+                missing.append(f"{source} -> {reference}")
+
+    assert missing == []
