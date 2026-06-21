@@ -106,6 +106,38 @@ def test_platform_openapi_response_outputs_match_manifest():
                 assert field in required
 
 
+def test_platform_openapi_public_error_schema_exposes_stable_error_codes():
+    manifest = load_manifest()
+    openapi = load_openapi()
+    public_error_response = openapi["components"]["responses"]["PublicError"]
+    public_error_schema = openapi["components"]["schemas"]["PublicError"]
+    properties = public_error_schema["properties"]
+    required = set(public_error_schema["required"])
+
+    assert public_error_response["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/PublicError"
+    assert {"status", "message"} <= required
+    assert "error_code" not in required
+    assert properties["status"]["const"] == "error"
+    assert properties["message"]["type"] == "string"
+    assert properties["error_code"]["type"] == "string"
+    assert {
+        "UPLOAD_FILE_MISSING",
+        "UPLOAD_FILE_TOO_LARGE",
+        "CONSULT_EMPTY_QUESTION",
+        "REQUEST_MISSING_FIELD",
+        "OUTPUT_FILE_NOT_FOUND",
+        "RBAC_SCOPE_DENIED",
+    } <= set(properties["error_code"]["enum"])
+
+    for plugin in manifest["plugins"]:
+        operation = openapi["paths"][plugin["path"]][plugin["method"].lower()]
+        for status_code in ("400", "401", "403"):
+            assert operation["responses"][status_code]["$ref"] == "#/components/responses/PublicError"
+
+    analyze = openapi["paths"]["/excel/analyze"]["post"]
+    assert analyze["responses"]["413"]["$ref"] == "#/components/responses/PublicError"
+
+
 def test_platform_openapi_is_linked_from_delivery_docs():
     openapi = load_openapi()
     assert "/excel/analyze" in openapi["paths"]

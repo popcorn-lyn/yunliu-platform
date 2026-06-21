@@ -77,6 +77,9 @@
           },
           "403": {
             "$ref": "#/components/responses/PublicError"
+          },
+          "413": {
+            "$ref": "#/components/responses/PublicError"
           }
         }
       }
@@ -198,6 +201,31 @@
           "status": {
             "type": "string",
             "const": "error"
+          },
+          "error_code": {
+            "type": "string",
+            "description": "机器可判断的稳定错误码。平台/Dify 分支应优先判断该字段；兼容链路可能缺省。",
+            "enum": [
+              "REQUEST_INVALID_JSON",
+              "REQUEST_MISSING_FIELD",
+              "UPLOAD_FILE_MISSING",
+              "UPLOAD_EMPTY_FILE",
+              "UPLOAD_UNSUPPORTED_FILE_TYPE",
+              "UPLOAD_INVALID_EXCEL_CONTENT",
+              "UPLOAD_FILE_TOO_LARGE",
+              "CONSULT_EMPTY_QUESTION",
+              "OUTPUT_FILE_NOT_FOUND",
+              "OUTPUT_FILE_FORBIDDEN",
+              "OUTPUT_INVALID_PATH",
+              "OUTPUT_UNSUPPORTED_FILE_TYPE",
+              "AUTH_REQUIRED",
+              "AUTH_TOKEN_INVALID",
+              "AUTH_FORBIDDEN",
+              "RBAC_ROLE_REQUIRED",
+              "RBAC_SCOPE_DENIED",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR"
+            ]
           },
           "message": {
             "type": "string"

@@ -35,6 +35,26 @@ Authorization: Bearer ${ZHIFUTONG_API_TOKEN}
 | 通知生成插件 | `POST` | `/notice/generate` | 根据事项、对象、截止时间和通知类型生成通知初稿 |
 | 咨询问答插件 | `POST` | `/consult/ask` | 基于知识库资料回答咨询问题，低置信或未命中时转人工 |
 
+### 2.1 公共失败输出
+
+平台分支不要依赖中文 `message` 做判断，应优先读取 `error_code`：
+
+```json
+{
+  "status": "error",
+  "error_code": "UPLOAD_UNSUPPORTED_FILE_TYPE",
+  "message": "文件格式不支持，请上传 .xlsx 或 .xls 文件。"
+}
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `status` | string | 固定为 `error` |
+| `error_code` | string | 稳定错误码，兼容链路可能缺省；定义见 `docs/ERROR_CODES.md` |
+| `message` | string | 可展示给用户的安全文案，不包含 traceback、token 或原始学生数据 |
+
+当前 OpenAPI 导入规格已在公共错误响应中声明 `error_code`，并覆盖 `400/401/403`；就业数据分析插件额外声明 `413` 文件过大错误。平台配置时建议分支顺序为：先判断 `status == "error"`，再按 `error_code` 路由到文件重传、补字段、鉴权失败、转人工或重新生成文件等处理。
+
 ## 3. 就业数据分析插件
 
 ### 3.1 请求

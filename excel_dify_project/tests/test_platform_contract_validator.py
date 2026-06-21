@@ -64,6 +64,21 @@ def test_platform_contract_validator_rejects_openapi_missing_plugin_path(tmp_pat
     assert any("openapi missing operation for consult_ask" in error for error in errors)
 
 
+def test_platform_contract_validator_rejects_public_error_without_error_code(tmp_path):
+    validator = load_contract_module()
+    openapi = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
+    openapi["components"]["schemas"]["PublicError"]["properties"].pop("error_code")
+    openapi_path = write_json(tmp_path, "openapi.json", openapi)
+
+    errors = validator.validate_platform_contract(
+        MANIFEST_PATH,
+        openapi_path,
+        run_live_smoke=False,
+    )
+
+    assert any("openapi PublicError schema missing field error_code" in error for error in errors)
+
+
 def test_platform_contract_validator_rejects_manifest_path_missing_from_live_app(tmp_path):
     validator = load_contract_module()
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))

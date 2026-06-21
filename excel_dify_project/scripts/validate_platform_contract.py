@@ -17,6 +17,9 @@ DEFAULT_MANIFEST = REPO_ROOT / "docs" / "platform" / "plugin_manifest.json"
 DEFAULT_OPENAPI = REPO_ROOT / "docs" / "platform" / "openapi.json"
 SAMPLE_EXCEL = PROJECT_ROOT / "sample_data" / "employment_sample_anonymized.xlsx"
 REQUIRED_PLUGIN_IDS = {"employment_analyze", "notice_generate", "consult_ask"}
+PUBLIC_ERROR_RESPONSE_REF = "#/components/responses/PublicError"
+PUBLIC_ERROR_SCHEMA_REF = "#/components/schemas/PublicError"
+COMMON_PUBLIC_ERROR_STATUSES = {"400", "401", "403"}
 OPENAPI_TYPE_BY_MANIFEST_TYPE = {
     "array": "array",
     "boolean": "boolean",
@@ -88,6 +91,7 @@ def validate_openapi_contract(manifest: dict[str, Any], openapi: dict[str, Any],
     security = openapi.get("components", {}).get("securitySchemes", {}).get("ZhifutongBearer", {})
     if security.get("type") != "http" or security.get("scheme") != "bearer":
         errors.append("openapi must declare ZhifutongBearer bearer auth")
+    validate_public_error_contract(openapi, errors)
 
     paths = openapi.get("paths", {})
     for plugin in plugins_by_id(manifest).values():
@@ -102,8 +106,53 @@ def validate_openapi_contract(manifest: dict[str, Any], openapi: dict[str, Any],
             errors.append(f"openapi operationId for {plugin_id} must match plugin id")
         if "200" not in operation.get("responses", {}):
             errors.append(f"openapi operation for {plugin_id} must declare 200 response")
+        validate_operation_public_errors(plugin, operation, errors)
         validate_openapi_inputs(plugin, operation, openapi, errors)
         validate_openapi_outputs(plugin, operation, openapi, errors)
+
+
+def validate_public_error_contract(openapi: dict[str, Any], errors: list[str]) -> None:
+    public_error_response = openapi.get("components", {}).get("responses", {}).get("PublicError", {})
+    public_error_schema = openapi.get("components", {}).get("schemas", {}).get("PublicError", {})
+    response_schema_ref = (
+        public_error_response.get("content", {})
+        .get("application/json", {})
+        .get("schema", {})
+        .get("$ref")
+    )
+    if response_schema_ref != PUBLIC_ERROR_SCHEMA_REF:
+        errors.append("openapi PublicError response must reference components.schemas.PublicError")
+
+    properties = public_error_schema.get("properties", {})
+    required = set(public_error_schema.get("required", []))
+    for field in ("status", "message", "error_code"):
+        if field not in properties:
+            errors.append(f"openapi PublicError schema missing field {field}")
+    for field in ("status", "message"):
+        if field not in required:
+            errors.append(f"openapi PublicError schema must require {field}")
+    if "error_code" in required:
+        errors.append("openapi PublicError.error_code must stay optional for compatible public errors")
+    if properties.get("status", {}).get("const") != "error":
+        errors.append("openapi PublicError.status must be const error")
+    if properties.get("message", {}).get("type") != "string":
+        errors.append("openapi PublicError.message must be string")
+    if properties.get("error_code", {}).get("type") != "string":
+        errors.append("openapi PublicError.error_code must be string")
+
+
+def validate_operation_public_errors(
+    plugin: dict[str, Any],
+    operation: dict[str, Any],
+    errors: list[str],
+) -> None:
+    plugin_id = plugin["id"]
+    responses = operation.get("responses", {})
+    for status in sorted(COMMON_PUBLIC_ERROR_STATUSES):
+        if responses.get(status, {}).get("$ref") != PUBLIC_ERROR_RESPONSE_REF:
+            errors.append(f"openapi operation for {plugin_id} must declare {status} PublicError response")
+    if plugin_id == "employment_analyze" and responses.get("413", {}).get("$ref") != PUBLIC_ERROR_RESPONSE_REF:
+        errors.append("openapi operation for employment_analyze must declare 413 PublicError response")
 
 
 def validate_openapi_inputs(
