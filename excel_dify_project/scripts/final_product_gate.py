@@ -31,26 +31,29 @@ TOKEN_ENV_NAMES = (
 )
 TOKEN_ENV_PATTERN = "|".join(re.escape(name) for name in TOKEN_ENV_NAMES)
 
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 REDACTION_PATTERNS = (
     (
         re.compile(r"(Authorization\s*:\s*Bearer\s+)[A-Za-z0-9._~+/=$-]{8,}", re.IGNORECASE),
-        r"\1[REDACTED]",
+        r"\1<token>",
     ),
     (
         re.compile(r"(?<![A-Za-z0-9_])(Bearer\s+)[A-Za-z0-9._~+/=$-]{12,}", re.IGNORECASE),
-        r"\1[REDACTED]",
+        r"\1<token>",
     ),
     (
         re.compile(rf"(?<![A-Za-z0-9_])({API_TOKEN_QUERY_NAME}=)[^\s\"'<>`&]+", re.IGNORECASE),
-        r"\1[REDACTED]",
+        r"\1<token>",
     ),
     (
         re.compile(r"(--token\s+)[^\s\"'`]+", re.IGNORECASE),
-        r"\1[REDACTED]",
+        r"\1<token>",
     ),
     (
         re.compile(rf"\b(?P<key>{TOKEN_ENV_PATTERN})\s*=\s*[^\s\"'`]+"),
-        r"\g<key>=[REDACTED]",
+        r"\g<key>=<token>",
     ),
     (
         re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"),
@@ -125,6 +128,78 @@ def build_overall_status(steps: list[dict[str, Any]], readiness_report: dict[str
     if readiness_report and readiness_report.get("overall_status") != "ready":
         return "failed"
     return "ready"
+
+
+def gate_report_findings(report: dict[str, Any]) -> list[dict[str, str]]:
+    from scripts.verify_final_artifacts import scan_text
+
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    return [
+        {"source": finding.source, "message": finding.message}
+        for finding in scan_text("final_product_gate_report", text)
+    ]
+
+
+def sanitize_report_strings(value: Any) -> Any:
+    if isinstance(value, str):
+        return redact_sensitive_text(value)
+    if isinstance(value, list):
+        return [sanitize_report_strings(item) for item in value]
+    if isinstance(value, dict):
+        return {key: sanitize_report_strings(item) for key, item in value.items()}
+    return value
+
+
+def scrub_step_debug_fields(report: dict[str, Any]) -> dict[str, Any]:
+    scrubbed = sanitize_report_strings(report)
+    for step in scrubbed.get("steps", []):
+        if isinstance(step, dict):
+            for key in ("command", "stdout_tail", "stderr_tail"):
+                if key in step:
+                    step[key] = "[REDACTED_BY_GATE_REPORT_VERIFICATION]"
+    return scrubbed
+
+
+def gate_report_verification_step(findings: list[dict[str, str]]) -> dict[str, Any]:
+    return {
+        "id": "gate_report_verification",
+        "label": "最终闸门报告泄露扫描",
+        "status": "pass" if not findings else "fail",
+        "command": "internal gate report scan before writing JSON",
+        "returncode": 0 if not findings else 1,
+        "stdout_tail": (
+            "Gate report verification passed."
+            if not findings
+            else "Gate report verification failed; debug fields were scrubbed before writing."
+        ),
+        "stderr_tail": "",
+        "details": {"finding_count": len(findings), "findings": findings},
+    }
+
+
+def finalize_report_for_output(
+    report: dict[str, Any],
+    readiness_report: dict[str, Any] | None,
+) -> dict[str, Any]:
+    findings = gate_report_findings(report)
+    if findings:
+        report = scrub_step_debug_fields(report)
+    report["steps"].append(gate_report_verification_step(findings))
+    report["overall_status"] = build_overall_status(report["steps"], readiness_report)
+
+    remaining_findings = gate_report_findings(report)
+    if remaining_findings:
+        safe_steps = [gate_report_verification_step(remaining_findings)]
+        return {
+            "schema_version": report.get("schema_version"),
+            "generated_at": report.get("generated_at"),
+            "overall_status": "failed",
+            "inputs": sanitize_report_strings(report.get("inputs", {})),
+            "readiness_overall_status": report.get("readiness_overall_status", ""),
+            "release_package": "",
+            "steps": safe_steps,
+        }
+    return report
 
 
 def run_final_product_gate(
@@ -256,6 +331,7 @@ def run_final_product_gate(
         "release_package": release_package,
         "steps": steps,
     }
+    report = finalize_report_for_output(report, readiness_report)
     if gate_output:
         gate_output.parent.mkdir(parents=True, exist_ok=True)
         gate_output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

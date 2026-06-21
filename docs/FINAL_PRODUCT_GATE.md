@@ -36,11 +36,13 @@ cd excel_dify_project
 - `overall_status=failed`：至少一个关键步骤失败，不应提交。
 - `release_package`：最终白名单交付包路径。
 - `steps[].stdout_tail` / `steps[].stderr_tail`：只保留命令输出尾部，写入报告前会先脱敏常见 token、API key、`api_token=` 查询参数和私钥形态。
+- `gate_report_verification`：闸门报告写入前的自检步骤，会扫描即将落盘的 JSON；若发现疑似泄漏，会失败并擦除调试输出字段。
 
 ## 3. 安全边界
 
 - 真实 token 只通过环境变量或平台 Secret 使用，不写入闸门报告。
 - 闸门报告中的命令、stdout 和 stderr 尾部会先做敏感信息脱敏，避免失败日志把 token 或 API key 带入归档 JSON。
+- 闸门报告落盘前会再用最终产物扫描规则做一次内存自检，自检不过不会返回 `overall_status=ready`。
 - 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
 - 如果远程冒烟报告缺失、失败、只有非最终状态或 `overall_status=ready_with_warnings`，闸门不会生成 release 包。
 - 如果远程冒烟报告缺少 `frontend_app`、`frontend_assets`、三个插件或任一其他必需检查项，闸门不会生成 release 包。

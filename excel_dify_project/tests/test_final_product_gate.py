@@ -92,7 +92,9 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
         "release_package",
         "release_integrity",
         "artifact_verification",
+        "gate_report_verification",
     ]
+    assert report["steps"][-1]["status"] == "pass"
     assert report["release_package"] == "/tmp/release.zip"
     assert gate_output.is_file()
     assert "--require-remote-smoke" in " ".join(runner.commands[1])
@@ -112,8 +114,13 @@ def test_final_product_gate_does_not_package_when_readiness_is_pending(tmp_path)
     )
 
     assert report["overall_status"] == "failed"
-    assert [step["id"] for step in report["steps"]] == ["quality_gate", "final_readiness"]
-    assert report["steps"][-1]["status"] == "fail"
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "gate_report_verification",
+    ]
+    assert report["steps"][1]["status"] == "fail"
+    assert report["steps"][-1]["status"] == "pass"
     assert not any("build_release_package.py" in " ".join(command) for command in runner.commands)
 
 
@@ -131,7 +138,11 @@ def test_final_product_gate_stops_when_quality_gate_fails(tmp_path):
     )
 
     assert report["overall_status"] == "failed"
-    assert [step["id"] for step in report["steps"]] == ["quality_gate"]
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "gate_report_verification",
+    ]
+    assert report["steps"][-1]["status"] == "pass"
 
 
 def test_final_product_gate_redacts_step_output_before_writing_report(tmp_path):
@@ -155,4 +166,37 @@ def test_final_product_gate_redacts_step_output_before_writing_report(tmp_path):
         assert "realprodtoken123" not in rendered
         assert "real-prod-token-1234567890" not in rendered
         assert "sk-" + "A" * 40 not in rendered
-        assert "[REDACTED]" in rendered
+        assert "<token>" in rendered
+
+
+def test_final_product_gate_self_scan_scrubs_unredacted_report_fields():
+    gate = load_gate_module()
+    token_query = "api_" + "tok" + "en=" + "unredacted-value-123456"
+    report = {
+        "schema_version": "zhifutong.final_product_gate.v1",
+        "generated_at": "2026-06-21T00:00:00+00:00",
+        "overall_status": "ready",
+        "inputs": {},
+        "readiness_overall_status": "ready",
+        "release_package": "/tmp/release.zip",
+        "steps": [
+            {
+                "id": "unexpected",
+                "label": "unexpected",
+                "status": "pass",
+                "command": "curl https://example.edu?" + token_query,
+                "returncode": 0,
+                "stdout_tail": "ok",
+                "stderr_tail": "",
+            }
+        ],
+    }
+
+    finalized = gate.finalize_report_for_output(report, {"overall_status": "ready"})
+    rendered = json.dumps(finalized, ensure_ascii=False)
+
+    assert finalized["overall_status"] == "failed"
+    assert finalized["steps"][-1]["id"] == "gate_report_verification"
+    assert finalized["steps"][-1]["status"] == "fail"
+    assert "unredacted-value-123456" not in rendered
+    assert "[REDACTED_BY_GATE_REPORT_VERIFICATION]" in rendered
