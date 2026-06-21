@@ -83,7 +83,14 @@ def fake_opener(request, timeout=20):
     if path == "/app/favicon.svg":
         return FakeResponse(content_type="image/svg+xml", body="<svg></svg>")
     if path == "/api/status":
-        return FakeResponse({"status": "ok", "api_auth_enabled": True, "raw_detail_export_enabled": False})
+        return FakeResponse(
+            {
+                "status": "ok",
+                "api_auth_enabled": True,
+                "historical_outputs_exposed": False,
+                "raw_detail_export_enabled": False,
+            }
+        )
     if path == "/demo/status":
         return FakeResponse({"status": "ready", "steps": [{"id": "analysis"}]})
     if path == "/excel/analyze":
@@ -173,7 +180,14 @@ def test_remote_platform_smoke_fails_when_remote_auth_is_disabled():
 
     def auth_disabled_opener(request, timeout=20):
         if urlparse(request.full_url).path == "/api/status":
-            return FakeResponse({"status": "ok", "api_auth_enabled": False, "raw_detail_export_enabled": False})
+            return FakeResponse(
+                {
+                    "status": "ok",
+                    "api_auth_enabled": False,
+                    "historical_outputs_exposed": False,
+                    "raw_detail_export_enabled": False,
+                }
+            )
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(
@@ -189,12 +203,47 @@ def test_remote_platform_smoke_fails_when_remote_auth_is_disabled():
     assert api_status["details"]["api_auth_enabled"] is False
 
 
+def test_remote_platform_smoke_fails_when_historical_outputs_are_exposed():
+    smoke = load_smoke_module()
+
+    def historical_outputs_opener(request, timeout=20):
+        if urlparse(request.full_url).path == "/api/status":
+            return FakeResponse(
+                {
+                    "status": "ok",
+                    "api_auth_enabled": True,
+                    "historical_outputs_exposed": True,
+                    "raw_detail_export_enabled": False,
+                }
+            )
+        return fake_opener(request, timeout)
+
+    report = smoke.run_remote_smoke(
+        "https://example.edu",
+        token="expected-token",
+        sample_excel=SAMPLE_EXCEL,
+        opener=historical_outputs_opener,
+    )
+
+    api_status = next(check for check in report["checks"] if check["id"] == "api_status")
+    assert report["overall_status"] == "failed"
+    assert api_status["status"] == "fail"
+    assert api_status["details"]["historical_outputs_exposed"] is True
+
+
 def test_remote_platform_smoke_fails_when_raw_detail_export_is_enabled():
     smoke = load_smoke_module()
 
     def raw_export_opener(request, timeout=20):
         if urlparse(request.full_url).path == "/api/status":
-            return FakeResponse({"status": "ok", "api_auth_enabled": True, "raw_detail_export_enabled": True})
+            return FakeResponse(
+                {
+                    "status": "ok",
+                    "api_auth_enabled": True,
+                    "historical_outputs_exposed": False,
+                    "raw_detail_export_enabled": True,
+                }
+            )
         return fake_opener(request, timeout)
 
     report = smoke.run_remote_smoke(

@@ -56,6 +56,8 @@ def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
     errors: list[str] = []
     if details.get("api_auth_enabled") is not True:
         errors.append("remote smoke api_status must prove API token auth is enabled")
+    if details.get("historical_outputs_exposed") is not False:
+        errors.append("remote smoke api_status must prove historical outputs are hidden")
     if details.get("raw_detail_export_enabled") is not False:
         errors.append("remote smoke api_status must prove raw detail export is disabled")
     return errors

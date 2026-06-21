@@ -79,7 +79,11 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             "id": "api_status",
             "label": "/api/status 服务状态",
             "status": "pass",
-            "details": {"api_auth_enabled": True, "raw_detail_export_enabled": False},
+            "details": {
+                "api_auth_enabled": True,
+                "historical_outputs_exposed": False,
+                "raw_detail_export_enabled": False,
+            },
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},

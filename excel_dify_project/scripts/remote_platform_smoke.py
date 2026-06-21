@@ -241,6 +241,7 @@ def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
     return (
         payload.get("status") == "ok"
         and payload.get("api_auth_enabled") is True
+        and payload.get("historical_outputs_exposed") is False
         and payload.get("raw_detail_export_enabled") is False
     )
 
@@ -366,6 +367,7 @@ def run_remote_smoke(
             api_status_is_platform_ready,
             {
                 "api_auth_enabled": api_status.get("json", {}).get("api_auth_enabled"),
+                "historical_outputs_exposed": api_status.get("json", {}).get("historical_outputs_exposed"),
                 "raw_detail_export_enabled": api_status.get("json", {}).get("raw_detail_export_enabled"),
             },
         )

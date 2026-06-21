@@ -172,7 +172,11 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
             "id": "api_status",
             "label": "/api/status 服务状态",
             "status": "pass",
-            "details": {"api_auth_enabled": True, "raw_detail_export_enabled": False},
+            "details": {
+                "api_auth_enabled": True,
+                "historical_outputs_exposed": False,
+                "raw_detail_export_enabled": False,
+            },
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
@@ -398,6 +402,22 @@ def test_release_package_rejects_remote_smoke_without_api_auth(tmp_path):
         assert "API token auth is enabled" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove API token auth is enabled")
+
+
+def test_release_package_rejects_remote_smoke_with_historical_outputs(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    api_status = next(item for item in data["checks"] if item["id"] == "api_status")
+    api_status["details"]["historical_outputs_exposed"] = True
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "historical outputs are hidden" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove historical outputs are hidden")
 
 
 def test_release_package_rejects_remote_smoke_with_raw_detail_export(tmp_path):

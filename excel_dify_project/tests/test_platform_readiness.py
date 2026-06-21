@@ -58,7 +58,11 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             "id": "api_status",
             "label": "/api/status 服务状态",
             "status": "pass",
-            "details": {"api_auth_enabled": True, "raw_detail_export_enabled": False},
+            "details": {
+                "api_auth_enabled": True,
+                "historical_outputs_exposed": False,
+                "raw_detail_export_enabled": False,
+            },
         },
         {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
         {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
@@ -258,6 +262,23 @@ def test_platform_readiness_rejects_remote_smoke_without_api_auth(tmp_path):
     assert report["overall_status"] == "failed"
     assert remote_section["status"] == "fail"
     assert "remote smoke api_status must prove API token auth is enabled" in details["errors"]
+
+
+def test_platform_readiness_rejects_remote_smoke_with_historical_outputs(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    api_status = next(item for item in data["checks"] if item["id"] == "api_status")
+    api_status["details"]["historical_outputs_exposed"] = True
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert "remote smoke api_status must prove historical outputs are hidden" in details["errors"]
 
 
 def test_platform_readiness_rejects_remote_smoke_with_raw_detail_export(tmp_path):
