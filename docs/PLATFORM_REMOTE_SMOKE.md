@@ -35,7 +35,7 @@ cd excel_dify_project
 
 报告不会输出 API token，也不会保存原始敏感输入。
 
-归档到平台证据包或最终 release 包前，报告必须是 `overall_status=ready`，并包含且通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`employment_analyze`、`notice_generate`、`consult_ask`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查也会被最终闸门拒绝；`ready_with_warnings` 只能用于排查，修复后需重新冒烟。
+归档到平台证据包或最终 release 包前，报告必须是 `overall_status=ready`，并包含且通过以下关键检查：`healthz`、`readyz`、`frontend_app`、`frontend_assets`、`api_status`、`demo_status`、`employment_analyze`、`notice_generate`、`consult_ask`。旧版报告即使显示 `overall_status=ready`，缺少任一关键检查也会被最终闸门拒绝；`ready_with_warnings` 只能用于排查，修复后需重新冒烟。`platform_readiness.py` 和 `build_release_package.py` 会按最终产物扫描规则拒绝报告中的真实-looking token、API key 或私钥形态。
 
 ## 3. 与平台配置的关系
 

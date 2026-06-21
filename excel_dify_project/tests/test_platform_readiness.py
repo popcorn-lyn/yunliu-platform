@@ -228,6 +228,28 @@ def test_platform_readiness_rejects_remote_smoke_missing_required_checks(tmp_pat
     assert details["missing_required_ids"] == ["frontend_assets"]
 
 
+def test_platform_readiness_rejects_remote_smoke_sensitive_content(tmp_path):
+    readiness = load_readiness_module()
+    remote_report = remote_smoke_report(tmp_path)
+    token_value = "realproductiontoken123456"
+    data = json.loads(remote_report.read_text(encoding="utf-8"))
+    data["checks"][0]["details"] = {
+        "request_header": "Authorization: " + "Bearer " + token_value
+    }
+    remote_report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report = readiness.build_readiness_report(remote_smoke=remote_report)
+
+    remote_section = section_by_id(report, "remote_platform_smoke")
+    details = check_by_id(remote_section, "remote_smoke_valid")["details"]
+    rendered = json.dumps(report, ensure_ascii=False)
+    assert report["overall_status"] == "failed"
+    assert remote_section["status"] == "fail"
+    assert details["sensitive_finding_count"] == 1
+    assert "remote smoke report contains sensitive-looking values" in details["errors"]
+    assert token_value not in rendered
+
+
 def test_platform_readiness_cli_writes_json_report(tmp_path):
     report_path = tmp_path / "readiness.json"
 

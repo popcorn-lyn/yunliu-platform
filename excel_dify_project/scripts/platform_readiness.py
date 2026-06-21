@@ -669,6 +669,7 @@ def check_platform_evidence(evidence: Path | None, require_evidence: bool) -> di
 
 def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) -> dict[str, Any]:
     from scripts.build_release_package import REQUIRED_REMOTE_SMOKE_CHECK_IDS
+    from scripts.verify_final_artifacts import scan_text
 
     if remote_smoke is None:
         return section(
@@ -725,6 +726,12 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
         warnings.append("warning checks: " + ", ".join(str(item) for item in warning_ids))
     if report and (parsed_url.query or parsed_url.fragment):
         errors.append("base_url must not contain query strings, fragments, or tokens")
+    if report:
+        sensitive_findings = scan_text(str(remote_smoke), json.dumps(report, ensure_ascii=False))
+        if sensitive_findings:
+            errors.append("remote smoke report contains sensitive-looking values")
+    else:
+        sensitive_findings = []
 
     status = "fail" if errors else "warn" if warnings else "pass"
     return section(
@@ -745,6 +752,11 @@ def check_remote_smoke(remote_smoke: Path | None, require_remote_smoke: bool) ->
                     "non_pass_required_ids": non_pass_required_ids,
                     "failed_ids": failed_ids,
                     "warning_ids": warning_ids,
+                    "sensitive_finding_count": len(sensitive_findings),
+                    "sensitive_findings": [
+                        {"source": finding.source, "message": finding.message}
+                        for finding in sensitive_findings
+                    ],
                     "errors": errors,
                     "warnings": warnings,
                 },

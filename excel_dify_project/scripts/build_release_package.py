@@ -216,7 +216,13 @@ def validate_remote_smoke_report(path: Path) -> tuple[Path, str]:
         raise RuntimeError("remote smoke required checks must pass: " + ", ".join(non_pass_required))
 
     serialized = json.dumps(data, ensure_ascii=False)
-    if "Bearer " in serialized or "api_token=" in serialized.lower():
+    try:
+        from scripts.verify_final_artifacts import scan_text
+    except ModuleNotFoundError:
+        from verify_final_artifacts import scan_text
+
+    sensitive_findings = scan_text(str(path), serialized)
+    if sensitive_findings:
         raise RuntimeError("remote smoke report appears to contain token material")
 
     return path, "remote_smoke.json"
