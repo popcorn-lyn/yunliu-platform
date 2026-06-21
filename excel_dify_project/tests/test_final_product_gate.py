@@ -2,6 +2,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 
@@ -25,11 +26,16 @@ class FakeRunner:
         readiness_status: str = "ready",
         fail_check: bool = False,
         leak_outputs: bool = False,
+        readiness_git_commit: str = "abc1234",
+        release_git_commit: str = "abc1234",
     ):
         self.readiness_output = readiness_output
         self.readiness_status = readiness_status
         self.fail_check = fail_check
         self.leak_outputs = leak_outputs
+        self.readiness_git_commit = readiness_git_commit
+        self.release_git_commit = release_git_commit
+        self.release_path = readiness_output.parent / "release.zip"
         self.commands: list[list[str]] = []
 
     def result(self, command, returncode: int, stdout: str, stderr: str = ""):
@@ -53,6 +59,10 @@ class FakeRunner:
                     {
                         "schema_version": "zhifutong.platform_readiness.v1",
                         "overall_status": self.readiness_status,
+                        "git": {
+                            "branch": "platform-agent-alignment",
+                            "commit": self.readiness_git_commit,
+                        },
                         "sections": [],
                     },
                     ensure_ascii=False,
@@ -63,12 +73,27 @@ class FakeRunner:
             return self.result(command, 0, "Platform readiness: " + self.readiness_status)
         if "build_release_package.py" in command_text:
             assert "--remote-smoke" in command
-            return self.result(command, 0, "Release package written: /tmp/release.zip\nIncluded files: 131\n")
+            with zipfile.ZipFile(self.release_path, "w") as archive:
+                archive.writestr(
+                    "zhifutong-platform-agent/RELEASE_CONTENTS.json",
+                    json.dumps(
+                        {
+                            "schema_version": "zhifutong.release_contents.v1",
+                            "git_commit": self.release_git_commit,
+                        },
+                        ensure_ascii=False,
+                    ),
+                )
+            return self.result(
+                command,
+                0,
+                f"Release package written: {self.release_path}\nIncluded files: 131\n",
+            )
         if "verify_release_package.py" in command_text:
-            assert "/tmp/release.zip" in command
-            return self.result(command, 0, "Release package verification passed: /tmp/release.zip")
+            assert str(self.release_path) in command
+            return self.result(command, 0, f"Release package verification passed: {self.release_path}")
         if "verify_final_artifacts.py" in command_text:
-            assert "/tmp/release.zip" in command
+            assert str(self.release_path) in command
             return self.result(command, 0, "Final artifact verification passed: 4 artifact(s) scanned.")
         return self.result(command, 0, "ok")
 
@@ -93,11 +118,12 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
         "final_readiness",
         "release_package",
         "release_integrity",
+        "release_commit_alignment",
         "artifact_verification",
         "gate_report_verification",
     ]
     assert report["steps"][-1]["status"] == "pass"
-    assert report["release_package"] == "/tmp/release.zip"
+    assert report["release_package"] == str(runner.release_path)
     assert gate_output.is_file()
     assert "--require-remote-smoke" in " ".join(runner.commands[1])
 
@@ -145,6 +171,37 @@ def test_final_product_gate_stops_when_quality_gate_fails(tmp_path):
         "gate_report_verification",
     ]
     assert report["steps"][-1]["status"] == "pass"
+
+
+def test_final_product_gate_rejects_release_from_different_commit(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, release_git_commit="def5678")
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "release_package",
+        "release_integrity",
+        "release_commit_alignment",
+        "gate_report_verification",
+    ]
+    alignment = report["steps"][4]
+    assert alignment["status"] == "fail"
+    assert alignment["details"] == {
+        "expected_git_commit": "abc1234",
+        "release_git_commit": "def5678",
+    }
+    assert not any("verify_final_artifacts.py" in " ".join(command) for command in runner.commands)
 
 
 def test_final_product_gate_redacts_step_output_before_writing_report(tmp_path):

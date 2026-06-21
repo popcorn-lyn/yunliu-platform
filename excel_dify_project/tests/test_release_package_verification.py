@@ -60,6 +60,7 @@ def minimal_metadata(**overrides) -> dict:
     data = {
         "schema_version": "zhifutong.release_contents.v1",
         "package_root": "zhifutong-platform-agent",
+        "git_commit": "abc1234",
         "file_count": 1,
         "files": [
             {
@@ -140,6 +141,15 @@ def test_release_package_verification_rejects_file_count_mismatch(tmp_path):
     findings = verifier.verify_release_package(release_zip)
 
     assert any("file_count must match" in finding.message for finding in findings)
+
+
+def test_release_package_verification_rejects_invalid_git_commit(tmp_path):
+    verifier = load_verify_module()
+    release_zip = write_minimal_release_zip(tmp_path, minimal_metadata(git_commit="not-a-sha"))
+
+    findings = verifier.verify_release_package(release_zip)
+
+    assert any("git_commit must be" in finding.message for finding in findings)
 
 
 def test_release_package_verification_rejects_evidence_metadata_mismatch(tmp_path):

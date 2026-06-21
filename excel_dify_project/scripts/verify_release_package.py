@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import zipfile
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from typing import Any
 
 RELEASE_SCHEMA = "zhifutong.release_contents.v1"
 METADATA_NAME = "RELEASE_CONTENTS.json"
+GIT_COMMIT_PATTERN = re.compile(r"^[0-9a-f]{7,40}$")
 
 
 @dataclass(frozen=True)
@@ -103,6 +105,10 @@ def duplicate_values(values: list[str]) -> list[str]:
 
 def metadata_consistency_findings(metadata_name: str, metadata: dict[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
+    git_commit = str(metadata.get("git_commit", "")).strip()
+    if not GIT_COMMIT_PATTERN.fullmatch(git_commit):
+        findings.append(Finding(metadata_name, "git_commit must be a 7..40 character lowercase hex commit"))
+
     files = metadata.get("files", [])
     if isinstance(files, list):
         file_paths = [str(item.get("path", "")).strip() for item in files if isinstance(item, dict)]

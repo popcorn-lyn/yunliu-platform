@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -19,6 +20,7 @@ DEFAULT_EVIDENCE = REPO_ROOT / "platform_evidence" / "evidence.json"
 DEFAULT_REMOTE_SMOKE = Path("/tmp/zhifutong_remote_smoke.json")
 DEFAULT_READINESS_OUTPUT = Path("/tmp/zhifutong_platform_readiness_final.json")
 DEFAULT_GATE_OUTPUT = Path("/tmp/zhifutong_final_product_gate.json")
+RELEASE_CONTENTS_NAME = "RELEASE_CONTENTS.json"
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -125,6 +127,68 @@ def parse_release_path(stdout: str) -> str:
         if line.startswith("Release package written:"):
             return line.split(":", 1)[1].strip()
     return ""
+
+
+def load_release_metadata(release_package: str) -> dict[str, Any]:
+    package_path = Path(release_package)
+    with zipfile.ZipFile(package_path) as archive:
+        metadata_names = [
+            name for name in archive.namelist() if name.endswith("/" + RELEASE_CONTENTS_NAME)
+        ]
+        if len(metadata_names) != 1:
+            raise RuntimeError(f"release zip must contain exactly one {RELEASE_CONTENTS_NAME}")
+        metadata = json.loads(archive.read(metadata_names[0]).decode("utf-8"))
+    if not isinstance(metadata, dict):
+        raise RuntimeError(f"{RELEASE_CONTENTS_NAME} must be a JSON object")
+    return metadata
+
+
+def release_commit_alignment_step(
+    release_package: str,
+    readiness_report: dict[str, Any] | None,
+) -> dict[str, Any]:
+    expected_commit = ""
+    if isinstance(readiness_report, dict):
+        git_info = readiness_report.get("git", {})
+        if isinstance(git_info, dict):
+            expected_commit = str(git_info.get("commit", "")).strip()
+
+    try:
+        metadata = load_release_metadata(release_package)
+    except Exception as exc:
+        return {
+            "id": "release_commit_alignment",
+            "label": "release 包提交一致性校验",
+            "status": "fail",
+            "command": "internal release metadata commit alignment",
+            "returncode": 1,
+            "stdout_tail": "",
+            "stderr_tail": f"release metadata error: {exc}",
+            "details": {
+                "expected_git_commit": expected_commit,
+                "release_git_commit": "",
+            },
+        }
+
+    release_commit = str(metadata.get("git_commit", "")).strip()
+    passed = bool(expected_commit) and release_commit == expected_commit
+    return {
+        "id": "release_commit_alignment",
+        "label": "release 包提交一致性校验",
+        "status": "pass" if passed else "fail",
+        "command": "internal release metadata commit alignment",
+        "returncode": 0 if passed else 1,
+        "stdout_tail": (
+            "Release package git_commit matches final readiness commit."
+            if passed
+            else "Release package git_commit does not match final readiness commit."
+        ),
+        "stderr_tail": "" if passed else "release package git_commit mismatch",
+        "details": {
+            "expected_git_commit": expected_commit,
+            "release_git_commit": release_commit,
+        },
+    }
 
 
 def build_overall_status(steps: list[dict[str, Any]], readiness_report: dict[str, Any] | None) -> str:
@@ -303,6 +367,9 @@ def run_final_product_gate(
                 runner=runner,
             )
         )
+
+    if release_package and steps and all(step["status"] == "pass" for step in steps):
+        steps.append(release_commit_alignment_step(release_package, readiness_report))
 
     if release_package and steps and all(step["status"] == "pass" for step in steps):
         steps.append(

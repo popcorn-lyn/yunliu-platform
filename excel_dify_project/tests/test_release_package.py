@@ -168,6 +168,7 @@ def test_release_package_zip_contains_metadata(tmp_path):
         metadata = json.loads(archive.read(metadata_name).decode("utf-8"))
         assert metadata["schema_version"] == "zhifutong.release_contents.v1"
         assert metadata["package_name"] == manifest["package_name"]
+        assert metadata["git_commit"] == release.git_short_sha()
         assert metadata["file_count"] == len(files)
         assert metadata["manual_review_materials_excluded"] == manifest["manual_review_materials"]
         assert metadata["platform_evidence_included"] is False
