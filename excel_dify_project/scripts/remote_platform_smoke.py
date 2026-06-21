@@ -237,11 +237,17 @@ def path_labels(urls: list[str]) -> list[str]:
     return [urlparse(url).path for url in urls]
 
 
+def int_in_range(value: Any, minimum: int, maximum: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and minimum <= value <= maximum
+
+
 def api_status_is_platform_ready(payload: dict[str, Any]) -> bool:
     return (
         payload.get("status") == "ok"
         and payload.get("api_auth_enabled") is True
         and payload.get("historical_outputs_exposed") is False
+        and int_in_range(payload.get("output_ttl_hours"), 1, 168)
+        and int_in_range(payload.get("audit_retention_days"), 1, 365)
         and payload.get("raw_detail_export_enabled") is False
     )
 
@@ -368,6 +374,8 @@ def run_remote_smoke(
             {
                 "api_auth_enabled": api_status.get("json", {}).get("api_auth_enabled"),
                 "historical_outputs_exposed": api_status.get("json", {}).get("historical_outputs_exposed"),
+                "output_ttl_hours": api_status.get("json", {}).get("output_ttl_hours"),
+                "audit_retention_days": api_status.get("json", {}).get("audit_retention_days"),
                 "raw_detail_export_enabled": api_status.get("json", {}).get("raw_detail_export_enabled"),
             },
         )

@@ -58,6 +58,20 @@ def remote_smoke_api_status_errors(api_status_check: dict) -> list[str]:
         errors.append("remote smoke api_status must prove API token auth is enabled")
     if details.get("historical_outputs_exposed") is not False:
         errors.append("remote smoke api_status must prove historical outputs are hidden")
+    output_ttl_hours = details.get("output_ttl_hours")
+    if (
+        not isinstance(output_ttl_hours, int)
+        or isinstance(output_ttl_hours, bool)
+        or not 1 <= output_ttl_hours <= 168
+    ):
+        errors.append("remote smoke api_status must prove output TTL is 1..168 hours")
+    audit_retention_days = details.get("audit_retention_days")
+    if (
+        not isinstance(audit_retention_days, int)
+        or isinstance(audit_retention_days, bool)
+        or not 1 <= audit_retention_days <= 365
+    ):
+        errors.append("remote smoke api_status must prove audit retention is 1..365 days")
     if details.get("raw_detail_export_enabled") is not False:
         errors.append("remote smoke api_status must prove raw detail export is disabled")
     return errors

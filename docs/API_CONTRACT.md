@@ -167,6 +167,8 @@ GET /api/status
 - `max_upload_size_mb`：用于提示用户上传限制。
 - `api_auth_enabled`：最终远程冒烟要求为 `true`，证明公开部署已经启用 API token。
 - `historical_outputs_exposed`：最终远程冒烟要求为 `false`，证明公开部署不会展示历史输出目录。
+- `output_ttl_hours`：最终远程冒烟要求为 `1..168`，证明输出文件留存时间受控。
+- `audit_retention_days`：最终远程冒烟要求为 `1..365`，证明审计日志留存配置有效。
 - `raw_detail_export_enabled`：最终远程冒烟要求为 `false`，证明公开部署不会导出原始学生明细。
 
 ### 失败样例

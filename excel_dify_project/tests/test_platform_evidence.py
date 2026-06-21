@@ -82,6 +82,8 @@ def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
             "details": {
                 "api_auth_enabled": True,
                 "historical_outputs_exposed": False,
+                "output_ttl_hours": 24,
+                "audit_retention_days": 30,
                 "raw_detail_export_enabled": False,
             },
         },

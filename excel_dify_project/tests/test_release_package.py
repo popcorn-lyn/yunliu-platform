@@ -175,6 +175,8 @@ def remote_smoke_report(tmp_path: Path, *, overall_status: str = "ready") -> Pat
             "details": {
                 "api_auth_enabled": True,
                 "historical_outputs_exposed": False,
+                "output_ttl_hours": 24,
+                "audit_retention_days": 30,
                 "raw_detail_export_enabled": False,
             },
         },
@@ -418,6 +420,38 @@ def test_release_package_rejects_remote_smoke_with_historical_outputs(tmp_path):
         assert "historical outputs are hidden" in str(exc)
     else:
         raise AssertionError("final remote smoke reports must prove historical outputs are hidden")
+
+
+def test_release_package_rejects_remote_smoke_with_invalid_output_ttl(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    api_status = next(item for item in data["checks"] if item["id"] == "api_status")
+    api_status["details"]["output_ttl_hours"] = 999
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "output TTL is 1..168 hours" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove bounded output TTL")
+
+
+def test_release_package_rejects_remote_smoke_with_invalid_audit_retention(tmp_path):
+    release = load_release_module()
+    report = remote_smoke_report(tmp_path)
+    data = json.loads(report.read_text(encoding="utf-8"))
+    api_status = next(item for item in data["checks"] if item["id"] == "api_status")
+    api_status["details"]["audit_retention_days"] = 0
+    report.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    try:
+        release.validate_remote_smoke_report(report)
+    except RuntimeError as exc:
+        assert "audit retention is 1..365 days" in str(exc)
+    else:
+        raise AssertionError("final remote smoke reports must prove bounded audit retention")
 
 
 def test_release_package_rejects_remote_smoke_with_raw_detail_export(tmp_path):
