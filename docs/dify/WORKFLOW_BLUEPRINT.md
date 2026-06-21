@@ -18,7 +18,7 @@
 
 | 变量 | 类型 | 示例 | 说明 |
 | --- | --- | --- | --- |
-| `api_base_url` | string | `http://127.0.0.1:8010` | 后端服务地址 |
+| `api_base_url` | string | `https://your-demo-domain.example` | 平台插件实际调用的 HTTPS 后端地址；平台配置时替换为证据包中的 `agent.backend_base_url` |
 | `api_token` | secret | `${ZHIFUTONG_API_TOKEN}` | 可选 API Token；公开部署必须配置 |
 | `workflow_run_id` | string | `wf_phase5_placeholder` | Dify 运行 ID 或外部追踪 ID |
 | `selected_app` | enum | `employment_data_analysis_agent` | 入口路由：就业分析、咨询问答、材料生成 |
@@ -471,7 +471,7 @@
 ## 10. 可复现配置步骤
 
 1. 在 Dify 新建 Workflow，导入或手工创建 `start_phase5`、预检条件节点和三个子流程。
-2. 配置环境变量 `api_base_url`，公开部署时配置 Secret 类型 `api_token`。
+2. 配置环境变量 `api_base_url`；本地调试可临时使用 `http://127.0.0.1:8010`，平台或公开部署必须替换为证据包中的 `agent.backend_base_url`，并配置 Secret 类型 `api_token`。
 3. 按第 4 节创建三个 HTTP 节点，字段名与 [`API_VARIABLES.md`](/Users/lianghao/Work/学生服务中心智能体/yunliu-platform/docs/dify/API_VARIABLES.md) 保持一致。
 4. 按第 5 节创建 LLM 节点，并将输出格式固定为 JSON。
 5. 按第 6 节创建条件分支，所有失败分支必须先于 LLM 节点执行。

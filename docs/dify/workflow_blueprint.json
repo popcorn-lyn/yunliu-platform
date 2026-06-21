@@ -14,7 +14,8 @@
     "environment": {
       "api_base_url": {
         "type": "string",
-        "default": "http://127.0.0.1:8010"
+        "default": "https://your-demo-domain.example",
+        "deployment_note": "平台配置时必须替换为 agent.backend_base_url，也就是平台插件实际调用的 HTTPS 后端地址。"
       },
       "api_token": {
         "type": "secret",

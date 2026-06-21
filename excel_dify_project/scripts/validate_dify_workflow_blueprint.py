@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 from typing import Any, Iterable
+from urllib.parse import urlparse
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,7 @@ REQUIRED_SYNTHETIC_CASES = {
     "consult_not_found_handoff",
     "material_notice_review",
 }
+LOCALHOST_NAMES = {"127.0.0.1", "localhost", "::1"}
 HTTP_NODE_CONTRACTS = {
     "http_excel_analyze": {
         "path": "/excel/analyze",
@@ -145,6 +147,35 @@ def validate_top_level_shape(blueprint: dict[str, Any], errors: list[str]) -> No
     missing_cases = REQUIRED_SYNTHETIC_CASES - case_ids
     if missing_cases:
         errors.append("synthetic_test_cases missing required ids: " + ", ".join(sorted(missing_cases)))
+
+
+def validate_environment_variables(blueprint: dict[str, Any], errors: list[str]) -> None:
+    environment = blueprint.get("variables", {}).get("environment", {})
+    if not isinstance(environment, dict):
+        errors.append("variables.environment must be an object")
+        return
+    api_base_url = environment.get("api_base_url")
+    if not isinstance(api_base_url, dict):
+        errors.append("variables.environment.api_base_url must be an object")
+        return
+    if api_base_url.get("type") != "string":
+        errors.append("variables.environment.api_base_url.type must be string")
+    default = str(api_base_url.get("default", "")).strip()
+    if not default:
+        errors.append("variables.environment.api_base_url.default is required")
+        return
+    parsed = urlparse(default)
+    if parsed.scheme != "https" or not parsed.netloc:
+        errors.append("variables.environment.api_base_url.default must be an HTTPS URL")
+    if parsed.hostname in LOCALHOST_NAMES:
+        errors.append("variables.environment.api_base_url.default must not point to localhost")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        errors.append(
+            "variables.environment.api_base_url.default must not contain credentials, query strings, or fragments"
+        )
+    deployment_note = str(api_base_url.get("deployment_note", ""))
+    if "agent.backend_base_url" not in deployment_note:
+        errors.append("variables.environment.api_base_url.deployment_note must mention agent.backend_base_url")
 
 
 def validate_references(blueprint: dict[str, Any], errors: list[str]) -> None:
@@ -344,6 +375,7 @@ def validate_synthetic_cases(blueprint: dict[str, Any], errors: list[str]) -> No
 def validate_blueprint(blueprint: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     validate_top_level_shape(blueprint, errors)
+    validate_environment_variables(blueprint, errors)
     validate_references(blueprint, errors)
     validate_http_nodes(blueprint, errors)
     validate_llm_safety(blueprint, errors)

@@ -2,7 +2,7 @@
 
 本文档用于配置 Dify Workflow 的 HTTP 请求节点、变量映射、条件分支和 LLM 节点约束。核心原则：后端负责确定性统计和安全过滤，Dify 负责流程编排和表达润色。
 
-默认后端地址：`http://127.0.0.1:8010`。公开部署时请配置 `ZHIFUTONG_API_TOKEN`，并在 HTTP 请求头中传入：
+`api_base_url` 在本地调试时可临时使用 `http://127.0.0.1:8010`；平台或公开部署必须替换为证据包中的 `agent.backend_base_url`，也就是平台插件实际调用的 HTTPS 后端地址。公开部署时请配置 `ZHIFUTONG_API_TOKEN`，并在 HTTP 请求头中传入：
 
 ```http
 Authorization: Bearer <token>

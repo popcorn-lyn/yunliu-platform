@@ -27,6 +27,7 @@ def test_dify_blueprint_declares_expected_multi_agent_apps():
     blueprint = load_blueprint()
     apps = {app["id"]: app for app in blueprint["apps"]}
     nodes = {node["id"] for node in blueprint["nodes"]}
+    api_base_url = blueprint["variables"]["environment"]["api_base_url"]
 
     assert set(apps) == {
         "employment_data_analysis_agent",
@@ -46,6 +47,10 @@ def test_dify_blueprint_declares_expected_multi_agent_apps():
         "http_notice_generate",
         "llm_material_review_agent",
     }.issubset(nodes)
+    assert api_base_url["default"].startswith("https://")
+    assert "127.0.0.1" not in api_base_url["default"]
+    assert "localhost" not in api_base_url["default"]
+    assert "agent.backend_base_url" in api_base_url["deployment_note"]
 
 
 def test_dify_blueprint_edges_and_app_endpoints_are_declared():
@@ -119,3 +124,14 @@ def test_dify_workflow_blueprint_validator_blocks_raw_llm_inputs():
     errors = validator.validate_blueprint(blueprint)
 
     assert any("llm_brief_writer_agent passes blocked fields" in error for error in errors)
+
+
+def test_dify_workflow_blueprint_validator_rejects_localhost_api_base_url():
+    validator = load_validator_module()
+    blueprint = load_blueprint()
+    blueprint["variables"]["environment"]["api_base_url"]["default"] = "http://127.0.0.1:8010"
+
+    errors = validator.validate_blueprint(blueprint)
+
+    assert any("api_base_url.default must be an HTTPS URL" in error for error in errors)
+    assert any("api_base_url.default must not point to localhost" in error for error in errors)
