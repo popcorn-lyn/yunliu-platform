@@ -239,7 +239,7 @@ def png_has_image_payload(content: bytes) -> bool:
     offset = 8
     saw_ihdr = False
     saw_iend = False
-    idat_bytes = 0
+    idat_chunks: list[bytes] = []
     while offset + 12 <= len(content):
         chunk_length = struct.unpack(">I", content[offset : offset + 4])[0]
         chunk_type = content[offset + 4 : offset + 8]
@@ -247,17 +247,28 @@ def png_has_image_payload(content: bytes) -> bool:
         data_end = data_start + chunk_length
         if data_end + 4 > len(content):
             return False
+        data = content[data_start:data_end]
+        expected_crc = struct.unpack(">I", content[data_end : data_end + 4])[0]
+        actual_crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
+        if expected_crc != actual_crc:
+            return False
         if not saw_ihdr:
             if chunk_type != b"IHDR" or chunk_length != 13:
                 return False
             saw_ihdr = True
         if chunk_type == b"IDAT":
-            idat_bytes += chunk_length
+            idat_chunks.append(data)
         elif chunk_type == b"IEND":
             saw_iend = True
             break
         offset = data_end + 4
-    return saw_ihdr and saw_iend and idat_bytes > 0
+    if not (saw_ihdr and saw_iend and idat_chunks):
+        return False
+    try:
+        raw_pixels = zlib.decompress(b"".join(idat_chunks))
+    except zlib.error:
+        return False
+    return bool(raw_pixels)
 
 
 def jpeg_has_image_payload(content: bytes) -> bool:

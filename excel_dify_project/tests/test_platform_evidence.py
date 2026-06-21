@@ -28,6 +28,15 @@ def screenshot_with_text_metadata(text: str) -> bytes:
     return png_screenshot(metadata_text=text)
 
 
+def corrupt_png_idat_payload(content: bytes) -> bytes:
+    marker = b"IDAT"
+    index = content.index(marker)
+    data_start = index + len(marker)
+    corrupted = bytearray(content)
+    corrupted[data_start] ^= 0xFF
+    return bytes(corrupted)
+
+
 def load_evidence_module():
     spec = importlib.util.spec_from_file_location("validate_platform_evidence", SCRIPT_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -314,6 +323,19 @@ def test_platform_evidence_rejects_header_only_screenshot(tmp_path):
     evidence = complete_evidence(tmp_path)
     screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
     screenshot.write_bytes(HEADER_ONLY_SCREENSHOT)
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "screenshots/01_agent_home.png" in rendered
+    assert "has no image payload" in rendered
+
+
+def test_platform_evidence_rejects_corrupt_png_payload(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    screenshot = evidence.parent / "screenshots" / "01_agent_home.png"
+    screenshot.write_bytes(corrupt_png_idat_payload(FAKE_SCREENSHOT))
 
     validator = load_evidence_module()
     _, _, errors = validator.validate_platform_evidence(evidence)
