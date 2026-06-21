@@ -56,6 +56,8 @@ def test_release_manifest_selects_safe_product_files_only():
     assert "docs/platform/openapi.json" in files
     assert "docs/platform/plugin_manifest.json" in files
     assert "docs/platform/training_alignment.json" in files
+    assert "docs/API_CONTRACT.md" in files
+    assert "docs/ERROR_CODES.md" in files
     assert "docs/PLATFORM_TRAINING_ALIGNMENT.md" in files
     assert "docs/PLATFORM_REMOTE_SMOKE.md" in files
     assert "excel_dify_project/frontend/dist/index.html" in files
@@ -84,6 +86,8 @@ def test_release_manifest_selects_safe_product_files_only():
     assert "excel_dify_project/简报/" not in joined
     assert "excel_dify_project/0615.txt" not in files
     assert "excel_dify_project/.env" not in files
+    assert "docs/OVERNIGHT_WORKLOG.md" not in files
+    assert "docs/UPGRADE_PLAN.md" not in files
     assert "excel_dify_project/outputs/" not in joined
     assert "excel_dify_project/logs/" not in joined
     assert len(files) == len(set(files))
@@ -131,6 +135,8 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + ".github/dependabot.yml" in names
         assert root + ".github/workflows/python-ci.yml" in names
         assert root + "docs/platform/training_alignment.json" in names
+        assert root + "docs/API_CONTRACT.md" in names
+        assert root + "docs/ERROR_CODES.md" in names
         assert root + "docs/PLATFORM_TRAINING_ALIGNMENT.md" in names
         assert root + "docs/PLATFORM_REMOTE_SMOKE.md" in names
         assert root + "excel_dify_project/scripts/export_platform_setup_bundle.py" in names
@@ -152,6 +158,8 @@ def test_release_package_zip_contains_metadata(tmp_path):
         assert root + "excel_dify_project/zhifutong/app.py" in names
         assert metadata_name in names
         assert not any("/咨询/" in name or "/简报/" in name for name in names)
+        assert root + "docs/OVERNIGHT_WORKLOG.md" not in names
+        assert root + "docs/UPGRADE_PLAN.md" not in names
 
         metadata = json.loads(archive.read(metadata_name).decode("utf-8"))
         assert metadata["schema_version"] == "zhifutong.release_contents.v1"

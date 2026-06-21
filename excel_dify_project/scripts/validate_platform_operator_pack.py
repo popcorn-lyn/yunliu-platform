@@ -21,6 +21,8 @@ DEPLOYMENT_PROFILE_MATRIX_SCHEMA_VERSION = "zhifutong.deployment_profile_matrix.
 TEXT_FILE_SUFFIXES = {".json", ".md", ".txt", ".yaml", ".yml"}
 DOC_REFERENCE_PATTERN = re.compile(r"(?<![A-Za-z0-9_./-])(docs/[A-Za-z0-9_./-]+)")
 OPTIONAL_DOC_REFERENCES = {
+    "docs/OVERNIGHT_WORKLOG.md",
+    "docs/UPGRADE_PLAN.md",
     "docs/policy_sources.json",
 }
 REQUIRED_TASK_IDS = {

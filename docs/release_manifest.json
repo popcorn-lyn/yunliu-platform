@@ -1,7 +1,7 @@
 {
   "package_name": "zhifutong-platform-agent",
   "version": "2026.06",
-  "description": "智服通平台智能体参赛/交付包白名单。默认排除本地原始知识库资料、简报范文、运行产物、日志和本地配置。",
+  "description": "智服通平台智能体参赛/交付包白名单。默认排除本地原始知识库资料、简报范文、运行产物、日志、本地配置和内部迭代过程材料。",
   "include_paths": [
     ".github/dependabot.yml",
     ".github/workflows/python-ci.yml",
@@ -37,6 +37,8 @@
     "excel_dify_project/zhifutong/"
   ],
   "exclude_paths": [
+    "docs/OVERNIGHT_WORKLOG.md",
+    "docs/UPGRADE_PLAN.md",
     "excel_dify_project/0615.txt",
     "excel_dify_project/logs/.gitkeep",
     "excel_dify_project/outputs/.gitkeep"
