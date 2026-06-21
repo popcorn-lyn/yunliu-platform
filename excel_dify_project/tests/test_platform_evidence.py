@@ -38,6 +38,31 @@ def load_evidence_module():
     return module
 
 
+def remote_smoke_payload(*, overall_status: str = "ready") -> dict:
+    checks = [
+        {"id": "healthz", "label": "/healthz 存活探针", "status": "pass", "details": {}},
+        {"id": "readyz", "label": "/readyz 就绪探针", "status": "pass", "details": {}},
+        {"id": "frontend_app", "label": "/app/ Vue 工作台入口", "status": "pass", "details": {}},
+        {"id": "frontend_assets", "label": "/app/ 引用资源可访问", "status": "pass", "details": {}},
+        {"id": "api_status", "label": "/api/status 服务状态", "status": "pass", "details": {}},
+        {"id": "demo_status", "label": "/demo/status 演示能力", "status": "pass", "details": {}},
+        {"id": "employment_analyze", "label": "/excel/analyze 就业数据分析插件", "status": "pass", "details": {}},
+        {"id": "notice_generate", "label": "/notice/generate 通知生成插件", "status": "pass", "details": {}},
+        {"id": "consult_ask", "label": "/consult/ask 咨询问答插件", "status": "pass", "details": {}},
+    ]
+    if overall_status == "ready_with_warnings":
+        checks.insert(0, {"id": "public_https", "label": "公开平台回调地址应使用 HTTPS", "status": "warn", "details": {}})
+    if overall_status == "failed":
+        checks[6]["status"] = "fail"
+    return {
+        "schema_version": "zhifutong.remote_platform_smoke.v1",
+        "generated_at": "2026-06-20T20:00:00+00:00",
+        "base_url": "https://demo.example.edu",
+        "overall_status": overall_status,
+        "checks": checks,
+    }
+
+
 def complete_evidence(tmp_path: Path) -> Path:
     evidence_dir = tmp_path / "platform_evidence"
     screenshot_dir = evidence_dir / "screenshots"
@@ -65,6 +90,11 @@ def complete_evidence(tmp_path: Path) -> Path:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 if relative_path.startswith("screenshots/"):
                     path.write_bytes(FAKE_SCREENSHOT)
+                elif relative_path == "reports/remote_smoke.json":
+                    path.write_text(
+                        json.dumps(remote_smoke_payload(), ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
                 else:
                     path.write_text('{"status":"ready"}\n', encoding="utf-8")
 
@@ -172,6 +202,35 @@ def test_platform_evidence_rejects_sensitive_referenced_text_file(tmp_path):
 
     assert "evidence file reports/remote_smoke.json contains sensitive-looking value: phone_number" in rendered
     assert sensitive_phone not in rendered
+
+
+def test_platform_evidence_rejects_invalid_archived_remote_smoke(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    remote_report = evidence.parent / "reports" / "remote_smoke.json"
+    remote_report.write_text('{"status":"ready"}\n', encoding="utf-8")
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "evidence file reports/remote_smoke.json is not a valid ready remote smoke report" in rendered
+    assert "schema_version" in rendered
+
+
+def test_platform_evidence_rejects_warning_archived_remote_smoke(tmp_path):
+    evidence = complete_evidence(tmp_path)
+    remote_report = evidence.parent / "reports" / "remote_smoke.json"
+    remote_report.write_text(
+        json.dumps(remote_smoke_payload(overall_status="ready_with_warnings"), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    validator = load_evidence_module()
+    _, _, errors = validator.validate_platform_evidence(evidence)
+    rendered = "\n".join(errors)
+
+    assert "evidence file reports/remote_smoke.json is not a valid ready remote smoke report" in rendered
+    assert "must be ready" in rendered
 
 
 def test_platform_evidence_rejects_sensitive_evidence_path_without_echoing_value(tmp_path):

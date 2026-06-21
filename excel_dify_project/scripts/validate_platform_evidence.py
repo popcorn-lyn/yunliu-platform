@@ -81,6 +81,11 @@ SCREENSHOT_PLACEHOLDER_MARKERS = (
     b"redacted screenshot",
     b"todo",
 )
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ARCHIVED_REMOTE_SMOKE = "reports/remote_smoke.json"
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 
 def load_evidence(path: Path) -> dict[str, Any]:
@@ -257,6 +262,25 @@ def validate_screenshot_evidence_file(relative_path: str, resolved: Path, errors
         errors.append(f"screenshot evidence file {relative_path} still looks like a placeholder")
 
 
+def validate_archived_remote_smoke_report(
+    relative_path: str,
+    resolved: Path,
+    errors: list[str],
+    require_final_file: bool,
+) -> None:
+    if relative_path != ARCHIVED_REMOTE_SMOKE or not require_final_file or not resolved.is_file():
+        return
+
+    try:
+        from scripts.build_release_package import validate_remote_smoke_report
+
+        validate_remote_smoke_report(resolved)
+    except Exception as exc:
+        errors.append(
+            f"evidence file {relative_path} is not a valid ready remote smoke report: {exc}"
+        )
+
+
 def validate_evidence_file_content(
     relative_path: str,
     resolved: Path,
@@ -265,6 +289,8 @@ def validate_evidence_file_content(
 ) -> None:
     if not resolved.is_file():
         return
+
+    validate_archived_remote_smoke_report(relative_path, resolved, errors, require_final_file)
 
     if is_screenshot_evidence(relative_path, resolved) and require_final_file:
         validate_screenshot_evidence_file(relative_path, resolved, errors)
