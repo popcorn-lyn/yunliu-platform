@@ -16,12 +16,14 @@ cd excel_dify_project
 
 - `./scripts/check.sh`
 - `platform_readiness.py --require-evidence --require-remote-smoke --require-clean`
+- `sync_policies.py --sources ../docs/policy_sources.json --output /tmp/zhifutong_policy_sync_final.json`，确认最终知识库来源不是模板占位
 - `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`
 - `verify_release_package.py` 根据 `RELEASE_CONTENTS.json` 核验最终 zip 内文件清单、sha256 和交付元数据一致性
 - `final_product_gate.py` 读取 release 包内 `RELEASE_CONTENTS.json`，确认 `git_commit` 与最终自检报告中的 `git.commit` 一致
 - `verify_final_artifacts.py` 扫描最终 zip、证据 JSON、远程冒烟报告和 readiness 报告中的 token / secret 泄露风险
 
 只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据、证据包内的 `reports/remote_smoke.json` 和归档用的 `platform_evidence/remote_smoke.json`。
+如果 `docs/policy_sources.json` 缺失、仍是模板来源或没有启用的真实治理来源，脚本会在生成 release 包前失败。
 
 ## 2. 报告口径
 
@@ -48,6 +50,7 @@ cd excel_dify_project
 - 闸门报告中的命令、stdout 和 stderr 尾部会先做敏感信息脱敏，避免失败日志把 token 或 API key 带入归档 JSON。
 - 闸门报告落盘前会再用最终产物扫描规则做一次内存自检，自检不过不会返回 `overall_status=ready`。
 - 证据截图必须先脱敏并通过 `validate_platform_evidence.py`。
+- `docs/policy_sources.json` 必须填写至少一个真实 HTTPS 政策来源并通过 dry-run 同步计划；只使用 `docs/policy_sources.template.json` 或 `template_only` 状态时，闸门不会生成 release 包。
 - 如果远程冒烟报告缺失、失败、只有非最终状态或 `overall_status=ready_with_warnings`，闸门不会生成 release 包。
 - 如果远程冒烟报告的 `base_url` 不是绝对 HTTPS 地址，或包含用户名、密码、查询参数、fragment、token，闸门不会生成 release 包。
 - 如果远程冒烟报告的 `api_status` 未证明 API token 和签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效，未证明审计明细拒绝非审计身份、签名审计员只能读取脱敏明细且敏感发现数为 0，未证明通知或咨询敏感输入会脱敏且响应中无敏感原值，未证明审计汇总拒绝非审计身份且签名审计员只能读取聚合统计，或未证明原始学生明细导出已关闭，闸门不会生成 release 包。

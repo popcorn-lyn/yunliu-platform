@@ -30,6 +30,8 @@ class FakeRunner:
         readiness_git_commit: str = "abc1234",
         release_git_commit: str = "abc1234",
         omit_release_path: bool = False,
+        policy_sync_status: str = "ready",
+        omit_policy_sync_report: bool = False,
     ):
         self.readiness_output = readiness_output
         self.readiness_status = readiness_status
@@ -38,6 +40,8 @@ class FakeRunner:
         self.readiness_git_commit = readiness_git_commit
         self.release_git_commit = release_git_commit
         self.omit_release_path = omit_release_path
+        self.policy_sync_status = policy_sync_status
+        self.omit_policy_sync_report = omit_policy_sync_report
         self.release_path = readiness_output.parent / "release.zip"
         self.commands: list[list[str]] = []
 
@@ -74,6 +78,30 @@ class FakeRunner:
                 encoding="utf-8",
             )
             return self.result(command, 0, "Platform readiness: " + self.readiness_status)
+        if "sync_policies.py" in command_text:
+            if not self.omit_policy_sync_report:
+                output_path = Path(command[command.index("--output") + 1])
+                source_status = "template_only" if self.policy_sync_status == "template_only" else "ready"
+                output_path.write_text(
+                    json.dumps(
+                        {
+                            "schema_version": "zhifutong.policy_sync_plan.v1",
+                            "overall_status": self.policy_sync_status,
+                            "sources_file": str(command[command.index("--sources") + 1]),
+                            "sources": [
+                                {
+                                    "name": "大连理工大学就业信息网政策文件",
+                                    "status": source_status,
+                                    "enabled": True,
+                                }
+                            ],
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+            return self.result(command, 0, "Policy sync: " + self.policy_sync_status)
         if "build_release_package.py" in command_text:
             assert "--remote-smoke" in command
             with zipfile.ZipFile(self.release_path, "w") as archive:
@@ -131,6 +159,7 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
     assert [step["id"] for step in report["steps"]] == [
         "quality_gate",
         "final_readiness",
+        "policy_sources",
         "release_package",
         "release_integrity",
         "release_commit_alignment",
@@ -156,7 +185,9 @@ def test_final_product_gate_builds_release_only_when_ready(tmp_path):
     }
     assert report["release_package_sha256"] == expected_sha
     assert report["release_metadata"] == expected_metadata
-    assert report["steps"][2]["details"] == {
+    assert report["steps"][2]["details"]["overall_status"] == "ready"
+    assert report["steps"][2]["details"]["source_count"] == 1
+    assert report["steps"][3]["details"] == {
         "release_package": str(runner.release_path),
         "release_package_sha256": expected_sha,
         "release_metadata": expected_metadata,
@@ -186,6 +217,56 @@ def test_final_product_gate_does_not_package_when_readiness_is_pending(tmp_path)
     ]
     assert report["steps"][1]["status"] == "fail"
     assert report["steps"][-1]["status"] == "pass"
+    assert not any("build_release_package.py" in " ".join(command) for command in runner.commands)
+
+
+def test_final_product_gate_does_not_package_when_policy_sources_are_template_only(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, policy_sync_status="template_only")
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "policy_sources",
+        "gate_report_verification",
+    ]
+    assert report["steps"][2]["status"] == "fail"
+    assert "policy sources must be real" in report["steps"][2]["stderr_tail"]
+    assert not any("build_release_package.py" in " ".join(command) for command in runner.commands)
+
+
+def test_final_product_gate_fails_when_policy_sync_report_is_missing(tmp_path):
+    gate = load_gate_module()
+    readiness_output = tmp_path / "readiness.json"
+    runner = FakeRunner(readiness_output, omit_policy_sync_report=True)
+
+    report = gate.run_final_product_gate(
+        evidence=tmp_path / "evidence.json",
+        remote_smoke=tmp_path / "remote.json",
+        readiness_output=readiness_output,
+        gate_output=None,
+        runner=runner,
+    )
+
+    assert report["overall_status"] == "failed"
+    assert [step["id"] for step in report["steps"]] == [
+        "quality_gate",
+        "final_readiness",
+        "policy_sources",
+        "gate_report_verification",
+    ]
+    assert report["steps"][2]["status"] == "fail"
+    assert "policy sync report error" in report["steps"][2]["stderr_tail"]
     assert not any("build_release_package.py" in " ".join(command) for command in runner.commands)
 
 
@@ -227,12 +308,13 @@ def test_final_product_gate_rejects_release_from_different_commit(tmp_path):
     assert [step["id"] for step in report["steps"]] == [
         "quality_gate",
         "final_readiness",
+        "policy_sources",
         "release_package",
         "release_integrity",
         "release_commit_alignment",
         "gate_report_verification",
     ]
-    alignment = report["steps"][4]
+    alignment = report["steps"][5]
     assert alignment["status"] == "fail"
     assert alignment["details"] == {
         "expected_git_commit": "abc1234",
@@ -260,11 +342,12 @@ def test_final_product_gate_fails_when_release_path_is_not_reported(tmp_path):
     assert [step["id"] for step in report["steps"]] == [
         "quality_gate",
         "final_readiness",
+        "policy_sources",
         "release_package",
         "gate_report_verification",
     ]
-    assert report["steps"][2]["status"] == "fail"
-    assert "release package path was not reported" in report["steps"][2]["stderr_tail"]
+    assert report["steps"][3]["status"] == "fail"
+    assert "release package path was not reported" in report["steps"][3]["stderr_tail"]
     assert not any("verify_release_package.py" in " ".join(command) for command in runner.commands)
     assert not any("verify_final_artifacts.py" in " ".join(command) for command in runner.commands)
 

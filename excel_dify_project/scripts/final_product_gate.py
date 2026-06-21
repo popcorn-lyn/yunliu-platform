@@ -21,6 +21,8 @@ DEFAULT_EVIDENCE = REPO_ROOT / "platform_evidence" / "evidence.json"
 DEFAULT_REMOTE_SMOKE = Path("/tmp/zhifutong_remote_smoke.json")
 DEFAULT_READINESS_OUTPUT = Path("/tmp/zhifutong_platform_readiness_final.json")
 DEFAULT_GATE_OUTPUT = Path("/tmp/zhifutong_final_product_gate.json")
+DEFAULT_POLICY_SOURCES = REPO_ROOT / "docs" / "policy_sources.json"
+DEFAULT_POLICY_SYNC_OUTPUT = Path("/tmp/zhifutong_policy_sync_final.json")
 RELEASE_CONTENTS_NAME = "RELEASE_CONTENTS.json"
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
@@ -221,6 +223,76 @@ def release_commit_alignment_step(
     }
 
 
+def policy_sources_step(
+    policy_sources: Path,
+    policy_sync_output: Path,
+    *,
+    runner: Runner = subprocess.run,
+) -> dict[str, Any]:
+    try:
+        if policy_sync_output.exists():
+            if not policy_sync_output.is_file():
+                raise RuntimeError(f"{policy_sync_output} is not a file")
+            policy_sync_output.unlink()
+    except Exception as exc:
+        return {
+            "id": "policy_sources",
+            "label": "真实政策来源 dry-run 校验",
+            "status": "fail",
+            "command": "prepare policy sync output",
+            "returncode": 1,
+            "stdout_tail": "",
+            "stderr_tail": f"policy sync output cleanup error: {exc}",
+        }
+
+    step = run_step(
+        "policy_sources",
+        "真实政策来源 dry-run 校验",
+        [
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "sync_policies.py"),
+            "--sources",
+            str(policy_sources),
+            "--output",
+            str(policy_sync_output),
+        ],
+        runner=runner,
+    )
+    if step["status"] != "pass":
+        return step
+
+    try:
+        report = load_json(policy_sync_output)
+    except Exception as exc:
+        step["status"] = "fail"
+        step["returncode"] = 1
+        step["stderr_tail"] = (step["stderr_tail"] + f"\npolicy sync report error: {exc}").strip()
+        return step
+
+    sources = report.get("sources") if isinstance(report.get("sources"), list) else []
+    source_statuses = [
+        str(item.get("status", "")).strip()
+        for item in sources
+        if isinstance(item, dict)
+    ]
+    overall_status = str(report.get("overall_status", "")).strip()
+    step["details"] = {
+        "sources_file": str(policy_sources),
+        "policy_sync_output": str(policy_sync_output),
+        "overall_status": overall_status,
+        "source_count": len(sources),
+        "source_statuses": source_statuses,
+    }
+    if overall_status != "ready" or not sources or "template_only" in source_statuses:
+        step["status"] = "fail"
+        step["returncode"] = 1
+        step["stderr_tail"] = (
+            step["stderr_tail"]
+            + "\npolicy sources must be real docs/policy_sources.json with at least one enabled governed source"
+        ).strip()
+    return step
+
+
 def build_overall_status(steps: list[dict[str, Any]], readiness_report: dict[str, Any] | None) -> str:
     if any(step["status"] == "fail" for step in steps):
         return "failed"
@@ -310,6 +382,8 @@ def run_final_product_gate(
     readiness_output: Path = DEFAULT_READINESS_OUTPUT,
     gate_output: Path | None = DEFAULT_GATE_OUTPUT,
     release_output: Path | None = None,
+    policy_sources: Path = DEFAULT_POLICY_SOURCES,
+    policy_sync_output: Path = DEFAULT_POLICY_SYNC_OUTPUT,
     skip_check: bool = False,
     runner: Runner = subprocess.run,
 ) -> dict[str, Any]:
@@ -365,6 +439,15 @@ def run_final_product_gate(
                         + f"\nreadiness overall_status must be ready, got {readiness_status}"
                     ).strip()
         steps.append(readiness_step)
+
+    if steps and all(step["status"] == "pass" for step in steps):
+        steps.append(
+            policy_sources_step(
+                policy_sources,
+                policy_sync_output,
+                runner=runner,
+            )
+        )
 
     if steps and all(step["status"] == "pass" for step in steps):
         package_command = [
@@ -459,6 +542,8 @@ def run_final_product_gate(
             "remote_smoke": str(remote_smoke),
             "readiness_output": str(readiness_output),
             "release_output": str(release_output) if release_output else "",
+            "policy_sources": str(policy_sources),
+            "policy_sync_output": str(policy_sync_output),
             "skip_check": skip_check,
         },
         "readiness_overall_status": readiness_report.get("overall_status") if readiness_report else "",
@@ -481,6 +566,8 @@ def main() -> int:
     parser.add_argument("--readiness-output", type=Path, default=DEFAULT_READINESS_OUTPUT)
     parser.add_argument("--gate-output", type=Path, default=DEFAULT_GATE_OUTPUT)
     parser.add_argument("--release-output", type=Path, default=None)
+    parser.add_argument("--policy-sources", type=Path, default=DEFAULT_POLICY_SOURCES)
+    parser.add_argument("--policy-sync-output", type=Path, default=DEFAULT_POLICY_SYNC_OUTPUT)
     parser.add_argument("--skip-check", action="store_true", help="Skip ./scripts/check.sh when it has already passed.")
     args = parser.parse_args()
 
@@ -490,6 +577,8 @@ def main() -> int:
         readiness_output=args.readiness_output,
         gate_output=args.gate_output,
         release_output=args.release_output,
+        policy_sources=args.policy_sources,
+        policy_sync_output=args.policy_sync_output,
         skip_check=args.skip_check,
     )
 

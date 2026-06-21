@@ -29,13 +29,13 @@
 - 远程平台冒烟：`docs/PLATFORM_REMOTE_SMOKE.md` 和 `scripts/remote_platform_smoke.py` 可用真实部署 `base_url` 验证远程 Vue 工作台、引用资源、审计明细、审计汇总和平台将调用的后端链路，报告不输出 token、身份密钥、签名 header 或审计事件正文。
 - 远程冒烟契约：`validate_platform_evidence.py`、`platform_readiness.py`、`build_release_package.py` 和 `record_remote_smoke_evidence.py` 只接受最终归档 `overall_status=ready`，且 `generated_at` 必须是带时区且不能是未来时间的 ISO 时间，`base_url` 必须是绝对 HTTPS 地址、不能包含用户名、密码、查询参数、fragment 或 token；缺少 `frontend_app`、`frontend_assets`、三个插件、`protected_endpoints_require_token`、`operational_surfaces_require_token`、`download_endpoint_requires_token`、`download_endpoint_allows_token`、`audit_events_requires_auditor`、`audit_summary_requires_auditor`、`notice_sensitive_redaction`、`consult_sensitive_redaction`、其他必需检查项，`api_status` 未证明 API token 和签名身份上下文已启用、历史输出已隐藏、输出和审计留存配置有效或原始明细导出已关闭，三个插件无 token 访问未返回 401/403，`/files`、`/docs`、`/redoc`、`/openapi.json` 无 token 访问未返回 401/403，实际生成文件 `/download/{filename}` 无 token 访问未返回 401/403，后端返回的下载链接包含 query、fragment、凭证或 token，`download_endpoint_requires_token` 与 `download_endpoint_allows_token` 指向不同下载路径，同一下载入口带 token 未返回 200、非空且有效 xlsx 文件，审计明细未证明非审计身份拒绝、签名审计员只读脱敏明细且敏感发现数为 0，通知或咨询敏感输入未证明会脱敏且响应无敏感原值，审计汇总未证明非审计身份拒绝且签名审计员只读聚合统计，存在 warning 检查或包含 token/API key/私钥形态的远程冒烟报告都会被拒绝；`ready_with_warnings` 只能用于排查。
 - 远程冒烟一致性：`platform_readiness.py` 最终自检和最终打包都会比对证据包内 `reports/remote_smoke.json` 与 `--remote-smoke` 传入报告的 sha256，防止证据包和最终归档报告不一致。
-- 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md` 和 `scripts/final_product_gate.py` 会在质量门禁、最终自检、release 包提交号对齐、token/secret 泄露扫描和证据包打包全部通过后才生成 release 包，并把 release 包路径、release 包 sha256、release metadata 摘要和证据包内的 `reports/remote_smoke.json` 一并归档；闸门报告写入命令输出尾部前会先做 token/API key 脱敏。
+- 最终产品闸门：`docs/FINAL_PRODUCT_GATE.md` 和 `scripts/final_product_gate.py` 会在质量门禁、最终自检、真实政策来源 dry-run、release 包提交号对齐、token/secret 泄露扫描和证据包打包全部通过后才生成 release 包，并把 release 包路径、release 包 sha256、release metadata 摘要和证据包内的 `reports/remote_smoke.json` 一并归档；闸门报告写入命令输出尾部前会先做 token/API key 脱敏。
 - 发布审批闸门：`/notice/generate`、`/notice/review`、`/brief/review` 和 `/brief/polish` 会返回 `publication_approval`；通知正文和元数据返回前会脱敏，模板回退、敏感信息脱敏、缺少人工确认或正文元数据不一致时不得进入正式发布。
 - 交付包完整性校验：`scripts/verify_release_package.py` 会读取 release zip 内的 `RELEASE_CONTENTS.json`，核验清单文件、证据附件和远程冒烟报告的 sha256 格式与取值，并复核 `package_name`、`package_root`、`version`、`git_commit`、`generated_at`、`file_count`、平台证据、远程冒烟元数据一致性、远程冒烟双归档 sha 一致性和 zip 路径安全性，阻断缺失、篡改、未声明文件、不安全路径、未来时间或清单自相矛盾。
 - 部署配置审计：`scripts/audit_deployment_config.py` 可按 `local`、`public`、`platform` profile 检查 token、CORS、debug、原始明细导出、历史输出、审计和可信代理 header 配置；公开演示或部署前使用 `public` profile。
 - 签名身份上下文：`ZHIFUTONG_IDENTITY_CONTEXT_SECRET` 可启用 `X-Zhifutong-Identity` + `X-Zhifutong-Identity-Signature` 验签，平台或可信网关可短期签发角色、学院范围和资源范围；`docs/PLATFORM_IDENTITY_GATEWAY.md` 和 `docs/platform/identity_gateway_contract.json` 记录接入契约，`scripts/validate_identity_gateway_contract.py` 可校验契约与后端角色、header 和 TTL 一致，`scripts/sign_identity_context.py` 可生成可验证 header，公开/平台部署审计会阻断缺少该密钥。
 - 审计报表导出：`scripts/export_audit_report.py` 可从 JSONL 审计日志导出脱敏 Markdown/JSON 聚合报表，并标记拒绝类事件、5xx 和异常日志行；已纳入 `scripts/check.sh`。
-- 官网政策来源治理：`scripts/validate_policy_sources.py` 会校验 `docs/policy_sources.template.json` 和可选的 `docs/policy_sources.json`，阻断 HTTP、占位域名、未授权来源、不受支持文件类型或缺少个人信息规则的来源；`scripts/sync_policies.py` 可生成 dry-run 同步计划，并在显式授权时抓取列表页、暂存候选政策文件到被忽略的 `policies/` 目录，等待人工复核后再入库；已纳入 `scripts/check.sh`。
+- 官网政策来源治理：`scripts/validate_policy_sources.py` 会校验 `docs/policy_sources.template.json` 和可选的 `docs/policy_sources.json`，阻断 HTTP、占位域名、未授权来源、不受支持文件类型或缺少个人信息规则的来源；`scripts/sync_policies.py` 可生成 dry-run 同步计划，并在显式授权时抓取列表页、暂存候选政策文件到被忽略的 `policies/` 目录，等待人工复核后再入库；已纳入 `scripts/check.sh`，最终产品闸门会额外要求 `docs/policy_sources.json` 存在且 dry-run 状态为 `ready`。
 - 环境模板校验：`scripts/validate_env_template.py` 可检查 `.env.example` 是否覆盖关键变量、安全默认值和空 secret 占位；已纳入 `scripts/check.sh`。
 - 依赖固定校验：`scripts/validate_dependency_pins.py` 会检查 Python requirements 和前端 package/lock 的直接依赖版本固定；已纳入 `scripts/check.sh`。
 - 依赖安全治理：`.github/dependabot.yml` 会按周跟踪 pip、npm 和 GitHub Actions 依赖更新；PR 上的 `dependency-review` job 会阻断 high 及以上严重度的新增依赖风险。
@@ -109,8 +109,8 @@
 - `./scripts/build_release_package.py --allow-dirty --dry-run` 可列出默认交付包文件。
 - `./scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json` 可生成平台产品自检报告；真实平台证据未填时状态为 `repo_ready_platform_pending`。
 - `./scripts/remote_platform_smoke.py --help` 可显示远程平台冒烟命令；真实部署地址待平台接入前运行，再通过 `record_remote_smoke_evidence.py` 归档到 `platform_evidence/reports/remote_smoke.json`。
-- `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据和远程冒烟完成前不会生成最终 release 包。
-- `pytest` 当前为 `431 passed`。
+- `./scripts/final_product_gate.py --help` 可显示最终产品闸门命令；真实证据、真实政策来源和远程冒烟完成前不会生成最终 release 包。
+- `pytest` 当前为 `433 passed`。
 - `frontend` 可通过 `npm run build` 生成 `/app` 构建产物。
 
 正式发布或提交包前，建议额外运行：
