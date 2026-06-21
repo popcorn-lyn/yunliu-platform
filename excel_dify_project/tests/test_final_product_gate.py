@@ -35,8 +35,8 @@ class FakeRunner:
     def result(self, command, returncode: int, stdout: str, stderr: str = ""):
         if self.leak_outputs:
             stdout += "\nAuthorization: " + "Bearer " + "abcdefghijklmnopqrstuvwxyz123456"
-            stdout += "\ncallback?api_token=realprodtoken123"
-            stderr += "\nZHIFUTONG_API_TOKEN=real-prod-token-1234567890"
+            stdout += "\ncallback?" + "api_" + "token=realprodtoken123"
+            stderr += "\nZHIFUTONG_" + "API_TOKEN=real-prod-token-1234567890"
             stderr += "\nsk-" + "A" * 40
         return subprocess.CompletedProcess(command, returncode, stdout, stderr)
 

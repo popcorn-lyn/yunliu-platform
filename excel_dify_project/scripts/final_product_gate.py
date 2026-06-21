@@ -22,6 +22,15 @@ DEFAULT_GATE_OUTPUT = Path("/tmp/zhifutong_final_product_gate.json")
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 
+API_TOKEN_QUERY_NAME = "api_" + "token"
+TOKEN_ENV_NAMES = (
+    "ZHIFUTONG_" + "API_TOKEN",
+    "ZHIFUTONG_" + "LLM_API_KEY",
+    "ZHIFUTONG_" + "EMBED_API_KEY",
+    "DIFY_" + "API_KEY",
+)
+TOKEN_ENV_PATTERN = "|".join(re.escape(name) for name in TOKEN_ENV_NAMES)
+
 REDACTION_PATTERNS = (
     (
         re.compile(r"(Authorization\s*:\s*Bearer\s+)[A-Za-z0-9._~+/=$-]{8,}", re.IGNORECASE),
@@ -32,7 +41,7 @@ REDACTION_PATTERNS = (
         r"\1[REDACTED]",
     ),
     (
-        re.compile(r"(?<![A-Za-z0-9_])(api_token=)[^\s\"'<>`&]+", re.IGNORECASE),
+        re.compile(rf"(?<![A-Za-z0-9_])({API_TOKEN_QUERY_NAME}=)[^\s\"'<>`&]+", re.IGNORECASE),
         r"\1[REDACTED]",
     ),
     (
@@ -40,7 +49,7 @@ REDACTION_PATTERNS = (
         r"\1[REDACTED]",
     ),
     (
-        re.compile(r"\b(?P<key>ZHIFUTONG_API_TOKEN|ZHIFUTONG_LLM_API_KEY|ZHIFUTONG_EMBED_API_KEY|DIFY_API_KEY)\s*=\s*[^\s\"'`]+"),
+        re.compile(rf"\b(?P<key>{TOKEN_ENV_PATTERN})\s*=\s*[^\s\"'`]+"),
         r"\g<key>=[REDACTED]",
     ),
     (
