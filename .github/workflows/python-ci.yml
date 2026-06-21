@@ -60,8 +60,12 @@ jobs:
         working-directory: excel_dify_project
         run: ./scripts/check.sh
 
-      - name: Build frontend (verify SPA compiles)
+      - name: Build frontend and verify committed dist
         working-directory: excel_dify_project/frontend
         run: |
           npm ci
           npm run build
+          if [[ -n "$(git status --porcelain -- dist)" ]]; then
+            git status --short -- dist
+            exit 1
+          fi

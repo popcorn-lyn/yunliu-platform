@@ -50,6 +50,18 @@ def test_local_check_script_runs_all_quality_gates():
     assert "workflow_blueprint.json" in content
 
 
+def test_github_actions_builds_frontend_and_rejects_dist_drift():
+    workflow = REPO_ROOT / ".github" / "workflows" / "python-ci.yml"
+    content = workflow.read_text(encoding="utf-8")
+
+    assert "Build frontend and verify committed dist" in content
+    assert "npm ci" in content
+    assert "npm run build" in content
+    assert 'git status --porcelain -- dist' in content
+    assert "git status --short -- dist" in content
+    assert "exit 1" in content
+
+
 def test_release_preflight_script_is_available_for_public_submission():
     script = PROJECT_ROOT / "scripts" / "preflight_release.py"
     deploy_audit_script = PROJECT_ROOT / "scripts" / "audit_deployment_config.py"
