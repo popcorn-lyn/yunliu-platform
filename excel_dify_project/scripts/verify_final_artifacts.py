@@ -118,8 +118,23 @@ def should_scan_text(path: str) -> bool:
     )
 
 
+def redact_source_label(source: str) -> str:
+    redacted = BEARER_PATTERN.sub(r"Authorization: Bearer <token>", source)
+    redacted = API_TOKEN_QUERY_PATTERN.sub(r"api_token=<token>", redacted)
+    redacted = IDENTITY_SIGNATURE_PATTERN.sub(
+        "X-Zhifutong-Identity-Signature: sha256=<signature>",
+        redacted,
+    )
+    redacted = SECRET_ASSIGNMENT_PATTERN.sub(r"\g<key>=<token>", redacted)
+    for label, pattern in HIGH_CONFIDENCE_SECRET_PATTERNS:
+        replacement = "[REDACTED_" + label.upper().replace(" ", "_") + "]"
+        redacted = pattern.sub(replacement, redacted)
+    return redacted
+
+
 def scan_text(source: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
+    safe_source = redact_source_label(source)
     for line_number, line in enumerate(text.splitlines(), start=1):
         for label, pattern in (
             ("bearer token", BEARER_PATTERN),
@@ -128,38 +143,45 @@ def scan_text(source: str, text: str) -> list[Finding]:
             for match in pattern.finditer(line):
                 value = match.group("value")
                 if not token_value_allowed(value):
-                    findings.append(Finding(f"{source}:{line_number}", f"possible {label} leak"))
+                    findings.append(Finding(f"{safe_source}:{line_number}", f"possible {label} leak"))
         if IDENTITY_SIGNATURE_PATTERN.search(line):
-            findings.append(Finding(f"{source}:{line_number}", "possible identity signature header leak"))
+            findings.append(Finding(f"{safe_source}:{line_number}", "possible identity signature header leak"))
         for match in SECRET_ASSIGNMENT_PATTERN.finditer(line):
             key = match.group("key")
             value = match.group("value")
             if not token_value_allowed(value):
-                findings.append(Finding(f"{source}:{line_number}", f"possible {key} assignment leak"))
+                findings.append(Finding(f"{safe_source}:{line_number}", f"possible {key} assignment leak"))
         for label, pattern in HIGH_CONFIDENCE_SECRET_PATTERNS:
             if pattern.search(line):
-                findings.append(Finding(f"{source}:{line_number}", f"possible {label} leak"))
+                findings.append(Finding(f"{safe_source}:{line_number}", f"possible {label} leak"))
     return findings
 
 
 def scan_plain_file(path: Path) -> list[Finding]:
+    findings = scan_text(str(path), str(path))
     if not path.is_file():
-        return [Finding(str(path), "artifact file is missing")]
+        findings.append(Finding(redact_source_label(str(path)), "artifact file is missing"))
+        return findings
     if not should_scan_text(path.name):
-        return []
+        return findings
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        return []
-    return scan_text(str(path), text)
+        return findings
+    findings.extend(scan_text(str(path), text))
+    return findings
 
 
 def scan_zip_file(path: Path) -> list[Finding]:
     findings: list[Finding] = []
+    findings.extend(scan_text(str(path), str(path)))
     try:
         with zipfile.ZipFile(path) as archive:
             for name in archive.namelist():
-                if name.endswith("/") or not should_scan_text(name):
+                if name.endswith("/"):
+                    continue
+                findings.extend(scan_text(f"{path}!{name}", name))
+                if not should_scan_text(name):
                     continue
                 try:
                     text = archive.read(name).decode("utf-8")
@@ -167,7 +189,8 @@ def scan_zip_file(path: Path) -> list[Finding]:
                     continue
                 findings.extend(scan_text(f"{path}!{name}", text))
     except zipfile.BadZipFile as exc:
-        return [Finding(str(path), f"invalid zip file: {exc}")]
+        findings.append(Finding(redact_source_label(str(path)), f"invalid zip file: {exc}"))
+        return findings
     return findings
 
 

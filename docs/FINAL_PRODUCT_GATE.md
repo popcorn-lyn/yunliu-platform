@@ -20,7 +20,7 @@ cd excel_dify_project
 - `build_release_package.py --evidence ../platform_evidence/evidence.json --remote-smoke ../platform_evidence/reports/remote_smoke.json`
 - `verify_release_package.py --manifest ../docs/release_manifest.json` 根据 `RELEASE_CONTENTS.json` 和仓库白名单核验最终 zip 内文件清单、sha256 和交付元数据一致性
 - `final_product_gate.py` 读取 release 包内 `RELEASE_CONTENTS.json`，确认 `git_commit` 与最终自检报告中的 `git.commit` 一致
-- `verify_final_artifacts.py` 扫描最终 zip、证据 JSON、远程冒烟报告和 readiness 报告中的 token / secret 泄露风险
+- `verify_final_artifacts.py` 扫描最终 zip、zip 内文件名、证据 JSON、远程冒烟报告和 readiness 报告中的 token / secret 泄露风险
 
 只有最终产品自检 `overall_status=ready` 时，脚本才会生成 release 包。最终 zip 会附带平台截图证据、证据包内的 `reports/remote_smoke.json` 和归档用的 `platform_evidence/remote_smoke.json`。
 如果 `docs/policy_sources.json` 缺失、仍是模板来源或没有启用的真实治理来源，脚本会在生成 release 包前失败。

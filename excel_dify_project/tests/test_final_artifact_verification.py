@@ -95,6 +95,35 @@ def test_final_artifact_scan_rejects_realistic_token_values(tmp_path):
     assert "api_token query value" in findings[0].message
 
 
+def test_final_artifact_scan_rejects_sensitive_artifact_filename_without_echoing_value(tmp_path):
+    verify = load_verify_module()
+    token = "real-production-token-123456"
+    artifact = tmp_path / ("report?api_token=" + token + ".json")
+    artifact.write_text('{"status":"ready"}', encoding="utf-8")
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert len(findings) == 1
+    assert "possible api_token query value leak" in rendered
+    assert token not in rendered
+    assert "api_token=<token>" in rendered
+
+
+def test_final_artifact_scan_redacts_missing_artifact_filename(tmp_path):
+    verify = load_verify_module()
+    token = "real-production-token-123456"
+    artifact = tmp_path / ("missing?api_token=" + token + ".json")
+
+    findings = verify.scan_artifacts([artifact])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert "artifact file is missing" in rendered
+    assert "possible api_token query value leak" in rendered
+    assert token not in rendered
+    assert "api_token=<token>" in rendered
+
+
 def test_final_artifact_scan_ignores_python_env_string_fixtures(tmp_path):
     verify = load_verify_module()
     artifact = tmp_path / "test_fixture.py"
@@ -175,6 +204,22 @@ def test_final_artifact_scan_reads_zip_members(tmp_path):
         archive.writestr("platform_evidence/remote_smoke.json", '{"base_url":"https://example.edu"}')
 
     assert verify.scan_artifacts([archive_path]) == []
+
+
+def test_final_artifact_scan_rejects_sensitive_zip_member_name_without_echoing_value(tmp_path):
+    verify = load_verify_module()
+    archive_path = tmp_path / "release.zip"
+    token = "real-production-token-123456"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("platform_evidence/reports/remote_smoke.json?api_token=" + token, "{}")
+
+    findings = verify.scan_artifacts([archive_path])
+    rendered = "\n".join(f"{finding.source}: {finding.message}" for finding in findings)
+
+    assert len(findings) == 1
+    assert "possible api_token query value leak" in rendered
+    assert token not in rendered
+    assert "api_token=<token>" in rendered
 
 
 def test_final_artifact_cli_fails_on_leak(tmp_path):
