@@ -51,7 +51,19 @@ def test_vue_api_supports_token_protected_deployments():
     assert "getApiToken" in api_js
     assert "Authorization" in api_js
     assert "withApiToken" in api_js
+    assert "downloadFile" in api_js
     assert "api_token" in api_js
+
+
+def test_vue_downloads_use_authorized_blob_requests_not_token_links():
+    analysis = read_frontend_source("views/AnalysisView.vue")
+    files = read_frontend_source("views/FilesView.vue")
+
+    for source in (analysis, files):
+        assert "downloadFile" in source
+        assert "withApiToken" not in source
+        assert 'tag="a"' not in source
+        assert ":href=" not in source
 
 
 def test_vue_demo_mode_scrolls_to_step_results():

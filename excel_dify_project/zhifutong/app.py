@@ -297,6 +297,10 @@ def _with_query_token(url: str, request: Request) -> str:
     return f"{url}{separator}api_token={quote(token)}"
 
 
+def _download_url(base_url: str, filename: str) -> str:
+    return f"{base_url}/download/{quote(filename)}"
+
+
 def current_request_role(request: Request) -> str:
     return getattr(request.state, "role", None) or resolve_request_role(request)
 
@@ -741,8 +745,8 @@ async def analyze_excel(
         )
 
         base_url = str(request.base_url).rstrip("/")
-        download_url = _with_query_token(f"{base_url}/download/{output_filename}", request)
-        brief_download_url = _with_query_token(f"{base_url}/download/{brief_filename}", request)
+        download_url = _download_url(base_url, output_filename)
+        brief_download_url = _download_url(base_url, brief_filename)
 
         return {
             "status": "success",
@@ -1260,7 +1264,7 @@ async def list_files(request: Request, _: None = Depends(require_api_token)):
                     "file_kind_label": generated_file_kind_label(file_kind),
                     "scope_summary": generated_file_scope_summary(metadata, allow_historical=allow_historical),
                     "size_kb": round(path.stat().st_size / 1024, 2),
-                    "download_url": _with_query_token(f"{base_url}/download/{path.name}", request),
+                    "download_url": _download_url(base_url, path.name),
                 }
             )
 

@@ -37,6 +37,41 @@ export function withApiToken(url) {
   }
 }
 
+function filenameFromDownload(url, fallbackName) {
+  try {
+    const target = new URL(url, window.location.origin)
+    const name = decodeURIComponent(target.pathname.split('/').filter(Boolean).pop() || '')
+    return name || fallbackName
+  } catch {
+    const name = String(url).split('/').filter(Boolean).pop() || ''
+    return decodeURIComponent(name.split('?')[0] || fallbackName)
+  }
+}
+
+function filenameFromDisposition(disposition) {
+  if (!disposition) return ''
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utf8Match) return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''))
+  const plainMatch = disposition.match(/filename="?([^";]+)"?/i)
+  return plainMatch ? plainMatch[1].trim() : ''
+}
+
+export async function downloadFile(url, fallbackName = 'download') {
+  const response = await http.get(url, { responseType: 'blob' })
+  if (typeof window === 'undefined' || typeof document === 'undefined') return response.data
+  const blobUrl = window.URL.createObjectURL(response.data)
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download =
+    filenameFromDisposition(response.headers?.['content-disposition']) ||
+    filenameFromDownload(url, fallbackName)
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(blobUrl)
+  return response.data
+}
+
 http.interceptors.request.use((config) => {
   const token = getApiToken()
   if (!token) return config

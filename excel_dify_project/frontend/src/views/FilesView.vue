@@ -2,11 +2,12 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Download, InfoFilled } from '@element-plus/icons-vue'
-import { listFiles, errMessage, withApiToken } from '../api'
+import { listFiles, downloadFile, errMessage } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 import { scrollToDemoAnchor } from '../demoScroll'
 
 const busy = ref(false)
+const downloadBusy = ref('')
 const loaded = ref(false)
 const result = ref(null)
 
@@ -26,7 +27,6 @@ const files = computed(() => (result.value?.files || []).map((file) => ({
   display_name: file.display_name || file.filename,
   file_kind_label: file.file_kind_label || '生成文件',
   scope_summary: file.scope_summary || scope.value,
-  download_url: file.download_url ? withApiToken(file.download_url) : file.download_url,
 })))
 const count = computed(() => result.value?.count ?? 0)
 const scope = computed(() => {
@@ -51,6 +51,17 @@ async function refresh() {
     ElMessage.error(errMessage(e))
   } finally {
     busy.value = false
+  }
+}
+
+async function downloadGenerated(row) {
+  downloadBusy.value = row.download_url
+  try {
+    await downloadFile(row.download_url, row.filename || row.display_name || 'download')
+  } catch (e) {
+    ElMessage.error(errMessage(e, '下载失败，请检查权限或稍后重试。'))
+  } finally {
+    downloadBusy.value = ''
   }
 }
 
@@ -109,13 +120,11 @@ onMounted(runDemoStep)
             <template #default="{ row }">
               <el-button
                 :icon="Download"
-                tag="a"
-                :href="row.download_url"
-                target="_blank"
-                rel="noreferrer"
+                :loading="downloadBusy === row.download_url"
                 type="primary"
                 plain
                 size="small"
+                @click="downloadGenerated(row)"
               >下载</el-button>
             </template>
           </el-table-column>

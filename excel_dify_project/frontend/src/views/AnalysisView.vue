@@ -2,7 +2,7 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { UploadFilled, Download, MagicStick, RefreshLeft } from '@element-plus/icons-vue'
-import { analyzeExcel, fetchSampleFile, reviewBrief, polishBrief, errMessage, withApiToken } from '../api'
+import { analyzeExcel, fetchSampleFile, reviewBrief, polishBrief, downloadFile, errMessage } from '../api'
 import { demo, DEMO_STEPS } from '../demoStore'
 import { scrollToDemoAnchor } from '../demoScroll'
 import EChart from '../components/EChart.vue'
@@ -345,6 +345,7 @@ function checkStatusText(row) {
 // 按需 AI 润色：briefPolish = /brief/polish 结果 {polished, review}
 const briefPolish = ref(null)
 const briefPolishing = ref(false)
+const downloadBusy = ref('')
 const briefPolishedReview = computed(() => briefPolish.value?.review || null)
 
 async function doPolishBrief() {
@@ -370,10 +371,21 @@ const downloads = computed(() => {
   const d = result.value
   if (!d) return []
   const list = []
-  if (d.download_url) list.push({ label: '下载统计表 Excel', href: withApiToken(d.download_url) })
-  if (d.brief_download_url) list.push({ label: '下载就业简报 Word', href: withApiToken(d.brief_download_url) })
+  if (d.download_url) list.push({ label: '下载统计表 Excel', href: d.download_url, filename: d.output_filename })
+  if (d.brief_download_url) list.push({ label: '下载就业简报 Word', href: d.brief_download_url, filename: d.brief_filename })
   return list
 })
+
+async function downloadGenerated(item) {
+  downloadBusy.value = item.href
+  try {
+    await downloadFile(item.href, item.filename || item.label)
+  } catch (e) {
+    ElMessage.error(errMessage(e, '下载失败，请检查权限或稍后重试。'))
+  } finally {
+    downloadBusy.value = ''
+  }
+}
 </script>
 
 <template>
@@ -600,13 +612,11 @@ const downloads = computed(() => {
                 v-for="d in downloads"
                 :key="d.href"
                 :icon="Download"
-                tag="a"
-                :href="d.href"
-                target="_blank"
-                rel="noreferrer"
+                :loading="downloadBusy === d.href"
                 type="primary"
                 plain
                 size="small"
+                @click="downloadGenerated(d)"
               >{{ d.label }}</el-button>
             </div>
           </div>

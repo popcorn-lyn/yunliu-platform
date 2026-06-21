@@ -259,6 +259,55 @@ def test_brief_llm_prompt_is_redacted_before_external_model(tmp_path, monkeypatc
         app_module.GENERATED_FILES.clear()
 
 
+def test_excel_analyze_query_token_does_not_leak_into_download_urls(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.api_token = "secret-token"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    workbook = pd.DataFrame(
+        [
+            {
+                "学院": "合成学院",
+                "培养层次": "本科生毕业",
+                "就业去向": "签劳动合同形式就业",
+            }
+        ]
+    )
+    buffer = BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        workbook.to_excel(writer, index=False)
+    buffer.seek(0)
+
+    client = TestClient(app)
+    response = client.post(
+        "/excel/analyze?api_token=secret-token",
+        files={
+            "excel_file": (
+                "employment.xlsx",
+                buffer,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    output_path = settings.output_dir / payload["output_filename"]
+    brief_path = settings.output_dir / payload["brief_filename"]
+    try:
+        for key in ("download_url", "brief_download_url"):
+            assert "api_token" not in payload[key]
+            assert "secret-token" not in payload[key]
+            assert "?" not in payload[key]
+    finally:
+        if output_path.exists():
+            output_path.unlink()
+        if brief_path.exists():
+            brief_path.unlink()
+        app_module.GENERATED_FILES.clear()
+
+
 def test_excel_analyze_rejects_disguised_non_excel_upload(tmp_path, monkeypatch):
     settings = DummySettings(tmp_path)
     monkeypatch.setattr(security, "settings", settings)
@@ -444,6 +493,36 @@ def test_sensitive_files_require_token_when_configured(tmp_path, monkeypatch):
     assert unauthorized.status_code == 401
     assert authorized.status_code == 200
     assert authorized.json()["scope"] == "current_session"
+
+
+def test_files_query_token_does_not_leak_into_download_urls(tmp_path, monkeypatch):
+    settings = DummySettings(tmp_path)
+    settings.api_token = "secret-token"
+    monkeypatch.setattr(security, "settings", settings)
+    monkeypatch.setattr(app_module, "settings", settings)
+    app_module.GENERATED_FILES.clear()
+    filename = "毕业去向正式统计_20260622_120000_safe.xlsx"
+    (settings.output_dir / filename).write_bytes(b"PK\x03\x04xlsx")
+    app_module.GENERATED_FILES[filename] = {
+        "file_kind": "statistics_workbook",
+        "created_by_role": "employment_admin",
+        "resource_scope": "",
+        "college_scope": (),
+    }
+    client = TestClient(app)
+
+    response = client.get("/files?api_token=secret-token")
+
+    try:
+        assert response.status_code == 200
+        files = response.json()["files"]
+        assert len(files) == 1
+        download_url = files[0]["download_url"]
+        assert "api_token" not in download_url
+        assert "secret-token" not in download_url
+        assert "?" not in download_url
+    finally:
+        app_module.GENERATED_FILES.clear()
 
 
 def test_platform_plugin_and_prompt_endpoints_require_token_when_configured(tmp_path, monkeypatch):

@@ -29,7 +29,7 @@ X-API-Token: <token>
 ?api_token=<token>
 ```
 
-公开部署时不建议把 token 放入 URL。
+公开部署时不建议把 token 放入 URL；业务响应中的 `download_url`、`brief_download_url` 和 `files[].download_url` 必须保持为不含 query/fragment/token 的干净下载路径，前端通过 `Authorization` 请求实际文件。
 
 ### 角色方式
 
