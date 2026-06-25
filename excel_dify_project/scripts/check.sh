@@ -37,7 +37,7 @@ env PYTHONPYCACHEPREFIX="$PYTHONPYCACHEPREFIX" "$PYTHON_BIN" -m compileall main.
 "$PYTHON_BIN" scripts/export_audit_report.py --output /tmp/zhifutong_audit_report.md --json-output /tmp/zhifutong_audit_report.json
 "$PYTHON_BIN" scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force
 "$PYTHON_BIN" scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack
-"$PYTHON_BIN" scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json
+"$PYTHON_BIN" scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json --action-plan-output /tmp/zhifutong_platform_readiness_actions.md
 "$PYTHON_BIN" scripts/build_release_package.py --allow-dirty --output "$CHECK_RELEASE_PACKAGE"
 "$PYTHON_BIN" scripts/verify_release_package.py "$CHECK_RELEASE_PACKAGE" --manifest "$REPO_DIR/docs/release_manifest.json"
 "$PYTHON_BIN" scripts/verify_final_artifacts.py "$CHECK_RELEASE_PACKAGE"

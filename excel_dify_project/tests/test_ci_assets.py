@@ -40,7 +40,10 @@ def test_local_check_script_runs_all_quality_gates():
     assert 'scripts/audit_deployment_config.py --profile local' in content
     assert 'scripts/prepare_platform_operator_pack.py --output-dir /tmp/zhifutong_platform_operator_pack --force' in content
     assert 'scripts/validate_platform_operator_pack.py /tmp/zhifutong_platform_operator_pack' in content
-    assert 'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json' in content
+    assert (
+        'scripts/platform_readiness.py --output /tmp/zhifutong_platform_readiness.json '
+        '--action-plan-output /tmp/zhifutong_platform_readiness_actions.md'
+    ) in content
     assert 'scripts/build_release_package.py --allow-dirty --output "$CHECK_RELEASE_PACKAGE"' in content
     assert 'scripts/verify_release_package.py "$CHECK_RELEASE_PACKAGE" --manifest "$REPO_DIR/docs/release_manifest.json"' in content
     assert 'scripts/verify_final_artifacts.py "$CHECK_RELEASE_PACKAGE"' in content
